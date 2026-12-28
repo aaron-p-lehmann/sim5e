@@ -73,7 +73,8 @@ def place(
     initiative: collections.abc.Sequence[base.lib.events.Subscriber],
 ) -> int:
     """Where the listening's owner comes in initiative; after everyone if it isn't in it."""
-    owner = listening.subscription.owner
-    if owner in initiative:
-        return initiative.index(owner)
-    return len(initiative)
+    try:
+        position = initiative.index(listening.subscription.owner)
+    except ValueError:
+        position = len(initiative)
+    return position
