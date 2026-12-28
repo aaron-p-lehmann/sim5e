@@ -3,11 +3,14 @@ in tests (base/docs/design/events.md, section 1). The rules code only ever rolls
 
 import abc
 import collections.abc
+import dataclasses
 import random
 
 
 class Dice(abc.ABC):
     """Rolls dice. A subclass says how one die is rolled."""
+
+    __slots__ = ()
 
     @abc.abstractmethod
     def roll(self, sides: int) -> int:
@@ -25,23 +28,31 @@ class Dice(abc.ABC):
         return result
 
 
+@dataclasses.dataclass(slots=True)
 class RandomDice(Dice):
     """Dice rolled at random, from a seed, so a run can be repeated."""
 
-    def __init__(self, seed: int) -> None:
-        self.random = random.Random(seed)
+    seed: int
+    generator: random.Random = dataclasses.field(init=False)
+
+    def __post_init__(self) -> None:
+        self.generator = random.Random(self.seed)
 
     def roll(self, sides: int) -> int:
         """One die with this many sides, at random."""
-        return self.random.randint(1, sides)
+        return self.generator.randint(1, sides)
 
 
+@dataclasses.dataclass(slots=True)
 class ScriptedDice(Dice):
     """Dice that give the rolls they were given, in order, for tests. The rolls can be any
     iterable, endless ones too, such as itertools.repeat(7)."""
 
-    def __init__(self, rolls: collections.abc.Iterable[int]) -> None:
-        self.rolls = iter(rolls)
+    scripted: dataclasses.InitVar[collections.abc.Iterable[int]]
+    rolls: collections.abc.Iterator[int] = dataclasses.field(init=False)
+
+    def __post_init__(self, scripted: collections.abc.Iterable[int]) -> None:
+        self.rolls = iter(scripted)
 
     def roll(self, sides: int) -> int:
         """The next scripted roll. Raises ValueError if there's none left, or if it can't come up
