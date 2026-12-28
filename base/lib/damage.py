@@ -7,7 +7,7 @@ import typing
 import base.lib.dice
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class DamagePart:
     """Some damage of one type: its dice and flat amount, kept apart because a critical hit
     doubles the dice and not the flat amount. A flame tongue's fire is DamagePart("fire", 2, 6, 0).
@@ -22,13 +22,15 @@ class DamagePart:
 class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
     """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
 
-    reason: str
+    @property
+    def reason(self) -> str:
+        """Why the damage changes: the rule or feature's name."""
 
     def change(self, amount: int) -> int:
         """The amount after the change."""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Halve:
     """Half the damage, rounded down."""
 
@@ -39,7 +41,7 @@ class Halve:
         return amount // 2
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Reduce:
     """Damage reduced by a set amount, but not below 0 (Heavy Armor Master)."""
 
@@ -51,7 +53,7 @@ class Reduce:
         return max(0, amount - self.amount)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Defenses:
     """The damage types a unit resists, is vulnerable to, and is immune to."""
 
@@ -70,7 +72,7 @@ class Defenses:
         return amount
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class DamageChanges:
     """What gathering a damage event's modifiers collects: changes to one type's damage, and
     changes to the whole hit's damage."""

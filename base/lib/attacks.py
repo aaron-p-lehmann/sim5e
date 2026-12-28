@@ -6,7 +6,7 @@ import dataclasses
 import base.lib.damage
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Weapon:
     """A weapon attack, or a spell attack, as a unit's data file would give it."""
 
@@ -16,7 +16,7 @@ class Weapon:
     damage: list[base.lib.damage.DamagePart]
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class AttackRules:
     """How an attack roll is settled. The book: ties hit, a 20 on the die is a critical hit and
     always hits, a 1 always misses, and there are no critical fumbles."""

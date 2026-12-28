@@ -15,7 +15,12 @@ class NestingDecider(typing.Protocol):  # pylint: disable=too-few-public-methods
 
 
 class Event(abc.ABC):  # pylint: disable=too-few-public-methods
-    """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds."""
+    """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds.
+
+    No slots of its own, so a subclass dataclass with slots takes no attributes beyond its fields.
+    """
+
+    __slots__ = ()
 
     @abc.abstractmethod
     def decider(self) -> NestingDecider:
@@ -23,7 +28,7 @@ class Event(abc.ABC):  # pylint: disable=too-few-public-methods
         the unit it would affect."""
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Listening:
     """One subscription listening for one kind of event on one board."""
 
@@ -47,7 +52,7 @@ def rules_then_choices(  # pylint: disable=unused-argument
     return rules + choices
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class EventCore:
     """What every board shares: who orders an event's listenings, and how deep events may nest.
 

@@ -17,7 +17,7 @@ if typing.TYPE_CHECKING:
     import base.lib.unit
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class TurnStart(base.lib.events.Event):
     """A unit's turn starts. On the fight's board."""
 
@@ -27,7 +27,7 @@ class TurnStart(base.lib.events.Event):
         return self.unit.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class AttackModifiers(base.lib.events.Event):
     """An attack's modifiers are gathered, before the die is rolled. On the fight's board."""
 
@@ -43,7 +43,7 @@ class AttackModifiers(base.lib.events.Event):
         return self.target.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class Attack(base.lib.events.Event):
     """The attack's die has been rolled, and the result isn't final yet: Shield can still raise
     the armor class. On the fight's board. After it, the attacker publishes Hit or Miss."""
@@ -72,7 +72,7 @@ class Attack(base.lib.events.Event):
         return self.hits_against(self.armor_class)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Hit(base.lib.events.Event):
     """An attack hit. On the fight's board. Riders respond here, and added damage (Sneak Attack)
     goes into damage, which the attacker then deals."""
@@ -87,7 +87,7 @@ class Hit(base.lib.events.Event):
         return self.target.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
     """An attack missed. On the fight's board. A fumble result, where a campaign has them, and
     Riposte respond here."""
@@ -101,7 +101,7 @@ class Miss(base.lib.events.Event):
         return self.target.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class DamageModifiers(base.lib.events.Event):
     """Damage's modifiers are gathered, before any die is rolled. On the target's board."""
 
@@ -116,7 +116,7 @@ class DamageModifiers(base.lib.events.Event):
         return self.target.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Damage(base.lib.events.Event):
     """Damage has been dealt and taken off the target. On the target's board."""
 
@@ -133,7 +133,7 @@ class Damage(base.lib.events.Event):
         return sum(self.amounts.values())
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class SavingThrowModifiers(base.lib.events.Event):
     """A saving throw's modifiers are gathered, before the die is rolled. On the unit's board."""
 
@@ -148,7 +148,7 @@ class SavingThrowModifiers(base.lib.events.Event):
         return self.unit.controller
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class SavingThrow(base.lib.events.Event):
     """A saving throw's die has been rolled, and the result isn't final yet (Legendary Resistance
     would step in here). On the unit's board."""
@@ -167,7 +167,7 @@ class SavingThrow(base.lib.events.Event):
         return self.die + self.bonus >= self.dc
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class ConcentrationEnd(base.lib.events.Event):
     """A caster's concentration ended. Published by the spell's effect, on the caster's board."""
 

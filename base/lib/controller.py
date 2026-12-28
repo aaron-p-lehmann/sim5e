@@ -8,7 +8,7 @@ import base.lib.event_kinds
 import base.lib.events
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class ControllerSettings:
     """A controller's answers. A small part of the list in events.md, section 1."""
 

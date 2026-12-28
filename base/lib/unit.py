@@ -15,7 +15,7 @@ if typing.TYPE_CHECKING:
     import base.lib.fight
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class UnitStats:
     """What a unit's data file gives it, for the prototype's small slice of the rules."""
 
@@ -26,7 +26,7 @@ class UnitStats:
     defenses: base.lib.damage.Defenses
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(slots=True)
 class HitPoints:
     """A unit's hit points now, and its temporary hit points, which go first."""
 

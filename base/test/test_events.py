@@ -25,7 +25,7 @@ class Answer:  # pylint: disable=too-few-public-methods
         return self.answers.pop(0)
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Ping(base.lib.events.Event):
     """A test event."""
 
@@ -35,7 +35,7 @@ class Ping(base.lib.events.Event):
         return self.answer
 
 
-@dataclasses.dataclass
+@dataclasses.dataclass(frozen=True)
 class Pong(base.lib.events.Event):
     """Another test event."""
 
