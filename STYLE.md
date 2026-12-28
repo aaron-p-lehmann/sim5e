@@ -22,8 +22,10 @@ The first part holds for any language; the Python part adds what's specific to P
   "usually should be split", depending on how complex the condition and the result are; one that
   stays is marked so the linters accept it.
 - Lines up to 100 characters.
-- Clear function names. Tiny helpers need no docstring if their name says what they do; larger
-  functions have one.
+- Clear function names. Whether a helper needs a docstring "depends on how complex they are": the
+  more arguments it takes, the more branches it has and the more other functions it calls, the
+  more likely it needs one. A tiny helper whose name says what it does needs none. When unsure,
+  ask on the pull request.
 - Name a function that checks something like the question an `if` asks, "to make it clear that
   this is a checker": `should_` for a choice (`if self.should_use_shield():`) and `is_` for a fact
   (`is_critical`, `is_fumble`).
