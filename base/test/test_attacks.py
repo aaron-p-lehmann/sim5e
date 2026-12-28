@@ -14,6 +14,7 @@ ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
     ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
 )
 
+
 @pytest.mark.parametrize(
     ("rules", "die", "total", "armor_class", "hits"),
     [
