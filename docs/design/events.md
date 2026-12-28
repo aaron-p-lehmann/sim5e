@@ -263,11 +263,12 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   still count turns.
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items) recover.
-- Resting is an effect on the unit, started by `effect_start` like any other. It counts
-  `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long), watches for
-  what interrupts it (book, for a long rest: an hour or more of walking, fighting, casting spells
-  or the like), and then publishes `short_rest` or `long_rest`. Both the lengths and what
-  interrupts a rest are data-file settings, since tables house rule them.
+- Resting is an effect on the unit, started by `effect_start` like any other. When a group rests,
+  the app asks each unit to rest and names the unit on watch; there's no Party object. The effect
+  counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long), watches for
+  what interrupts it (book, for a long rest: an hour or more of walking, fighting, casting spells or
+  the like), and then publishes `short_rest` or `long_rest`. Both the lengths and what interrupts a
+  rest are data-file settings, since tables house rule them.
 - `watch`: the start of a watch, its length set in data files, and the unit on watch. The Room
   the party is in subscribes and decides, by its data file, whether something turns up. So can a
   unit with its own chance of turning up, such as one hunting the party.
@@ -305,5 +306,3 @@ a rule is written in one.
 1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
 2. Does the Room need a board of its own, or does it post to the fight's board?
-3. When a whole group rests, what asks each unit to rest, and who picks the unit on watch: a Party
-   object, or the app asking each unit in turn?
