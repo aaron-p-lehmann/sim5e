@@ -266,8 +266,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `watch`: the start of a watch, its length set in data files, and the unit on watch. The Room
   the party is in subscribes and decides, by its data file, whether something turns up. So can a
   unit with its own chance of turning up, such as one hunting the party.
-- `wandering_monster`: published by whatever turns up, with who it is and where. The unit on
-  watch picks it up (and may spot it in time); a fight can start, which can interrupt a rest.
+- `wandering_monster`: published by the Room or unit that decided something turns up, with what
+  it is and where. The unit on watch picks it up (and may spot it in time); a fight can start,
+  which can interrupt a rest.
 
 ## 4. What lives in code
 
