@@ -145,7 +145,14 @@ class Subscription(abc.ABC):
     def listen[Kind: Event](
         self, board: Board, kind: type[Kind], handler: collections.abc.Callable[[Kind], None]
     ) -> None:
-        """Have handler hear each event of this kind on this board."""
+        """Have handler hear each event of this kind on this board, until stop() is called.
+
+        Arguments:
+            board: whose events to hear: a unit's, the fight's, or another board.
+            kind: which kind of event to hear. Only that exact kind is delivered, and mypy checks
+                that handler takes it.
+            handler: the subscription's method for that kind, called with each event.
+        """
         listening = Listening(self, kind, handler)
         board.listen(listening)
         self.listening_on.append((board, listening))

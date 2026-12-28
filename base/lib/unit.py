@@ -63,7 +63,16 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         self, fight: "base.lib.fight.Fight", target: "Unit", weapon: base.lib.attacks.Weapon
     ) -> None:
         """Attack target with weapon: gather the modifiers, roll, let rules change the roll, then
-        hit (and deal damage) or miss."""
+        hit (and deal damage) or miss.
+
+        Arguments:
+            fight: where the attack happens. Its board carries the attack's events, so rules that
+                listen there (Shield, Pack Tactics) hear them, and its rules settle the hit.
+            target: who is attacked. Its armor class starts the gathering, and its board gets the
+                damage if the attack hits.
+            weapon: what the attack is made with. Its attack bonus starts the gathering, and its
+                damage starts the hit's damage, which rules on the hit event can add to.
+        """
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, weapon, weapon.attack_bonus, target.stats.armor_class, [], []
         )
@@ -93,7 +102,17 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         critical: bool,
     ) -> None:
         """Deal damage to target: gather the modifiers, work the damage out in the fixed order,
-        take it off target's hit points, then tell target's board it happened."""
+        take it off target's hit points, then tell target's board it happened.
+
+        Arguments:
+            target: who takes the damage. Its board carries both damage events, so its own rules
+                (Uncanny Dodge, concentration) hear them, and its defenses come last in the order.
+            cause: what dealt it, such as "attack". Rules check it: Uncanny Dodge halves only an
+                attack's damage.
+            parts: each damage type's dice and flat amount. The gathering starts from a copy, so
+                rules can add to it without changing the weapon's own damage.
+            critical: whether the damage's dice are rolled twice, as on a critical hit.
+        """
         changes = base.lib.damage.DamageChanges({}, [])
         modifiers = base.lib.event_kinds.DamageModifiers(
             self, target, cause, critical, dict(parts), changes

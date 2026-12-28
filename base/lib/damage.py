@@ -95,6 +95,14 @@ def settle(
 
     The whole hit's changes are applied to each type in turn, so the defenses can still go type by
     type after them.
+
+    Arguments:
+        parts: each damage type's dice and flat amount; the result has the same types.
+        changes: what the damage's modifiers event gathered: changes to one type, applied to that
+            type, and changes to the whole hit, applied to every type.
+        defenses: the target's resistances, vulnerabilities and immunities, applied last.
+        critical: whether every type's dice are rolled twice.
+        dice: what rolls the dice: the dealer's, so scripted dice in a test give exact damage.
     """
     amounts = {}
     for damage_type, part in parts.items():
