@@ -1,5 +1,7 @@
 """Tests of base/lib/damage.py, and of base/lib/unit.py's HitPoints."""
 
+import fractions
+
 import pytest
 
 import base.lib.damage
@@ -76,17 +78,33 @@ def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
 @pytest.mark.parametrize(
     ("change", "expected"),
     [
-        (base.lib.damage.Add("Heavy Armor Master", -3), 0),
-        (base.lib.damage.Add("bonus", 3), 5),
-        (base.lib.damage.Multiply("resistance", 0.5), 1),
-        (base.lib.damage.Multiply("vulnerability", 2), 4),
+        (base.lib.damage.Add("Heavy Armor Master", -3), fractions.Fraction(0)),
+        (base.lib.damage.Add("bonus", 3), fractions.Fraction(6)),
+        (base.lib.damage.Multiply("resistance", 0.5), fractions.Fraction(3, 2)),
+        (base.lib.damage.Multiply("vulnerability", 2), fractions.Fraction(6)),
     ],
 )
-def test_changes_round_down_and_stay_at_or_above_zero(
-    change: base.lib.damage.DamageChange, expected: int
+def test_changes_stay_unrounded_and_at_or_above_zero(
+    change: base.lib.damage.DamageChange, expected: fractions.Fraction
 ) -> None:
-    """Each change applied to 2 damage."""
-    assert change.change(2) == expected
+    """Each change applied to 3 damage."""
+    assert change.change(fractions.Fraction(3)) == expected
+
+
+def test_damage_is_rounded_once_at_the_end() -> None:
+    """7 slashing to a creature resistant to slashing, and 7 fire, with Uncanny Dodge: slashing is
+    7 / 2 / 2 = 1.75 and fire 7 / 2 = 3.5, so 5.25, rounded down to 5. Rounding at each halving
+    would give 1 + 3 = 4."""
+    parts = [
+        base.lib.damage.DamagePart("slashing", 1, 8, 0),
+        base.lib.damage.DamagePart("fire", 1, 8, 0),
+    ]
+    changes = base.lib.damage.DamageChanges({}, [base.lib.damage.Multiply("Uncanny Dodge", 0.5)])
+    defenses = base.lib.damage.Defenses({"slashing"}, set(), set())
+    dice = base.lib.dice.ScriptedDice([7, 7])
+    amounts = base.lib.damage.settle(parts, changes, defenses, False, dice)
+    assert amounts == {"slashing": fractions.Fraction(7, 4), "fire": fractions.Fraction(7, 2)}
+    assert base.lib.damage.total(amounts) == 5
 
 
 @pytest.mark.parametrize(

@@ -122,8 +122,9 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         amounts = base.lib.damage.settle(
             modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
         )
-        target.hit_points.lose(sum(amounts.values()))
-        self.publish(target.board, base.lib.event_kinds.Damage(self, target, cause, amounts))
+        damage = base.lib.event_kinds.Damage(self, target, cause, amounts)
+        target.hit_points.lose(damage.total())
+        self.publish(target.board, damage)
 
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow | None:
         """Make a saving throw: gather the modifiers, roll, let rules change the roll. Returns the

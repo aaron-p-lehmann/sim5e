@@ -1,7 +1,10 @@
 """Damage: what a hit or a spell deals, and the fixed order it's worked out in
-(base/docs/design/events.md, section 3, `damage`)."""
+(base/docs/design/events.md, section 3, `damage`). Every change works in exact fractions, and
+the total is rounded down once, at the end (the book: "Whenever you divide a number in the game,
+round down", read as one rounding of the final number)."""
 
 import dataclasses
+import fractions
 import math
 import typing
 
@@ -25,8 +28,8 @@ class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
 
     reason: str
 
-    def change(self, amount: int) -> int:
-        """The amount after the change."""
+    def change(self, amount: fractions.Fraction) -> fractions.Fraction:
+        """The amount after the change, unrounded."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -36,22 +39,22 @@ class Add(DamageChange):
     reason: str
     amount: int
 
-    def change(self, amount: int) -> int:
+    def change(self, amount: fractions.Fraction) -> fractions.Fraction:
         """The amount plus this one's, not below 0."""
-        return max(0, amount + self.amount)
+        return max(fractions.Fraction(0), amount + self.amount)
 
 
 @dataclasses.dataclass(frozen=True)
 class Multiply(DamageChange):
-    """Damage multiplied by a factor, rounded down, as 5e rounds. Uncanny Dodge and resistance are
-    Multiply(0.5), vulnerability Multiply(2), immunity Multiply(0)."""
+    """Damage multiplied by a factor, unrounded: the total is rounded once, at the end. Uncanny
+    Dodge and resistance are Multiply(0.5), vulnerability Multiply(2), immunity Multiply(0)."""
 
     reason: str
     factor: float
 
-    def change(self, amount: int) -> int:
-        """The amount times the factor, rounded down, not below 0."""
-        return max(0, math.floor(amount * self.factor))
+    def change(self, amount: fractions.Fraction) -> fractions.Fraction:
+        """The amount times the factor, not below 0."""
+        return max(fractions.Fraction(0), amount * fractions.Fraction(self.factor))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -62,7 +65,7 @@ class Defenses:
     vulnerabilities: set[str]
     immunities: set[str]
 
-    def change(self, damage_type: str, amount: int) -> int:
+    def change(self, damage_type: str, amount: fractions.Fraction) -> fractions.Fraction:
         """The amount of this type after immunity, resistance and vulnerability, each a
         Multiply."""
         changes = []
@@ -99,8 +102,8 @@ def settle(
     defenses: Defenses,
     critical: bool,
     dice: base.lib.dice.Dice,
-) -> dict[str, int]:
-    """The damage of each type, in the fixed order: roll each part's dice and add its flat amount,
+) -> dict[str, fractions.Fraction]:
+    """The damage of each type, unrounded, in the fixed order: roll each part's dice and add its flat amount,
     add up the parts of each type, then that type's changes, then the whole hit's changes, then the
     target's defenses.
 
@@ -119,10 +122,16 @@ def settle(
     for part in parts:
         rolled[part.damage_type] = rolled.get(part.damage_type, 0) + roll_part(part, critical, dice)
     amounts = {}
-    for damage_type, amount in rolled.items():
+    for damage_type, rolled_amount in rolled.items():
+        amount = fractions.Fraction(rolled_amount)
         for change in changes.per_type.get(damage_type, []):
             amount = change.change(amount)
         for change in changes.whole_hit:
             amount = change.change(amount)
         amounts[damage_type] = defenses.change(damage_type, amount)
     return amounts
+
+
+def total(amounts: dict[str, fractions.Fraction]) -> int:
+    """All the types' damage added up and rounded down: the one rounding the damage gets."""
+    return math.floor(sum(amounts.values(), fractions.Fraction(0)))
