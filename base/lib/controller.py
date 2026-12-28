@@ -23,19 +23,21 @@ class Controller:
     def __init__(self, settings: ControllerSettings) -> None:
         self.settings = settings
 
-    def use_shield(self, attack: base.lib.event_kinds.Attack, armor_class_bonus: int) -> bool:
+    def should_use_shield(
+        self, attack: base.lib.event_kinds.Attack, armor_class_bonus: int
+    ) -> bool:
         """Whether to cast Shield against this attack: only when its armor class bonus turns the
         hit into a miss."""
         return self.settings.use_shield and not attack.hits_against(
             attack.armor_class + armor_class_bonus
         )
 
-    def use_uncanny_dodge(self, modifiers: base.lib.event_kinds.DamageModifiers) -> bool:
+    def should_use_uncanny_dodge(self, modifiers: base.lib.event_kinds.DamageModifiers) -> bool:
         """Whether to halve this attack's damage with Uncanny Dodge."""
         del modifiers  # The prototype's setting is the same for every attack
         return self.settings.use_uncanny_dodge
 
-    def go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
+    def should_go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
         """Whether an event past the nesting limit goes on."""
         del event  # The prototype's setting is the same for every event
         return self.settings.go_on_past_nesting_limit

@@ -17,7 +17,7 @@ class Answer:  # pylint: disable=too-few-public-methods
         self.answers = list(answers)
         self.asked = 0
 
-    def go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
+    def should_go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
         """The next answer."""
         del event  # Every event gets the next answer
         self.asked += 1

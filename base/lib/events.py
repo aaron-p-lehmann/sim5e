@@ -10,7 +10,7 @@ import typing
 class NestingDecider(typing.Protocol):  # pylint: disable=too-few-public-methods
     """Whoever is asked whether an event may go on past the nesting limit: a unit's controller."""
 
-    def go_on_past_nesting_limit(self, event: "Event") -> bool:
+    def should_go_on_past_nesting_limit(self, event: "Event") -> bool:
         """True to let the event happen, False to stop it."""
 
 
@@ -92,7 +92,9 @@ class Publisher:
         always may; at the limit the event's decider is asked. An action asks once, with its first
         event (a pair's modifiers event), so one bounce is one question."""
         core = board.core
-        return core.depth < core.nesting_limit or event.decider().go_on_past_nesting_limit(event)
+        if core.depth < core.nesting_limit:
+            return True
+        return event.decider().should_go_on_past_nesting_limit(event)
 
     def publish(self, board: Board, event: Event) -> None:
         """Deliver the event on the board, counting it as under way while it's delivered, so

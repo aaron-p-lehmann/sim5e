@@ -32,7 +32,7 @@ class ShieldReaction(base.lib.events.Subscription):
             return
         if not self.caster.reaction_available:
             return
-        if not self.caster.controller.use_shield(event, SHIELD_ARMOR_CLASS_BONUS):
+        if not self.caster.controller.should_use_shield(event, SHIELD_ARMOR_CLASS_BONUS):
             return
         self.caster.reaction_available = False
         event.armor_class += SHIELD_ARMOR_CLASS_BONUS
@@ -79,7 +79,7 @@ class UncannyDodge(base.lib.events.Subscription):
         """Halve an attack's damage if the rogue has its reaction and its controller says to."""
         if event.cause != "attack" or not self.rogue.reaction_available:
             return
-        if not self.rogue.controller.use_uncanny_dodge(event):
+        if not self.rogue.controller.should_use_uncanny_dodge(event):
             return
         self.rogue.reaction_available = False
         event.changes.whole_hit.append(base.lib.damage.Halve("Uncanny Dodge"))
