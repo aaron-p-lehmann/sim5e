@@ -87,11 +87,13 @@ echo-house-sim's pull requests.
 - Don't bake in what should be passed in when the code runs (in this repo: a fight doesn't fix the
   party's level or members).
   ([PR 8](https://github.com/aaron-p-lehmann/echo-house-sim/pull/8#discussion_r5040786649))
-- A field that belongs to every object of a kind is in that kind's schema and has a default, even
-  if it's a sentinel meaning "not set", rather than being optional.
+- A field that belongs to every object of a kind is required in that kind's schema, rather than
+  being optional, and its default, even a sentinel meaning "not set", goes in the base data files.
+  All defaults live in one place.
   ([PR 8](https://github.com/aaron-p-lehmann/echo-house-sim/pull/8#discussion_r5041613435),
   [PR 8](https://github.com/aaron-p-lehmann/echo-house-sim/pull/8#discussion_r5041664885),
-  [sim5e PR 1](https://github.com/aaron-p-lehmann/sim5e/pull/1#discussion_r5073411041))
+  [sim5e PR 1](https://github.com/aaron-p-lehmann/sim5e/pull/1#discussion_r5073411041),
+  [sim5e PR 2](https://github.com/aaron-p-lehmann/sim5e/pull/2#discussion_r5076995386))
 
 ### Tests
 
