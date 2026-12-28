@@ -24,8 +24,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - Lines up to 100 characters.
 - Clear function names. Tiny helpers need no docstring if their name says what they do; larger
   functions have one.
-- Name a function that checks something like the question an `if` asks, such as `should_use_shield`
-  (`if self.should_use_shield():`), "to make it clear that this is a checker."
+- Name a function that checks something like the question an `if` asks, "to make it clear that
+  this is a checker": `should_` for a choice (`if self.should_use_shield():`) and `is_` for a fact
+  (`is_critical`, `is_fumble`).
 - Be explicit rather than clever: for example, test labels written out on each test file, not
   looked up through a dict-based alias.
 - "Dead code is bad code."
