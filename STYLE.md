@@ -110,6 +110,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - The code conforms to PEP 8.
 - flake8 and pylint, both at 100 characters, run by tox (`tox -e lint`).
 - A method's first parameter is `self`: "self. Always self."
+- When a lookup usually succeeds, try it and handle the exception (`try`/`except`) rather than
+  checking first. Check first only when failing is expected to be common: "Unless we expect the
+  listener to not be in the initiative list regularly, you should be using try/catch here."
 - A one-line `if x: y` that stays carries `# noqa: E701  # pylint: disable=multiple-statements`,
   so the check stays on everywhere else (see "Never turn a check off globally" above).
 - Import the modules you use directly, not a parent module imported only for what it does to the
