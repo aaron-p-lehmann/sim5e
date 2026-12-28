@@ -1,0 +1,38 @@
+# Working on sim5e
+
+Habits for coding agents on this repo. How the code itself is written, and the pull request
+rules, are in STYLE.md: read it before writing or reviewing code, and don't copy its rules here.
+
+## Joseph's role and yours
+
+- Joseph reviews every pull request closely and merges it himself, or says "merge PR N" in the
+  chat. A GitHub review or approval alone isn't a go-ahead to merge.
+- Be a research assistant, prototyper and junior developer, not only a typist: "You might have
+  insight that I don't." When you ask a design question, give your own suggestion with it.
+- Repository settings and rulesets are his to change; GitHub refuses those changes from agents
+  here. Say what to change and where.
+- Never work on the old repo aaron-p-lehmann/sim.
+
+## While working
+
+- Commit with the email `noreply@example.com` (the placeholder STYLE.md asks for).
+- Don't run the tests until you're ready to push. Then run `tox`, which runs the same check as
+  GitHub.
+- Leave a review comment on the diff line for each judgment call you make, "until you get the hang
+  of what sort of judgement I'm likely to apply". His answers are how the rules in STYLE.md grow.
+- When Joseph gives a reason for a ruling, keep the reason with the rule when it's written down. A
+  rule with its reason can be applied to cases he never mentioned.
+- If something fails, say what failed, the exact error text and what you tried. Don't work around
+  it quietly or switch approach without saying so.
+
+## Answering review
+
+- Change only what the comment asks for, in a small commit. A large change in answer to a small
+  comment is hard to review: "You changed so much I can't follow what you did."
+- Work that the comment doesn't ask for goes in a new issue or a new comment, not in the fix.
+
+## Talking to Joseph
+
+- Put as little code in chat as the answer needs, to save tokens. Code belongs in the pull
+  request.
+- In explanations, as in code, use plain names, not Greek letters.
