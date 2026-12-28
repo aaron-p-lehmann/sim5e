@@ -6,7 +6,6 @@ adds a change to DamageModifiers.changes.
 """
 
 import dataclasses
-import fractions
 import typing
 
 import base.lib.attacks
@@ -124,14 +123,14 @@ class Damage(base.lib.events.Event):
     source: "base.lib.unit.Unit"
     target: "base.lib.unit.Unit"
     cause: str
-    amounts: dict[str, fractions.Fraction]
+    settled: base.lib.damage.SettledDamage
 
     def decider(self) -> "base.lib.controller.Controller":
         return self.target.controller
 
     def total(self) -> int:
         """All the damage dealt, every type together, rounded down once."""
-        return base.lib.damage.total(self.amounts)
+        return self.settled.total
 
 
 @dataclasses.dataclass(slots=True)

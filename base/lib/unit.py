@@ -119,10 +119,10 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         if not self.may_go_on(target.board, modifiers):
             return
         self.publish(target.board, modifiers)
-        amounts = base.lib.damage.settle(
+        settled = base.lib.damage.settle(
             modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
         )
-        damage = base.lib.event_kinds.Damage(self, target, cause, amounts)
+        damage = base.lib.event_kinds.Damage(self, target, cause, settled)
         target.hit_points.lose(damage.total())
         self.publish(target.board, damage)
 

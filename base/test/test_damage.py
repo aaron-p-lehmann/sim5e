@@ -21,7 +21,7 @@ NO_DEFENSES = base.lib.damage.Defenses(set(), set(), set())
         ([5], False, base.lib.damage.DamageChanges({}, []), NO_DEFENSES, 8),
         # A critical hit doubles the dice, not the flat amount: 5 + 4 + 3
         ([5, 4], True, base.lib.damage.DamageChanges({}, []), NO_DEFENSES, 12),
-        # 8 + 3 = 11, less 3 = 8, halved = 4, resisted = 2
+        # 8 + 3 = 11, less 3 = 8, resisted = 4, halved = 2
         (
             [8],
             False,
@@ -57,10 +57,10 @@ def test_settle_works_damage_out_in_the_fixed_order(
     defenses: base.lib.damage.Defenses,
     expected: int,
 ) -> None:
-    """Dice and flat amount, that type's changes, the whole hit's changes, then defenses."""
+    """Dice and flat amount, that type's changes, defenses, then the whole hit's changes."""
     dice = base.lib.dice.ScriptedDice(rolls)
-    amounts = base.lib.damage.settle([SLASHING], changes, defenses, critical, dice)
-    assert amounts == {"slashing": expected}
+    settled = base.lib.damage.settle([SLASHING], changes, defenses, critical, dice)
+    assert settled.total == expected
 
 
 def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
@@ -71,8 +71,8 @@ def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
     defenses = base.lib.damage.Defenses({"piercing"}, set(), set())
     changes = base.lib.damage.DamageChanges({}, [])
     dice = base.lib.dice.ScriptedDice([6, 3])
-    amounts = base.lib.damage.settle([rapier, sneak_attack], changes, defenses, False, dice)
-    assert amounts == {"piercing": 6}
+    settled = base.lib.damage.settle([rapier, sneak_attack], changes, defenses, False, dice)
+    assert settled.by_type == {"piercing": 6}
 
 
 @pytest.mark.parametrize(
@@ -92,9 +92,9 @@ def test_changes_stay_unrounded_and_at_or_above_zero(
 
 
 def test_damage_is_rounded_once_at_the_end() -> None:
-    """7 slashing to a creature resistant to slashing, and 7 fire, with Uncanny Dodge: slashing is
-    7 / 2 / 2 = 1.75 and fire 7 / 2 = 3.5, so 5.25, rounded down to 5. Rounding at each halving
-    would give 1 + 3 = 4."""
+    """7 slashing to a creature resistant to slashing, and 7 fire, with Uncanny Dodge: resistance
+    makes slashing 3.5, the types add up to 10.5, and Uncanny Dodge halves that to 5.25, rounded
+    down to 5."""
     parts = [
         base.lib.damage.DamagePart("slashing", 1, 8, 0),
         base.lib.damage.DamagePart("fire", 1, 8, 0),
@@ -102,9 +102,9 @@ def test_damage_is_rounded_once_at_the_end() -> None:
     changes = base.lib.damage.DamageChanges({}, [base.lib.damage.Multiply("Uncanny Dodge", 0.5)])
     defenses = base.lib.damage.Defenses({"slashing"}, set(), set())
     dice = base.lib.dice.ScriptedDice([7, 7])
-    amounts = base.lib.damage.settle(parts, changes, defenses, False, dice)
-    assert amounts == {"slashing": fractions.Fraction(7, 4), "fire": fractions.Fraction(7, 2)}
-    assert base.lib.damage.total(amounts) == 5
+    settled = base.lib.damage.settle(parts, changes, defenses, False, dice)
+    assert settled.by_type == {"slashing": fractions.Fraction(7, 2), "fire": fractions.Fraction(7)}
+    assert settled.total == 5
 
 
 @pytest.mark.parametrize(

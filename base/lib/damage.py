@@ -96,42 +96,45 @@ def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int
     return sum(dice.roll(part.dice_sides) for _ in range(count)) + part.flat
 
 
+@dataclasses.dataclass(frozen=True)
+class SettledDamage:
+    """Damage worked out: each type's amount after its own changes and the target's defenses,
+    unrounded, and the total dealt after the whole hit's changes, rounded down once."""
+
+    by_type: dict[str, fractions.Fraction]
+    total: int
+
+
 def settle(
     parts: list[DamagePart],
     changes: DamageChanges,
     defenses: Defenses,
     critical: bool,
     dice: base.lib.dice.Dice,
-) -> dict[str, fractions.Fraction]:
-    """The damage of each type, unrounded, in the fixed order: roll each part's dice and add its
-    flat amount, add up the parts of each type, then that type's changes, then the whole hit's
-    changes, then the target's defenses.
-
-    The whole hit's changes are applied to each type in turn, so the defenses can still go type by
-    type after them.
+) -> SettledDamage:
+    """Damage in the fixed order: roll each part's dice and add its flat amount, add up the parts
+    of each type, apply that type's changes and then the target's defenses to it, add the types
+    together, apply the whole hit's changes to that sum, and round down once at the end.
 
     Arguments:
         parts: the damage's parts; the result has one amount for each type among them.
         changes: what the damage's modifiers event gathered: changes to one type, applied to that
-            type, and changes to the whole hit, applied to every type.
-        defenses: the target's resistances, vulnerabilities and immunities, applied last.
+            type, and changes to the whole hit, applied to the sum of the types.
+        defenses: the target's resistances, vulnerabilities and immunities, applied to each type
+            after its own changes.
         critical: whether every type's dice are rolled twice.
         dice: what rolls the dice: the dealer's, so scripted dice in a test give exact damage.
     """
     rolled: dict[str, int] = {}
     for part in parts:
         rolled[part.damage_type] = rolled.get(part.damage_type, 0) + roll_part(part, critical, dice)
-    amounts = {}
+    by_type = {}
     for damage_type, rolled_amount in rolled.items():
         amount = fractions.Fraction(rolled_amount)
         for change in changes.per_type.get(damage_type, []):
             amount = change.change(amount)
-        for change in changes.whole_hit:
-            amount = change.change(amount)
-        amounts[damage_type] = defenses.change(damage_type, amount)
-    return amounts
-
-
-def total(amounts: dict[str, fractions.Fraction]) -> int:
-    """All the types' damage added up and rounded down: the one rounding the damage gets."""
-    return math.floor(sum(amounts.values(), fractions.Fraction(0)))
+        by_type[damage_type] = defenses.change(damage_type, amount)
+    whole = sum(by_type.values(), fractions.Fraction(0))
+    for change in changes.whole_hit:
+        whole = change.change(whole)
+    return SettledDamage(by_type, math.floor(whole))
