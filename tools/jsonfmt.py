@@ -22,35 +22,35 @@ WIDTH = 100
 SKIPPED_FOLDERS = {".git", ".tox", ".venv", ".pytest_cache", "results", "reports"}
 
 
-def _is_coordinate(value: list[JsonValue]) -> bool:
+def is_coordinate(value: list[JsonValue]) -> bool:
     """True for a list of 2 or 3 numbers (null and true/false count as numbers here)."""
     return len(value) in (2, 3) and all(
         item is None or isinstance(item, (int, float)) for item in value
     )
 
 
-def _layout(value: JsonValue, indent: int, used: int) -> str:
+def layout(value: JsonValue, indent: int, used: int) -> str:
     """value as text at this indent; `used` is how much of its first line comes before it."""
     pad = " " * (indent + 2)
     if isinstance(value, dict) and value:
         items = []
         for key, item in value.items():
             head = pad + json.dumps(key, ensure_ascii=False) + ": "
-            items.append(head + _layout(item, indent + 2, len(head)))
+            items.append(head + layout(item, indent + 2, len(head)))
         return "{\n" + ",\n".join(items) + "\n" + " " * indent + "}"
     if isinstance(value, list) and value:
-        if _is_coordinate(value):
+        if is_coordinate(value):
             one_line = "[" + ", ".join(json.dumps(item) for item in value) + "]"
             if used + len(one_line) + 1 <= WIDTH:   # +1 for a comma after it
                 return one_line
-        items = [pad + _layout(item, indent + 2, len(pad)) for item in value]
+        items = [pad + layout(item, indent + 2, len(pad)) for item in value]
         return "[\n" + ",\n".join(items) + "\n" + " " * indent + "]"
     return json.dumps(value, ensure_ascii=False)
 
 
 def dumps(value: JsonValue) -> str:
     """value as JSON text in the repo's layout, ending in a newline."""
-    return _layout(value, 0, 0) + "\n"
+    return layout(value, 0, 0) + "\n"
 
 
 def json_files(root: pathlib.Path) -> list[pathlib.Path]:

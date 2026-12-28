@@ -24,7 +24,7 @@ def test_a_coordinate_is_two_or_three_numbers(
     value: list[tools.jsonfmt.JsonValue], expected: bool
 ) -> None:
     """null and true/false count as numbers; any other item, or another length, doesn't."""
-    assert tools.jsonfmt._is_coordinate(value) is expected   # pylint: disable=protected-access
+    assert tools.jsonfmt.is_coordinate(value) is expected
 
 
 @pytest.mark.parametrize(
