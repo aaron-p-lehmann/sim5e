@@ -56,6 +56,13 @@ echo-house-sim's pull requests.
   ([PR 14](https://github.com/aaron-p-lehmann/echo-house-sim/pull/14#discussion_r5049566562);
   monster tactics: Dec 25, the ghouls task)
 
+### Documents
+
+- Each module keeps its own design docs in its own `docs/design/` folder, so they go with it if it's
+  split out. Links between docs go the same way imports do: a doc links only to docs in modules its
+  code may import from, so a module's docs still read whole without the modules that use it.
+  ([sim5e PR 2](https://github.com/aaron-p-lehmann/sim5e/pull/2#discussion_r5077208968))
+
 ### Linters and formatters
 
 - Lint the code and the data files with linters, not with tests: "This should not be part of the
