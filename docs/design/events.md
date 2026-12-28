@@ -263,8 +263,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   what interrupts it (book, for a long rest: an hour or more of walking, fighting, casting spells
   or the like), and then publishes `short_rest` or `long_rest`. Both the lengths and what
   interrupts a rest are data-file settings, since tables house rule them.
-- A wandering-monster check is a rule that subscribes to `time_passes`: every so often, by its
-  data file, it rolls, and on a hit a fight starts, which can interrupt a rest.
+- `watch`: the start of a watch, its length set in data files, and the unit on watch. The Room
+  the party is in subscribes and decides, by its data file, whether something turns up. So can a
+  unit with its own chance of turning up, such as one hunting the party.
+- `wandering_monster`: published by whatever turns up, with who it is and where. The unit on
+  watch picks it up (and may spot it in time); a fight can start, which can interrupt a rest.
 
 ## 4. What lives in code
 
@@ -296,11 +299,9 @@ a rule is written in one.
 1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
 2. Does the Room need a board of its own, or does it post to the fight's board?
-3. When a whole group rests, what asks each unit to rest: a Party object, or the app asking each
-   unit in turn?
+3. When a whole group rests, what asks each unit to rest, and who picks the unit on watch: a Party
+   object, or the app asking each unit in turn?
 4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
 5. Between fights, how far does the clock move in one `time_passes`: a fixed step set in data files
    (say 10 minutes), or whatever amount the app or the rest asks for?
-6. What does a wandering-monster check belong to: the Room, a place or area above rooms, or the
-   campaign's data files as a whole?
