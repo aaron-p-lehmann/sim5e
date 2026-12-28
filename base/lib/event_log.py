@@ -1,15 +1,16 @@
 """The event log: one subscriber that records the events on the boards it watches, in the order
 they're heard (base/docs/design/events.md, section 5)."""
 
+import dataclasses
+
 import base.lib.events
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class EventLog(base.lib.events.Subscriber):
     """Every event heard on the boards it watches, in order."""
 
-    def __init__(self) -> None:
-        super().__init__()
-        self.events: list[base.lib.events.Event] = []
+    events: list[base.lib.events.Event] = dataclasses.field(default_factory=list, init=False)
 
     def watch(
         self, board: base.lib.events.Board, kinds: list[type[base.lib.events.Event]]

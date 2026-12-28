@@ -1,27 +1,29 @@
 """Fights: the rules and the simulator at work. A fight publishes turn order on its own board
 (base/docs/design/events.md, sections 2 and 3)."""
 
+import dataclasses
+
 import base.lib.attacks
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.unit
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class Fight(base.lib.events.Publisher):
-    """A fight: its board, its attack rules and its units in initiative order."""
+    """A fight: its board, its attack rules and its units in initiative order. core is shared
+    with every board in the fight; a turn's start makes the fight its order chooser."""
 
-    def __init__(
-        self,
-        core: base.lib.events.EventCore,
-        rules: base.lib.attacks.AttackRules,
-        initiative: list[base.lib.unit.Unit],
-    ) -> None:
-        self.core = core
-        self.rules = rules
-        self.initiative = initiative
-        self.board = base.lib.events.Board(core, "fight")
-        self.turn = initiative[0]
-        for unit in initiative:
+    core: base.lib.events.EventCore
+    rules: base.lib.attacks.AttackRules
+    initiative: list[base.lib.unit.Unit]
+    board: base.lib.events.Board = dataclasses.field(init=False)
+    turn: base.lib.unit.Unit = dataclasses.field(init=False)
+
+    def __post_init__(self) -> None:
+        self.board = base.lib.events.Board(self.core, "fight")
+        self.turn = self.initiative[0]
+        for unit in self.initiative:
             unit.add_subscription(ReactionRecovery(unit, self.board))
 
     def start_turn(self, unit: base.lib.unit.Unit) -> None:

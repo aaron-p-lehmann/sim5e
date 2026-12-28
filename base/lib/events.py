@@ -10,6 +10,8 @@ import typing
 class NestingDecider(typing.Protocol):  # pylint: disable=too-few-public-methods
     """Whoever is asked whether an event may go on past the nesting limit: a unit's controller."""
 
+    __slots__ = ()
+
     def should_go_on_past_nesting_limit(self, event: "Event") -> bool:
         """True to let the event happen, False to stop it."""
 
@@ -66,14 +68,18 @@ class EventCore:
     depth: int = 0
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class Board:
-    """Where events are published and heard. Each unit, fight, room and clock has its own."""
+    """Where events are published and heard. Each unit, fight, room and clock has its own.
 
-    def __init__(self, core: EventCore, name: str) -> None:
-        self.core = core
-        self.name = name
-        self.listenings: list[Listening] = []
-        self.handling: set[Listening] = set()
+    listenings are what hear its events, in the order they started; handling are those whose
+    handler is running now, which hear nothing more until it returns.
+    """
+
+    core: EventCore
+    name: str
+    listenings: list[Listening] = dataclasses.field(default_factory=list, init=False)
+    handling: set[Listening] = dataclasses.field(default_factory=set, init=False)
 
     def listen(self, listening: Listening) -> None:
         """Start delivering events of the listening's kind to it."""
@@ -111,6 +117,8 @@ class Board:
 class Publisher:
     """Something that publishes events: a unit, a fight, a room, the clock or an effect."""
 
+    __slots__ = ()
+
     def may_go_on(self, board: Board, event: Event) -> bool:
         """Whether something that starts with this event may happen. Under the nesting limit it
         always may; at the limit the event's decider is asked. An action asks once, with its first
@@ -132,11 +140,11 @@ class Publisher:
             board.core.depth -= 1
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class Subscriber:
     """Something that holds subscriptions: a unit's conditions and features, or an event log."""
 
-    def __init__(self) -> None:
-        self.subscriptions: list[Subscription] = []
+    subscriptions: list["Subscription"] = dataclasses.field(default_factory=list, init=False)
 
     def add_subscription(self, subscription: "Subscription") -> None:
         """Hold the subscription and start it listening."""

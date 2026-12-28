@@ -40,24 +40,22 @@ class HitPoints:
         self.current = max(0, self.current - (amount - from_temporary))
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
     """A creature: its stats, its hit points and reaction now, its own board, and the controller
-    and dice it answers and rolls with."""
+    and dice it answers and rolls with. core is only for making its board."""
 
-    def __init__(
-        self,
-        core: base.lib.events.EventCore,
-        stats: UnitStats,
-        controller: base.lib.controller.Controller,
-        dice: base.lib.dice.Dice,
-    ) -> None:
-        base.lib.events.Subscriber.__init__(self)
-        self.stats = stats
-        self.controller = controller
-        self.dice = dice
-        self.board = base.lib.events.Board(core, stats.name)
-        self.hit_points = HitPoints(stats.hit_point_maximum, 0)
-        self.reaction_available = True
+    core: dataclasses.InitVar[base.lib.events.EventCore]
+    stats: UnitStats
+    controller: base.lib.controller.Controller
+    dice: base.lib.dice.Dice
+    board: base.lib.events.Board = dataclasses.field(init=False)
+    hit_points: HitPoints = dataclasses.field(init=False)
+    reaction_available: bool = dataclasses.field(default=True, init=False)
+
+    def __post_init__(self, core: base.lib.events.EventCore) -> None:
+        self.board = base.lib.events.Board(core, self.stats.name)
+        self.hit_points = HitPoints(self.stats.hit_point_maximum, 0)
 
     def attack(
         self, fight: "base.lib.fight.Fight", target: "Unit", weapon: base.lib.attacks.Weapon
