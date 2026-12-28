@@ -253,7 +253,9 @@ now.
   shape below.
 - **Controllers**: their settings (section 1), layered from class to character to fight.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
-- **Characters**: race, class levels and the choices made at each.
+- **Classes**: each class in its own data file, defined level by level.
+- **Characters**: race, and the list of class levels taken, in the order they were taken (5e cares
+  which class came first), with the choices made at each.
 - **Settings of the core**: how deep events may nest.
 
 Schemas check every file when it's loaded, and files can inherit from other files (that part
