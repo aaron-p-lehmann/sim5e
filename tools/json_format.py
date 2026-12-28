@@ -18,8 +18,8 @@ type JsonValue = typing.Any
 
 WIDTH = 100
 
-# Folders that hold no JSON of the repo's own: git's, the installed tools' and the sims' output.
-SKIPPED_FOLDERS = {".git", ".tox", ".venv", ".pytest_cache", "results", "reports"}
+# Folders that hold no JSON of the repo's own: git's and the installed tools'.
+SKIPPED_FOLDERS = {".git", ".tox", ".venv", ".pytest_cache"}
 
 
 def is_coordinate(value: list[JsonValue]) -> bool:

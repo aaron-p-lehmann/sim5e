@@ -72,8 +72,8 @@ def test_without_check_the_file_is_rewritten(tmp_path: pathlib.Path) -> None:
     assert path.read_text(encoding="utf-8") == '{\n  "at": [1, 2]\n}\n'
 
 
-def test_json_files_skips_the_tools_and_output_folders(tmp_path: pathlib.Path) -> None:
-    names = ["top.json", "base/datafiles/unit.json", ".tox/checks/tool.json", "results/run.json"]
+def test_json_files_skips_the_installed_tools_folders(tmp_path: pathlib.Path) -> None:
+    names = ["top.json", "base/datafiles/unit.json", ".tox/checks/tool.json", ".venv/lib/tool.json"]
     for name in names + ["notes.txt"]:
         path = tmp_path / name
         path.parent.mkdir(parents=True, exist_ok=True)
