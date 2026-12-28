@@ -175,7 +175,10 @@ Movement is on 5-foot squares.
   on a turn" themselves, so there are no separate area events.
 
 Theatre of the mind could later skip `step` and use `move` alone, without anything built for it
-now.
+now. But every rule that subscribes to `step` (Wall of Fire, opportunity attacks, Spike Growth, an
+area's edge) does nothing without steps, so theatre of the mind would need its own versions of
+those rules, or a Room that publishes a `step` each time a move crosses something that matters
+("passes through the wall", "leaves the orc's reach").
 
 ### Attacks
 
