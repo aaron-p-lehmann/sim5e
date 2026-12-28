@@ -37,9 +37,11 @@ class AttackRules:
     def hits(self, die: int, total: int, armor_class: int) -> bool:
         """True when an attack with this die and this total hits this armor class."""
         if die == 1 and self.natural_one_misses:
-            return False
-        if self.is_critical(die):
-            return True
-        if total == armor_class:
-            return self.ties_hit
-        return total > armor_class
+            result = False
+        elif self.is_critical(die):
+            result = True
+        elif total == armor_class:
+            result = self.ties_hit
+        else:
+            result = total > armor_class
+        return result

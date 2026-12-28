@@ -99,8 +99,10 @@ class Publisher:
         event (a pair's modifiers event), so one bounce is one question."""
         core = board.core
         if core.depth < core.nesting_limit:
-            return True
-        return event.decider().should_go_on_past_nesting_limit(event)
+            result = True
+        else:
+            result = event.decider().should_go_on_past_nesting_limit(event)
+        return result
 
     def publish(self, board: Board, event: Event) -> None:
         """Deliver the event on the board, counting it as under way while it's delivered, so
