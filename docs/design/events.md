@@ -54,7 +54,10 @@ rule exact rolls and exact choices, checking the rule rather than a win rate.
 A controller's data files layer the way data files inherit: a class's file (sorcerer), then a
 subclass's if there is one, then the character's (Iver), then anything one fight changes. A fight
 that needs tactics of its own gets a controller subclass (in `echo` for Echo House fights) that the
-fight's data file names. What we expect to configure, to be made exact later:
+fight's data file names. Every choice a controller can be asked is a field in its schema, and
+the merged files must fill every one, so a missing setting fails the schema check when the files
+load, never in the middle of a fight ([data_files.md](data_files.md)). What we expect to
+configure, to be made exact later:
 
 - **Targets**: ordered preferences (nearest, lowest hit points, a concentrating caster, whoever hit
   me last), and who to leave alone.
@@ -311,5 +314,4 @@ a rule is written in one.
 
 ## 5. Open questions
 
-1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
-   error naming the missing setting, rather than guess?
+None right now. [data_files.md](data_files.md) has its own.

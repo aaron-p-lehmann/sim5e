@@ -33,13 +33,18 @@ its own units, fights and rules.
 - The schemas are turned into Python dataclasses with datamodel-code-generator, so the code reads
   a data file as typed objects rather than dictionaries.
 - A field that belongs to every object of a kind is in that kind's schema with a default, even a
-  sentinel meaning "not set", rather than being optional (STYLE.md).
+  sentinel meaning "not set", rather than being optional (STYLE.md). A controller's choices are
+  the exception: they're required with no default, because the base controller files hold the
+  simulator's answers, and a choice nobody answered should fail the check rather than be asked
+  in the middle of a fight.
 
 ## 3. Inheritance
 
 Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver's
 controller from the sorcerer's. JSON Schema has its own way to build one schema from others. For
 data files, our own loader merges a file over the file it inherits from before the schema check.
+The check runs only on the merged result, so a file on its own doesn't have to pass: a character's
+file leaves out what its class and race give it.
 
 ## 4. How a rule is written
 
