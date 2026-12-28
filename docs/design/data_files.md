@@ -56,22 +56,26 @@ list of tests that must all be true) and `then` (a list of outcomes). Each test 
 small named piece with its own settings, and each name matches one small class in the code.
 "self" means the unit the rule is attached to. A rule about an attack always names both roles,
 `attacker` and `target`, each `self`, `ally`, `enemy` or `anyone` (the schema's default is
-`anyone`, but the files write both out). A sketch of the shape, not a final format:
+`anyone`, but the files write both out). Anything that carries rules (a feature, a condition, a
+spell) keeps them in a `rules` array, even when there's only one, so the code always reads the
+same shape. A sketch, not a final format:
 
 ```json
 {
   "name": "Pack Tactics",
-  "when": "attack_modifiers",
-  "if": [
-    {"attacker": "self", "target": "anyone"},
-    {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
-  ],
-  "then": [{"give": "advantage"}]
+  "rules": [
+    {"when": "attack_modifiers",
+     "if": [
+       {"attacker": "self", "target": "anyone"},
+       {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
+     ],
+     "then": [{"give": "advantage"}]}
+  ]
 }
 ```
 
 This reads "when an attack's modifiers are gathered, if I'm the attacker and an ally who can act is
-within 5 feet of the target, then give advantage". A condition is a named list of rules:
+within 5 feet of the target, then give advantage". A condition has several rules:
 
 ```json
 {
