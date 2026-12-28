@@ -82,6 +82,8 @@ fight's data file names. What we expect to configure, to be made exact later:
   - A **Unit** publishes what it does: walking, attacking, casting, and the damage it deals.
   - An **effect** publishes what it does: Spirit Guardians dealing damage at the start of a turn,
     Wall of Fire burning someone who passes through it.
+  - The **Clock** publishes time passing, in fights and between them. Some things last or recover
+    in hours and days, and time passing is when wandering monsters find a resting party.
 - Something with a position that moves, like Spiritual Weapon, Flaming Sphere or a summoned
   creature, is a Unit, even one nobody can target.
 - It's pure pub/sub: **subscribers pick the kinds of event they want**, and publishers publish
@@ -91,8 +93,8 @@ fight's data file names. What we expect to configure, to be made exact later:
     effects starting and ending on it, resources it spends.
   - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
     `step`, `attack_modifiers` and `attack`, a spell cast, turns.
-  - A unit's own rests go on its own board; between fights, events that involve more than one
-    unit use **an upkeep board**.
+  - A unit's own rests go on its own board. Time passing goes on **the clock's board**, which
+    lasts from one fight to the next.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever
   the warded creature does, so it subscribes to the warded creature's board. The fight subscribes
   to each unit's `drop_to_zero` and `death` when the unit joins, to decide who wins, and an event
@@ -243,9 +245,26 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `resource_spend_attempt` and `resource_spend`: the unit, the resource (action, bonus action,
   reaction, movement, spell slot, a feature's uses, hit dice), the amount. Attempt: refused if the
   unit hasn't enough (nothing goes below zero); Action Surge adds an action.
-- `short_rest` and `long_rest`: published by each Unit for itself, since in 5e every creature
-  rests on its own (spends its own hit dice; one can finish a long rest while another is
-  interrupted). Resources recover; hit dice are spent on a short rest.
+- `short_rest` and `long_rest`: published for each unit on its own board, since in 5e every
+  creature rests on its own (spends its own hit dice; one can finish a long rest while another is
+  interrupted). Resources recover; hit dice are spent on a short rest. Resting is an effect on the
+  unit (see Time).
+
+### Time (published by the Clock, on the clock's board)
+
+- `time_passes`: how long, and the time now. In a fight the clock moves 6 seconds for each round,
+  so there's one source of time across fights; between fights something asks it to move (the app,
+  or a rest). Effects that last minutes or hours (Mage Armor's 8 hours) end through it; effects
+  that last rounds still count turns.
+- `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
+  magic items) recover.
+- Resting is an effect on the unit, started by `effect_start` like any other. It counts
+  `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long), watches for
+  what interrupts it (book, for a long rest: an hour or more of walking, fighting, casting spells
+  or the like), and then publishes `short_rest` or `long_rest`. Both the lengths and what
+  interrupts a rest are data-file settings, since tables house rule them.
+- A wandering-monster check is a rule that subscribes to `time_passes`: every so often, by its
+  data file, it rolls, and on a hit a fight starts, which can interrupt a rest.
 
 ## 4. What lives in code
 
@@ -281,3 +300,7 @@ a rule is written in one.
    unit in turn?
 4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
+5. Between fights, how far does the clock move in one `time_passes`: a fixed step set in data files
+   (say 10 minutes), or whatever amount the app or the rest asks for?
+6. What does a wandering-monster check belong to: the Room, a place or area above rooms, or the
+   campaign's data files as a whole?
