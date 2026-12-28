@@ -114,7 +114,7 @@ echo-house-sim's pull requests.
 
 - The code conforms to PEP 8.
   ([PR 17](https://github.com/aaron-p-lehmann/echo-house-sim/pull/17#discussion_r5050053094))
-- flake8 and pylint, both at 100 characters, run by `./lint.sh`.
+- flake8 and pylint, both at 100 characters, run by tox (`tox -e lint`).
   ([PR 8](https://github.com/aaron-p-lehmann/echo-house-sim/pull/8#discussion_r5041643638))
 - A method's first parameter is `self`: "self. Always self."
   ([#11](https://github.com/aaron-p-lehmann/echo-house-sim/issues/11#issuecomment-8041843335))
@@ -132,7 +132,7 @@ echo-house-sim's pull requests.
   adding folders to `sys.path`.
   ([PR 14](https://github.com/aaron-p-lehmann/echo-house-sim/pull/14#discussion_r5049396468))
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
-  in strict mode, run by `./lint.sh` in the tests check on GitHub, so every function has hints and
+  in strict mode, run by tox in the tests check on GitHub, so every function has hints and
   a wrong type fails the check like a failing test (Dec 24,
   [PR 19](https://github.com/aaron-p-lehmann/echo-house-sim/pull/19#issuecomment-8048251906)).
 - Mark tests with explicit labels, written out on each test file, like

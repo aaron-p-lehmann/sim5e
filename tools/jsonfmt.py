@@ -1,19 +1,25 @@
 """The repo's JSON layout: two-space indents, and a coordinate (an array of 2 or 3 numbers: a
 square, a corner, an offset) on one line, since it's one value; any other array has an item per
-line (Joseph, echo-house-sim PRs #14 and #17). ./lint.sh json checks every JSON file with it, and
+line (Joseph, echo-house-sim PRs #14 and #17). `tox -e lint` checks every JSON file with it, and
 code that writes JSON files uses dumps() so what it writes passes.
 
     python3 -m tools.jsonfmt FILE...           rewrite the files in this layout
     python3 -m tools.jsonfmt --check FILE...   list the files not in this layout (fails if any)
+
+With no FILE, it takes every JSON file under this folder, outside SKIPPED_FOLDERS.
 """
 
 import json
+import pathlib
 import sys
 import typing
 
 type JsonValue = typing.Any
 
 WIDTH = 100
+
+# Folders that hold no JSON of the repo's own: git's, the installed tools' and the sims' output.
+SKIPPED_FOLDERS = {".git", ".tox", ".venv", ".pytest_cache", "results", "reports"}
 
 
 def _is_coordinate(value: list[JsonValue]) -> bool:
@@ -47,10 +53,21 @@ def dumps(value: JsonValue) -> str:
     return _layout(value, 0, 0) + "\n"
 
 
+def json_files(root: pathlib.Path) -> list[pathlib.Path]:
+    """Every JSON file under root, in path order, outside the folders in SKIPPED_FOLDERS."""
+    found = []
+    for path in sorted(root.rglob("*.json")):
+        if not SKIPPED_FOLDERS.intersection(path.relative_to(root).parts):
+            found.append(path)
+    return found
+
+
 def main(arguments: list[str]) -> int:
     """Rewrite the files, or with --check list the ones not in the layout. Returns the exit code."""
     check = "--check" in arguments
     files = [argument for argument in arguments if argument != "--check"]
+    if not files:
+        files = [str(path) for path in json_files(pathlib.Path("."))]
     status = 0
     for path in files:
         with open(path, encoding="utf-8") as handle:

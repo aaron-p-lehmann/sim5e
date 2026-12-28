@@ -1,4 +1,4 @@
-# Settings for the coverage report that run_tests.sh makes when COVERAGE=1.
+# Settings for the coverage report that `tox -e tests` makes.
 [run]
 branch = False
 parallel = True

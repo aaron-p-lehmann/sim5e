@@ -70,3 +70,25 @@ def test_without_check_the_file_is_rewritten(tmp_path: pathlib.Path) -> None:
     path.write_text('{"at": [1,\n 2]}', encoding="utf-8")
     assert tools.jsonfmt.main([str(path)]) == 0
     assert path.read_text(encoding="utf-8") == '{\n  "at": [1, 2]\n}\n'
+
+
+def test_json_files_skips_the_tools_and_output_folders(tmp_path: pathlib.Path) -> None:
+    names = ["top.json", "base/datafiles/unit.json", ".tox/checks/tool.json", "results/run.json"]
+    for name in names + ["notes.txt"]:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{}\n", encoding="utf-8")
+    assert tools.jsonfmt.json_files(tmp_path) == [
+        tmp_path / "base/datafiles/unit.json",
+        tmp_path / "top.json",
+    ]
+
+
+def test_check_with_no_files_checks_every_json_file_here(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "good.json").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "bad.json").write_text("{ }", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert tools.jsonfmt.main(["--check"]) == 1
+    assert capsys.readouterr().out.startswith("bad.json: not in the repo's JSON layout")
