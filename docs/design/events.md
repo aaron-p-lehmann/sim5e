@@ -196,7 +196,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   from the rules data files (book: meeting armor class hits, a natural 20 always hits and is a
   critical hit, a natural 1 always misses; Echo House: defenders win ties, critical fumbles). On a
   hit: riders (grapple, a poison save), Stunning Strike, Sentinel, Divine Smite and Sneak Attack
-  (added to the damage). On a miss: Riposte.
+  (added to the damage). On a miss: Riposte. On an Echo House critical fumble: the attacker drops
+  the weapon or spell focus it attacked with. That's an effect on the attacker which lasts until
+  it picks the item up, which costs a bonus action at that table (a data-file setting; in the book
+  picking an item up is usually the free object interaction). Until then its weapon reactions are
+  likely useless.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),
   critical hit. Gathers, for each damage type, its dice and its flat amount kept apart (a critical
   hit doubles dice, not flat bonuses; a flame tongue is slashing 1d8 + 3, fire 2d6), plus a short
@@ -303,5 +307,3 @@ a rule is written in one.
 2. Does the Room need a board of its own, or does it post to the fight's board?
 3. When a whole group rests, what asks each unit to rest, and who picks the unit on watch: a Party
    object, or the app asking each unit in turn?
-4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
-   an effect of its own.
