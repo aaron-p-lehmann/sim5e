@@ -278,11 +278,13 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   watches for what interrupts it (book, for a long rest: an hour or more of walking, fighting,
   casting spells or the like), and then publishes `short_rest` or `long_rest`. Both the lengths and
   what interrupts a rest are data-file settings, since tables house rule them.
-- `watch`: the start of a watch, its length set in data files. Each Unit knows whether it's on
-  watch, so the event names no one. Every Unit and the Room subscribe, and each uses it as its cue.
-  The Room the party is in rolls on the wandering-monster table for its area, which its data file
-  names (rooms in one area can share a table). A unit with its own chance of turning up, such as one
-  hunting the party, rolls that chance. The units on watch keep watch.
+- `watch`: the start of a watch, and its length. A rest is split into equal watches, one for each
+  character taking a watch, so a watch is the rest's length divided by that count; the count comes
+  from a data file or is set when the party rests. Each Unit knows whether it's on watch, so the
+  event names no one. Every Unit and the Room subscribe, and each uses it as its cue. The Room the
+  party is in rolls on the wandering-monster table for its area, which its data file names (rooms in
+  one area can share a table). A unit with its own chance of turning up, such as one hunting the
+  party, rolls that chance. The units on watch keep watch.
 - `wandering_monster`: published by the Room or unit that decided something turns up, with what
   it is and where. The units on watch pick it up (and may spot it in time); a fight can start,
   which can interrupt a rest.
