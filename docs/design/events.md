@@ -279,9 +279,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   effect counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long),
   watches for what interrupts it (book, for a long rest: an hour or more of walking, fighting,
   casting spells or the like; Echo House: any strenuous activity at all, so even a short fight
-  breaks it), and then publishes `short_rest` or `long_rest`. Both the lengths and what interrupts a
-  rest are data-file settings, since tables house rule them. A unit keeping a concentration spell up
-  can't start a rest, and keeping any spell up counts as strenuous activity.
+  breaks it, a unit keeping a concentration spell up can't start a rest, and keeping any spell up
+  counts as strenuous activity), and then publishes `short_rest` or `long_rest`. Both the lengths
+  and what interrupts a rest are data-file settings, since tables house rule them.
 - `watch`: the start of a watch, and its length. A rest is split into equal watches, one for each
   character taking a watch, so a watch is the rest's length divided by that count; the count comes
   from a data file or is set when the party rests. Each Unit knows whether it's on watch, so the
