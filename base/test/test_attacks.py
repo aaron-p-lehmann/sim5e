@@ -59,7 +59,7 @@ def test_a_hit_goes_through_both_pairs_and_takes_off_hit_points() -> None:
     fight, log = new_fight([12, 6])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == ["AttackModifiers", "Attack", "Hit", "DamageModifiers", "Damage"]
+    assert log.kind_names() == ["AttackModifiers", "Attack", "DamageModifiers", "Damage"]
     assert target.hit_points.current == 20 - 9
 
 
@@ -88,6 +88,9 @@ def test_an_attack_stopped_at_the_nesting_limit_does_nothing() -> None:
 def test_damage_stopped_at_the_nesting_limit_takes_off_nothing() -> None:
     fight, log = new_fight([], nesting_limit=0)
     attacker, target = fight.initiative
-    attacker.deal_damage(target, "attack", base.test.building.LONGSWORD.damage, False)
+    attack = base.lib.event_kinds.Attack(
+        attacker, target, base.test.building.LONGSWORD, 12, 5, 15, base.test.building.BOOK_RULES
+    )
+    attacker.deal_damage(target, attack, base.test.building.LONGSWORD.damage, False)
     assert not log.entries
     assert target.hit_points.current == 20

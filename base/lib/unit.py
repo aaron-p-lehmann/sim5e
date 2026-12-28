@@ -63,14 +63,14 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         self, fight: base.lib.fight.Fight, target: Unit, weapon: base.lib.attacks.Weapon
     ) -> None:
         """Attack target with weapon: gather the modifiers, roll, let rules change the roll, then
-        hit (and deal damage) or miss.
+        deal the damage or miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
             target: who is attacked. Its armor class starts the gathering, and its board carries
                 the attack's events and the damage, so its own rules (Shield) hear them.
             weapon: what the attack is made with. Its attack bonus starts the gathering, and its
-                damage starts the hit's damage, which rules on the hit event can add to.
+                damage starts the damage's gathering, which rules (Sneak Attack) can add to.
         """
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, weapon, weapon.attack_bonus, target.stats.armor_class, [], []
@@ -87,16 +87,12 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
             self.publish(target.board, miss)
             return
-        hit = base.lib.event_kinds.Hit(
-            self, target, weapon, fight.rules.is_critical(die), list(weapon.damage)
-        )
-        self.publish(target.board, hit)
-        self.deal_damage(target, "attack", hit.damage, hit.critical)
+        self.deal_damage(target, attack, weapon.damage, fight.rules.is_critical(die))
 
     def deal_damage(
         self,
         target: Unit,
-        cause: str,
+        cause: base.lib.events.Event,
         parts: list[base.lib.damage.DamagePart],
         critical: bool,
     ) -> None:
@@ -106,8 +102,9 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         Arguments:
             target: who takes the damage. Its board carries both damage events, so its own rules
                 (Uncanny Dodge, concentration) hear them, and its defenses come last in the order.
-            cause: what dealt it, such as "attack". Rules check it: Uncanny Dodge halves only an
-                attack's damage.
+            cause: the event that dealt it, such as the Attack. Rules check it: Uncanny Dodge
+                halves only an attack's damage, and later rules can tell melee from ranged by the
+                attack's weapon, or see who attacked.
             parts: the damage's parts, each one type's dice and flat amount. The gathering starts
                 from a copy, so rules can add to it without changing the weapon's own damage.
             critical: whether the damage's dice are rolled twice, as on a critical hit.

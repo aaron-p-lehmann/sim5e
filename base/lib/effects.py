@@ -98,7 +98,7 @@ class UncannyDodge(base.lib.events.Subscription):
         """Halve an attack's damage if the rogue has its reaction and its setting says to. Goes on
         listening."""
         if (
-            event.cause == "attack"
+            isinstance(event.cause, base.lib.event_kinds.Attack)
             and self.rogue.reaction_available
             and self.use_against_attacks
         ):

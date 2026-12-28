@@ -48,7 +48,8 @@ class AttackModifiers(base.lib.events.Event):
 @dataclasses.dataclass(slots=True)
 class Attack(base.lib.events.Event):
     """The attack's die has been rolled, and the result isn't final yet: Shield can still raise
-    the armor class. On the target's board. After it, the attacker publishes Hit or Miss."""
+    the armor class. On the target's board. After it, the attacker deals the damage or publishes
+    Miss."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
@@ -75,24 +76,10 @@ class Attack(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
-class Hit(base.lib.events.Event):
-    """An attack hit. On the target's board. Riders respond here, and added damage (Sneak Attack)
-    goes into damage, which the attacker then deals."""
-
-    attacker: base.lib.unit.Unit
-    target: base.lib.unit.Unit
-    weapon: base.lib.attacks.Weapon
-    critical: bool
-    damage: list[base.lib.damage.DamagePart]
-
-    def decider(self) -> base.lib.controller.Controller:
-        return self.target.controller
-
-
-@dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
     """An attack missed. On the target's board. A fumble result, where a campaign has them, and
-    Riposte respond here."""
+    Riposte respond here. A hit has no event of its own: rules that care hear its damage, whose
+    cause is the attack."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
@@ -109,7 +96,7 @@ class DamageModifiers(base.lib.events.Event):
 
     source: base.lib.unit.Unit
     target: base.lib.unit.Unit
-    cause: str
+    cause: base.lib.events.Event
     critical: bool
     parts: list[base.lib.damage.DamagePart]
     changes: base.lib.damage.DamageChanges
@@ -124,7 +111,7 @@ class Damage(base.lib.events.Event):
 
     source: base.lib.unit.Unit
     target: base.lib.unit.Unit
-    cause: str
+    cause: base.lib.events.Event
     settled: base.lib.damage.SettledDamage
 
     def decider(self) -> base.lib.controller.Controller:

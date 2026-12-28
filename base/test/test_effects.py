@@ -117,7 +117,6 @@ def test_damage_calls_for_a_concentration_saving_throw(
     assert log.kind_names() == [
         "AttackModifiers",
         "Attack",
-        "Hit",
         "DamageModifiers",
         "Damage",
         "SavingThrowModifiers",
