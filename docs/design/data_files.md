@@ -49,11 +49,11 @@ its own units, fights and rules.
   the code that uses them. Every build empties that folder first, so nothing runs against old
   classes. A `clean` tox env empties it on its own; one small step in `tools/` does the emptying,
   and `clean`, `tests` and `lint` all run it.
-- A field that belongs to every object of a kind is in that kind's schema with a default, even a
-  sentinel meaning "not set", rather than being optional (STYLE.md). A controller's choices are
-  the exception: they're required with no default, because the base controller files hold the
-  simulator's answers, and a choice nobody answered should fail the check rather than be asked
-  in the middle of a fight.
+- Every field in a schema is required, and the defaults live in the base data files, all in one
+  place (STYLE.md). A goblin file that leaves out its speed gets it from base's unit file, and a
+  file that inherits from nothing must give everything. Controller choices work the same way: the
+  base controller files hold the simulator's answers, and a choice nobody answered fails the check
+  on the merged files rather than being asked in the middle of a fight.
 
 ## 3. Inheritance
 
@@ -83,12 +83,11 @@ leaves out what Character gives every character.
 
 A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
 list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
-small named piece with its own settings, and each name matches one small class in the code.
-"self" means the unit the rule is attached to. A rule about an attack always names both roles,
-`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone` (the schema's default is
-`anyone`, but the files write both out). Anything that carries rules (a feature, a condition, a
-spell) keeps them in a `rules` array, even when there's only one, so the code always reads the
-same shape. A sketch, not a final format:
+small named piece with its own settings, and each name matches one small class in the code. "self"
+means the unit the rule is attached to. A rule about an attack always names both roles, `attacker`
+and `target`, each `self`, `ally`, `enemy` or `anyone`, and both are required. Anything that carries
+rules (a feature, a condition, a spell) keeps them in a `rules` array, even when there's only one,
+so the code always reads the same shape. A sketch, not a final format:
 
 ```json
 {
