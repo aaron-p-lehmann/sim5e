@@ -50,7 +50,17 @@ starts from Character, and Iver's controller from the sorcerer's controller. JSO
 way to build one schema from others. For data files, our own loader merges before the schema check.
 A data file can inherit from several files, listed in an `inherits` array (a "goblin" that is also
 "undead"). The loader merges them in the array's order, each over the ones before it, and then the
-file itself over all of them, so on a conflict the later file wins.
+file itself over all of them. How two values merge depends on what kind of value they are:
+
+1. A plain value (a number, a word): the later file wins. A goblin that is also undead gets type
+   `undead`.
+2. A list, including `rules`: the lists are joined in order. The undead goblin keeps Nimble Escape
+   and gains Undead Fortitude.
+3. An object: merged key by key, with these same rules.
+4. Taking away something a parent gave: the file says so in a `remove` list. A goblin that lost
+   Nimble Escape removes it rather than leaving it out.
+
+If these rules turn out wrong too often, we revisit them.
 The check runs only on the merged result, so a file on its own doesn't have to pass: Iver's file
 leaves out what Character gives every character.
 
