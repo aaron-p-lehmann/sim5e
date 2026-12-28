@@ -17,9 +17,14 @@ LONGSWORD = base.lib.attacks.Weapon(
 )
 
 
-def new_core(nesting_limit: int) -> base.lib.events.EventCore:
-    """A core that orders listenings the way it does outside a fight."""
-    return base.lib.events.EventCore(nesting_limit, base.lib.events.rules_then_choices)
+def new_core(
+    nesting_limit: int, recorder: base.lib.events.PublicationRecorder | None = None
+) -> base.lib.events.EventCore:
+    """A core that orders listenings the way it does outside a fight, telling recorder, if
+    given, of every publication."""
+    return base.lib.events.EventCore(
+        nesting_limit, base.lib.events.rules_then_choices, recorder
+    )
 
 
 def new_settings(go_on_past_nesting_limit: bool) -> base.lib.controller.ControllerSettings:

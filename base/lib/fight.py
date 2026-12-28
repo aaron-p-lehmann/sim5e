@@ -21,7 +21,7 @@ class Fight(base.lib.events.Publisher):
     turn: base.lib.unit.Unit = dataclasses.field(init=False)
 
     def __post_init__(self) -> None:
-        self.board = base.lib.events.Board(self.core, "fight")
+        self.board = self.core.new_board("fight", "fight")
         self.turn = self.initiative[0]
         for unit in self.initiative:
             unit.add_subscription(ReactionRecovery(unit, self.board))

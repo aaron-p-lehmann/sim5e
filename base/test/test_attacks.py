@@ -5,7 +5,6 @@ import pytest
 import base.lib.attacks
 import base.lib.event_kinds
 import base.lib.event_log
-import base.lib.events
 import base.lib.fight
 import base.test.building
 
@@ -14,19 +13,6 @@ pytestmark = [pytest.mark.attacks]
 ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
     ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
 )
-
-UNIT_KINDS: list[type[base.lib.events.Event]] = [
-    base.lib.event_kinds.AttackModifiers,
-    base.lib.event_kinds.Attack,
-    base.lib.event_kinds.Hit,
-    base.lib.event_kinds.Miss,
-    base.lib.event_kinds.DamageModifiers,
-    base.lib.event_kinds.Damage,
-    base.lib.event_kinds.SavingThrowModifiers,
-    base.lib.event_kinds.SavingThrow,
-    base.lib.event_kinds.ConcentrationEnd,
-]
-
 
 @pytest.mark.parametrize(
     ("rules", "die", "total", "armor_class", "hits"),
@@ -57,15 +43,14 @@ def test_a_natural_one_fumbles_only_where_fumbles_are_on(
 def new_fight(
     attacker_rolls: list[int], nesting_limit: int = 10
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
-    """A fight between an attacker with these rolls and a target, with a log of the target's board.
-    Both controllers say no past the nesting limit."""
-    core = base.test.building.new_core(nesting_limit)
+    """A fight between an attacker with these rolls and a target, with a log of every
+    publication. Both controllers say no past the nesting limit."""
+    log = base.lib.event_log.EventLog()
+    core = base.test.building.new_core(nesting_limit, log)
     settings = base.test.building.new_settings(False)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls, settings)
     target = base.test.building.new_unit(core, "target", [], settings)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    log = base.lib.event_log.EventLog()
-    log.watch(target.board, UNIT_KINDS)
     return fight, log
 
 
@@ -96,12 +81,12 @@ def test_an_attack_stopped_at_the_nesting_limit_does_nothing() -> None:
     fight, log = new_fight([], nesting_limit=0)
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert not log.events
+    assert not log.entries
 
 
 def test_damage_stopped_at_the_nesting_limit_takes_off_nothing() -> None:
     fight, log = new_fight([], nesting_limit=0)
     attacker, target = fight.initiative
     attacker.deal_damage(target, "attack", base.test.building.LONGSWORD.damage, False)
-    assert not log.events
+    assert not log.entries
     assert target.hit_points.current == 20

@@ -10,7 +10,6 @@ import base.lib.events
 import base.lib.fight
 import base.lib.unit
 import base.test.building
-import base.test.test_attacks
 
 pytestmark = [pytest.mark.effects]
 
@@ -20,9 +19,10 @@ def new_fight(
     target_rolls: list[int],
     nesting_limit: int = 10,
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
-    """A fight between an attacker and a target with these rolls, with a log of the target's
-    board. The target's controller says no past the nesting limit."""
-    core = base.test.building.new_core(nesting_limit)
+    """A fight between an attacker and a target with these rolls, with a log of every
+    publication. The target's controller says no past the nesting limit."""
+    log = base.lib.event_log.EventLog()
+    core = base.test.building.new_core(nesting_limit, log)
     attacker = base.test.building.new_unit(
         core, "attacker", attacker_rolls, base.test.building.new_settings(False)
     )
@@ -33,8 +33,6 @@ def new_fight(
         base.test.building.new_settings(False),
     )
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    log = base.lib.event_log.EventLog()
-    log.watch(target.board, base.test.test_attacks.UNIT_KINDS)
     return fight, log
 
 

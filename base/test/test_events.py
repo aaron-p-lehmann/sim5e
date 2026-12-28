@@ -4,6 +4,7 @@ import dataclasses
 
 import pytest
 
+import base.lib.event_log
 import base.lib.events
 
 pytestmark = [pytest.mark.events]
@@ -170,13 +171,13 @@ class Breaks(base.lib.events.Subscription):
 def new_board(nesting_limit: int) -> base.lib.events.Board:
     """A board on a core of its own."""
     core = base.lib.events.EventCore(nesting_limit, base.lib.events.rules_then_choices)
-    return base.lib.events.Board(core, "test")
+    return core.new_board("test", "test")
 
 
 def test_only_listenings_for_the_kind_and_board_hear_an_event() -> None:
     """A Pong, and a Ping on another board, go unheard by a Ping listening."""
     board = new_board(5)
-    other_board = base.lib.events.Board(board.core, "other")
+    other_board = board.core.new_board("test", "other")
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
     owner.add_subscription(Hears(owner, board, heard, "this board"))
@@ -226,7 +227,7 @@ def test_past_the_nesting_limit_each_step_asks_until_told_no(
     """Each Ping sets off another on the next board, down a chain of five. Under the limit nobody
     is asked; at it, each step is asked."""
     first = new_board(nesting_limit)
-    boards = [first] + [base.lib.events.Board(first.core, str(place)) for place in range(5)]
+    boards = [first] + [first.core.new_board("test", str(place)) for place in range(5)]
     owner = base.lib.events.Subscriber()
     heard_depths: list[int] = []
     for board, to_board in zip(boards, boards[1:]):
@@ -272,3 +273,47 @@ def test_depth_goes_back_down_when_a_listener_raises() -> None:
     with pytest.raises(RuntimeError):
         base.lib.events.Publisher().publish(board, Ping(Answer([])))
     assert board.core.depth == 0
+
+
+def test_boards_get_ids_that_never_repeat_and_can_be_looked_up() -> None:
+    """Two boards of one kind and name are counted apart, and each is found by its id."""
+    core = base.lib.events.EventCore(5, base.lib.events.rules_then_choices)
+    first = core.new_board("unit", "goblin")
+    second = core.new_board("unit", "goblin")
+    assert (first.board_id, second.board_id) == ("unit:goblin-1", "unit:goblin-2")
+    assert core.board("unit:goblin-2") is second
+
+
+def test_removing_a_board_stops_its_listenings_and_drops_it() -> None:
+    """A subscription listening on a removed board stops hearing it, and keeps its other
+    listenings."""
+    board = new_board(5)
+    other_board = board.core.new_board("test", "other")
+    owner = base.lib.events.Subscriber()
+    heard: list[str] = []
+    gone = Hears(owner, board, heard, "gone")
+    kept = Hears(owner, other_board, heard, "kept")
+    owner.add_subscription(gone)
+    owner.add_subscription(kept)
+    board.core.remove_board(board)
+    base.lib.events.Publisher().publish(other_board, Ping(Answer([])))
+    assert heard == ["kept"]
+    assert not gone.listening_on
+    with pytest.raises(KeyError):
+        board.core.board(board.board_id)
+
+
+def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None:
+    """A Ping that sets off another on the next board is logged twice, one level deeper."""
+    log = base.lib.event_log.EventLog()
+    core = base.lib.events.EventCore(5, base.lib.events.rules_then_choices, log)
+    first = core.new_board("test", "first")
+    second = core.new_board("test", "second")
+    owner = base.lib.events.Subscriber()
+    owner.add_subscription(Bounce(owner, first, second, []))
+    base.lib.events.Publisher().publish(first, Ping(Answer([])))
+    assert [(entry.board_id, entry.depth) for entry in log.entries] == [
+        ("test:first-1", 1),
+        ("test:second-1", 2),
+    ]
+    assert log.kind_names(second) == ["Ping"]

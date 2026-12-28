@@ -54,7 +54,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
     reaction_available: bool = dataclasses.field(default=True, init=False)
 
     def __post_init__(self, core: base.lib.events.EventCore) -> None:
-        self.board = base.lib.events.Board(core, self.stats.name)
+        self.board = core.new_board("unit", self.stats.name)
         self.hit_points = HitPoints(self.stats.hit_point_maximum, 0)
 
     def attack(

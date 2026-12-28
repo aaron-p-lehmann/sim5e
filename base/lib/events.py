@@ -55,29 +55,70 @@ def rules_then_choices(  # pylint: disable=unused-argument
     return rules + choices
 
 
+class PublicationRecorder(typing.Protocol):  # pylint: disable=too-few-public-methods
+    """Whatever the core tells of each publication, such as the event log."""
+
+    __slots__ = ()
+
+    def record(self, board: "Board", event: Event, depth: int) -> None:
+        """Note that event was published on board, depth events deep."""
+
+
 @dataclasses.dataclass(slots=True)
 class EventCore:
-    """What every board shares: who orders an event's listenings, and how deep events may nest.
+    """What every board shares: who orders an event's listenings, how deep events may nest, and
+    the boards themselves, by id.
 
     nesting_limit is how many events may be under way at once (one inside another) before a new
-    one has to ask its decider whether to go on. depth is how many are under way now.
+    one has to ask its decider whether to go on. depth is how many are under way now. recorder,
+    when there is one, is told of every publication on every board. boards holds each board by
+    its id, and made counts the boards made of each kind and name, so ids never repeat.
     """
 
     nesting_limit: int
     order_chooser: OrderChooser
+    recorder: PublicationRecorder | None = None
     depth: int = 0
+    boards: dict[str, "Board"] = dataclasses.field(default_factory=dict, init=False)
+    made: dict[str, int] = dataclasses.field(default_factory=dict, init=False)
+
+    def new_board(self, kind: str, name: str) -> "Board":
+        """A new board, held under an id made of its kind, its name and a count, such as
+        unit:goblin-2. The count goes up for each board of that kind and name, and never repeats.
+
+        Arguments:
+            kind: what the board belongs to: a unit, a fight, a room or the clock.
+            name: whose board it is, such as the unit's name.
+        """
+        key = f"{kind}:{name}"
+        self.made[key] = self.made.get(key, 0) + 1
+        board = Board(self, f"{key}-{self.made[key]}")
+        self.boards[board.board_id] = board
+        return board
+
+    def board(self, board_id: str) -> "Board":
+        """The board with this id. Raises KeyError if there's none, as after it's removed."""
+        return self.boards[board_id]
+
+    def remove_board(self, board: "Board") -> None:
+        """Take the board out of the registry and stop every listening on it, as when its unit
+        leaves the encounter."""
+        for listening in list(board.listenings):
+            listening.subscription.stop_hearing(board, listening)
+        del self.boards[board.board_id]
 
 
 @dataclasses.dataclass(slots=True, eq=False)
 class Board:
-    """Where events are published and heard. Each unit, fight, room and clock has its own.
+    """Where events are published and heard. Each unit, fight, room and clock has its own, made
+    with EventCore.new_board, which gives it its board_id.
 
     listenings are what hear its events, in the order they started; handling are those whose
     handler is running now, which hear nothing more until it returns.
     """
 
     core: EventCore
-    name: str
+    board_id: str
     listenings: list[Listening] = dataclasses.field(default_factory=list, init=False)
     handling: set[Listening] = dataclasses.field(default_factory=set, init=False)
 
@@ -134,6 +175,8 @@ class Publisher:
         """Deliver the event on the board, counting it as under way while it's delivered, so
         events its listeners publish count as nested inside it."""
         board.core.depth += 1
+        if board.core.recorder is not None:
+            board.core.recorder.record(board, event, board.core.depth)
         try:
             board.deliver(event)
         finally:
