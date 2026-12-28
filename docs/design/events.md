@@ -168,7 +168,8 @@ Each event lists what it carries, then examples of rules that respond to it.
 - `turn_end`: whose turn. Saves to end an effect (Hold Person); effects that last "until the end of
   your next turn" end; legendary actions of other units.
 - `round_end`: the round number.
-- `fight_end`: which side won, or why it stopped.
+- `fight_end`: which side won, or why it stopped. Each caster's controller then decides, for each
+  of its lasting spells, whether to keep it going; the ones it doesn't keep end.
 - `unit_join`: a unit added to the fight (a summoned creature, reinforcements).
 
 ### Movement (published by whatever is moving)
@@ -269,7 +270,8 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   so there's one source of time across fights. Between fights it moves in steps set in data files:
   the base step is the length of a short rest, and players or the DM can set another. Effects
   that last minutes or hours (Mage Armor's 8 hours) end through it; effects that last rounds
-  still count turns.
+  still count turns. Within one step, things happen in time order: if a spell runs out at minute 40
+  and a wandering monster turns up at minute 50, the spell has ended before the monster arrives.
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items) recover.
 - Resting is an effect on the unit, started by `effect_start` like any other. When a group rests,
@@ -278,7 +280,8 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   watches for what interrupts it (book, for a long rest: an hour or more of walking, fighting,
   casting spells or the like; Echo House: any strenuous activity at all, so even a short fight
   breaks it), and then publishes `short_rest` or `long_rest`. Both the lengths and what interrupts a
-  rest are data-file settings, since tables house rule them.
+  rest are data-file settings, since tables house rule them. A unit keeping a concentration spell up
+  can't start a rest, and keeping any spell up counts as strenuous activity.
 - `watch`: the start of a watch, and its length. A rest is split into equal watches, one for each
   character taking a watch, so a watch is the rest's length divided by that count; the count comes
   from a data file or is set when the party rests. Each Unit knows whether it's on watch, so the
