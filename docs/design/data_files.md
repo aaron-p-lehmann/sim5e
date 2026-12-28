@@ -21,10 +21,12 @@ in `backticks` are proposed and can all change.
 - **Characters**: each starts from Character, a Unit with levels, and lists its race and the class
   levels taken, in the order they were taken (5e cares which class came first), with the choices
   made at each. Its classes are data it lists, not files it inherits from. A level means a level
-  of a class: Iver, a level 2 sorcerer, has a `levels` array of two objects, each naming the class,
-  which level of it, and his choices there (at level 1 his sorcerous origin, cantrips and spells
-  known; at level 2 one more spell known). What every sorcerer gets at a level, like Font of Magic
-  at 2, comes from the sorcerer's class file.
+  of a class, and `levels` is a stack with one object for each level taken. Iver, a level 2
+  sorcerer, has two sorcerer objects, not one sorcerer object saying 2. Each names the class and
+  his choices at that level (the first: his sorcerous origin, cantrips and spells known; the
+  second: one more spell known), and which level of the class it is follows from its place in the
+  stack. What every sorcerer gets at a level, like Font of Magic at 2, comes from the sorcerer's
+  class file.
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
