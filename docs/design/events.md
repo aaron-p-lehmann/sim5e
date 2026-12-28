@@ -31,8 +31,8 @@ sim5e has three uses, and they share the same objects:
 2. **Encounter manager.** Helps the person running a game at the table. Each Unit keeps its own hit
    points, conditions and concentration, an effect ends through its own subscription to turn
    events, and the rules' reminders ("Iver must make a Constitution save to keep concentration")
-   come out as questions to that unit's controller. The encounter manager is only the screen that
-   shows the units and passes the person's answers in.
+   come out as questions to that unit's controller. The encounter manager isn't an object in the
+   core: it's a screen that sets up a Fight and lets a person be the controller for some units.
 3. **Fight simulator.** Runs whole fights many times, unattended.
 
 The rules code (attacks, saves, damage, reactions) never picks a target or rolls a die itself. It
@@ -90,7 +90,8 @@ fight's data file names. What we expect to configure, to be made exact later:
     effects starting and ending on it, resources it spends.
   - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
     `step`, `attack_modifiers` and `attack`, a spell cast, turns.
-  - Rests and other upkeep between fights use **an upkeep board**.
+  - A unit's own rests go on its own board; between fights, events that involve more than one
+    unit use **an upkeep board**.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever
   the warded creature does, so it subscribes to the warded creature's board. The fight subscribes
   to each unit's `drop_to_zero` and `death` when the unit joins, to decide who wins, and an event
@@ -233,7 +234,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   check, the caster ending it, a new concentration spell, incapacitated, dead). Every effect of that
   spell ends.
 
-### Effects, resources and rests (each unit's board, or the upkeep board)
+### Effects, resources and rests (each unit's board)
 
 - `effect_start_attempt` and `effect_start`: the unit, the effect, its source, how long it lasts.
   Attempt: immunity to a condition stops it. Doing: the effect starts listening.
@@ -241,7 +242,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `resource_spend_attempt` and `resource_spend`: the unit, the resource (action, bonus action,
   reaction, movement, spell slot, a feature's uses, hit dice), the amount. Attempt: refused if the
   unit hasn't enough (nothing goes below zero); Action Surge adds an action.
-- `rest`: short or long. Resources recover; hit dice are spent on a short rest.
+- `short_rest` and `long_rest`: published by each Unit for itself, since in 5e every creature
+  rests on its own (spends its own hit dice; one can finish a long rest while another is
+  interrupted). Resources recover; hit dice are spent on a short rest.
 
 ## 4. What lives in data files, and what lives in code
 
@@ -350,5 +353,7 @@ A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"
 1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
 2. Does the Room need a board of its own, or does it post to the fight's board?
-3. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
+3. When a whole group rests, what asks each unit to rest: a Party object, or the app asking each
+   unit in turn?
+4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
