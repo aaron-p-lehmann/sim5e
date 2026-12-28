@@ -52,11 +52,14 @@ its own units, fights and rules.
 ## 3. Inheritance
 
 Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver
-starts from Character, and Iver's controller from the sorcerer's controller. JSON Schema has its own
-way to build one schema from others. For data files, our own loader merges before the schema check.
-A data file can inherit from several files, listed in an `inherits` array (a "goblin" that is also
-"undead"). The loader merges them in the array's order, each over the ones before it, and then the
-file itself over all of them. How two values merge depends on what kind of value they are:
+starts from Character, and Iver's controller from the sorcerer's controller. Our own loader does the
+merging, for both. A schema can be a merged tree too, listing parents in its own `inherits` array,
+and it's put together before any data file is checked against it. JSON Schema's own references are
+kept for pulling in the small shared parts, like a `Level`. A data file is merged before the schema
+check, so the check sees the whole file. A data file can inherit from several files, listed in an
+`inherits` array (a "goblin" that is also "undead"). The loader merges them in the array's order,
+each over the ones before it, and then the file itself over all of them. How two values merge
+depends on what kind of value they are:
 
 1. A plain value (a number, a word): the later file wins. A goblin that is also undead gets type
    `undead`.
