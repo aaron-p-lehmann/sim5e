@@ -18,20 +18,37 @@ class ShieldReaction(base.lib.events.Subscription):
 
     is_choice = True
 
-    def __init__(self, caster: base.lib.unit.Unit, fight: base.lib.fight.Fight) -> None:
+    def __init__(
+        self, caster: base.lib.unit.Unit, fight: base.lib.fight.Fight, use_when_hit: bool
+    ) -> None:
+        """Arguments:
+        caster: who knows Shield. Its board carries the attacks against it.
+        fight: where the caster is. Its board says when the caster's turn starts, which ends the
+            armor class bonus.
+        use_when_hit: the caster's data file setting for Shield: whether to cast it when it would
+            turn a hit into a miss.
+        """
         super().__init__(caster)
         self.caster = caster
         self.fight = fight
+        self.use_when_hit = use_when_hit
 
     def start(self) -> None:
         self.listen(self.caster.board, base.lib.event_kinds.Attack, self.attack)
+
+    def should_cast(self, event: base.lib.event_kinds.Attack) -> bool:
+        """Whether to cast Shield against this attack: only when the setting says to and the
+        armor class bonus turns the hit into a miss."""
+        return self.use_when_hit and not event.hits_against(
+            event.armor_class + SHIELD_ARMOR_CLASS_BONUS
+        )
 
     def attack(self, event: base.lib.event_kinds.Attack) -> None:
         """Cast Shield if the caster is hit, has its reaction, and its controller says to."""
         if (
             event.hits()
             and self.caster.reaction_available
-            and self.caster.controller.should_use_shield(event, SHIELD_ARMOR_CLASS_BONUS)
+            and self.should_cast(event)
         ):
             self.caster.reaction_available = False
             event.armor_class += SHIELD_ARMOR_CLASS_BONUS
@@ -66,9 +83,15 @@ class UncannyDodge(base.lib.events.Subscription):
 
     is_choice = True
 
-    def __init__(self, rogue: base.lib.unit.Unit) -> None:
+    def __init__(self, rogue: base.lib.unit.Unit, use_against_attacks: bool) -> None:
+        """Arguments:
+        rogue: who has Uncanny Dodge. Its board carries the damage it takes.
+        use_against_attacks: the rogue's data file setting for Uncanny Dodge: whether to spend
+            its reaction on the first attack each round that hits it.
+        """
         super().__init__(rogue)
         self.rogue = rogue
+        self.use_against_attacks = use_against_attacks
 
     def start(self) -> None:
         self.listen(self.rogue.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
@@ -78,7 +101,7 @@ class UncannyDodge(base.lib.events.Subscription):
         if (
             event.cause == "attack"
             and self.rogue.reaction_available
-            and self.rogue.controller.should_use_uncanny_dodge(event)
+            and self.use_against_attacks
         ):
             self.rogue.reaction_available = False
             event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))

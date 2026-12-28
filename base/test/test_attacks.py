@@ -60,7 +60,7 @@ def new_fight(
     """A fight between an attacker with these rolls and a target, with a log of the target's board.
     Both controllers say no past the nesting limit."""
     core = base.test.building.new_core(nesting_limit)
-    settings = base.test.building.new_settings(False, False, False)
+    settings = base.test.building.new_settings(False)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls, settings)
     target = base.test.building.new_unit(core, "target", [], settings)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])

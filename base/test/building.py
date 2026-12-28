@@ -22,13 +22,9 @@ def new_core(nesting_limit: int) -> base.lib.events.EventCore:
     return base.lib.events.EventCore(nesting_limit, base.lib.events.rules_then_choices)
 
 
-def new_settings(
-    use_shield: bool, use_uncanny_dodge: bool, go_on_past_nesting_limit: bool
-) -> base.lib.controller.ControllerSettings:
-    """Controller settings with these answers."""
-    return base.lib.controller.ControllerSettings(
-        use_shield, use_uncanny_dodge, go_on_past_nesting_limit
-    )
+def new_settings(go_on_past_nesting_limit: bool) -> base.lib.controller.ControllerSettings:
+    """Controller settings with this answer."""
+    return base.lib.controller.ControllerSettings(go_on_past_nesting_limit)
 
 
 def new_unit(

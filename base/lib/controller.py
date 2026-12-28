@@ -4,16 +4,15 @@ code asks; the controller answers from its settings, which data files would give
 import collections.abc
 import dataclasses
 
-import base.lib.event_kinds
 import base.lib.events
 
 
 @dataclasses.dataclass(frozen=True)
 class ControllerSettings:
-    """A controller's answers. A small part of the list in events.md, section 1."""
+    """A controller's answers to the choices every unit has. A small part of the list in
+    events.md, section 1. Choices that belong to one spell or feature, like when to cast Shield,
+    are settings of that spell's or feature's own subscription."""
 
-    use_shield: bool
-    use_uncanny_dodge: bool
     go_on_past_nesting_limit: bool
 
 
@@ -22,21 +21,6 @@ class Controller(base.lib.events.NestingDecider):
 
     def __init__(self, settings: ControllerSettings) -> None:
         self.settings = settings
-
-    def should_use_shield(
-        self, attack: base.lib.event_kinds.Attack, armor_class_bonus: int
-    ) -> bool:
-        """Whether to cast Shield against this attack: only when its armor class bonus turns the
-        hit into a miss."""
-        return self.settings.use_shield and not attack.hits_against(
-            attack.armor_class + armor_class_bonus
-        )
-
-    def should_use_uncanny_dodge(  # pylint: disable=unused-argument
-        self, modifiers: base.lib.event_kinds.DamageModifiers
-    ) -> bool:
-        """Whether to halve this attack's damage with Uncanny Dodge."""
-        return self.settings.use_uncanny_dodge
 
     def should_go_on_past_nesting_limit(  # pylint: disable=unused-argument
         self, event: base.lib.events.Event

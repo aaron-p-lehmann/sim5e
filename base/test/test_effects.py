@@ -18,21 +18,19 @@ pytestmark = [pytest.mark.effects]
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: list[int],
-    use_shield: bool,
-    use_uncanny_dodge: bool,
     nesting_limit: int = 10,
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
-    """A fight between an attacker and a target with these rolls and these answers, with a log of
-    the target's board. The target's controller says no past the nesting limit."""
+    """A fight between an attacker and a target with these rolls, with a log of the target's
+    board. The target's controller says no past the nesting limit."""
     core = base.test.building.new_core(nesting_limit)
     attacker = base.test.building.new_unit(
-        core, "attacker", attacker_rolls, base.test.building.new_settings(False, False, False)
+        core, "attacker", attacker_rolls, base.test.building.new_settings(False)
     )
     target = base.test.building.new_unit(
         core,
         "target",
         target_rolls,
-        base.test.building.new_settings(use_shield, use_uncanny_dodge, False),
+        base.test.building.new_settings(False),
     )
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
     log = base.lib.event_log.EventLog()
@@ -44,9 +42,9 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     """12 + 5 = 17 hits armor class 15, and Shield makes it 20. The second attack meets the same
     20 without a reaction, and the caster's turn ends Shield and gives the reaction back."""
     # 12 + 5 = 17 hits armor class 15; Shield makes it 20
-    fight, log = new_fight([12, 12], [], True, False)
+    fight, log = new_fight([12, 12], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
     assert not target.reaction_available
@@ -65,28 +63,28 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
 def test_shield_is_not_cast_when_it_would_not_turn_the_hit_into_a_miss(
     attacker_rolls: list[int],
 ) -> None:
-    fight, _ = new_fight(attacker_rolls, [], True, False)
+    fight, _ = new_fight(attacker_rolls, [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.reaction_available
 
 
 def test_uncanny_dodge_halves_one_attack_a_round() -> None:
     # 7 + 3 = 10, halved to 5; the second hit's 10 is whole
-    fight, _ = new_fight([12, 7, 12, 7], [], False, True)
+    fight, _ = new_fight([12, 7, 12, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.UncannyDodge(target))
+    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 5
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 5 - 10
 
 
-def test_uncanny_dodge_is_not_used_when_the_controller_says_no() -> None:
-    fight, _ = new_fight([12, 7], [], False, False)
+def test_uncanny_dodge_is_not_used_when_its_setting_says_no() -> None:
+    fight, _ = new_fight([12, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.UncannyDodge(target))
+    target.add_subscription(base.lib.effects.UncannyDodge(target, False))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10
     assert target.reaction_available
@@ -94,10 +92,10 @@ def test_uncanny_dodge_is_not_used_when_the_controller_says_no() -> None:
 
 def test_shield_spends_the_reaction_uncanny_dodge_would_need() -> None:
     # The first attack is Shielded; the second hits through Shield and isn't halved
-    fight, _ = new_fight([12, 18, 7], [], True, True)
+    fight, _ = new_fight([12, 18, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight))
-    target.add_subscription(base.lib.effects.UncannyDodge(target))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
+    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10
@@ -112,7 +110,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
     target_rolls: list[int], kept: bool
 ) -> None:
     """9 damage makes the dc 10, against the target's +2: a roll of 8 keeps the spell, 7 ends it."""
-    fight, log = new_fight([12, 6], target_rolls, False, False)
+    fight, log = new_fight([12, 6], target_rolls)
     attacker, target = fight.initiative
     concentration = base.lib.effects.Concentration(target, "Hold Person")
     target.add_subscription(concentration)
@@ -132,7 +130,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
 
 def test_a_saving_throw_stopped_at_the_nesting_limit_leaves_concentration_as_it_was() -> None:
     # The attack and its damage start at depth 0; the saving throw would be inside the damage
-    fight, log = new_fight([12, 6], [], False, False, nesting_limit=1)
+    fight, log = new_fight([12, 6], [], nesting_limit=1)
     attacker, target = fight.initiative
     concentration = base.lib.effects.Concentration(target, "Hold Person")
     target.add_subscription(concentration)
@@ -142,7 +140,7 @@ def test_a_saving_throw_stopped_at_the_nesting_limit_leaves_concentration_as_it_
 
 
 def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> None:
-    fight, log = new_fight([12, 6], [], False, False)
+    fight, log = new_fight([12, 6], [])
     attacker, target = fight.initiative
     target.stats.defenses.immunities.add("slashing")
     target.add_subscription(base.lib.effects.Concentration(target, "Hold Person"))
@@ -173,7 +171,7 @@ def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> 
     """Three units' choices, started out of order, are ordered by the controller of whose turn it
     is: that unit first, then the rest in initiative order."""
     core = base.test.building.new_core(10)
-    settings = base.test.building.new_settings(False, False, False)
+    settings = base.test.building.new_settings(False)
     first, second, third = [
         base.test.building.new_unit(core, name, [], settings)
         for name in ("first", "second", "third")

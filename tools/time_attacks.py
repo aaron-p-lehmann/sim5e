@@ -27,7 +27,7 @@ def new_unit(core: base.lib.events.EventCore, name: str, seed: int) -> base.lib.
         {"constitution": 2},
         base.lib.damage.Defenses(set(), set(), set()),
     )
-    settings = base.lib.controller.ControllerSettings(True, True, False)
+    settings = base.lib.controller.ControllerSettings(False)
     controller = base.lib.controller.Controller(settings)
     return base.lib.unit.Unit(core, stats, controller, base.lib.dice.RandomDice(seed))
 
@@ -39,8 +39,8 @@ def attacks_per_second(count: int) -> float:
     attacker = new_unit(core, "attacker", 1)
     target = new_unit(core, "target", 2)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight))
-    target.add_subscription(base.lib.effects.UncannyDodge(target))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
+    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
     target.add_subscription(base.lib.effects.Concentration(target, "Hold Person"))
     started = time.perf_counter()
     for _ in range(count):
