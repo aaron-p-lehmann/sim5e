@@ -3,8 +3,8 @@ square, a corner, an offset) on one line, since it's one value; any other array 
 line (Joseph, echo-house-sim PRs #14 and #17). ./lint.sh json checks every JSON file with it, and
 code that writes JSON files uses dumps() so what it writes passes.
 
-    python3 -m sim5e.jsonfmt FILE...           rewrite the files in this layout
-    python3 -m sim5e.jsonfmt --check FILE...   list the files not in this layout (fails if any)
+    python3 -m tools.jsonfmt FILE...           rewrite the files in this layout
+    python3 -m tools.jsonfmt --check FILE...   list the files not in this layout (fails if any)
 """
 
 import json
@@ -59,7 +59,7 @@ def main(args: list[str]) -> int:
         if text == wanted:
             continue
         if check:
-            print(f"{path}: not in the repo's JSON layout (python3 -m sim5e.jsonfmt {path})")
+            print(f"{path}: not in the repo's JSON layout (python3 -m tools.jsonfmt {path})")
             status = 1
         else:
             with open(path, "w", encoding="utf-8") as handle:
