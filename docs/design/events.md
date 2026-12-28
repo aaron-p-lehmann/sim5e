@@ -5,6 +5,8 @@ A design to agree on before any of the events core is written. Nothing here is c
 
 ## 0. Ground rules
 
+- **Names**: English words, except the abbreviations the 5e books themselves use as names, `dc`,
+  `ac` and `hp`. Prose here spells them out.
 - **Rules set**: the 2014 rules, as in the 2014 System Reference Document 5.1. Some of the Echo
   House characters have 2024 parts by mistake; those get sorted out later. Rule examples here are
   described in my own words, not quoted.
@@ -207,7 +209,7 @@ now.
 - `death`: the unit and the cause. Its concentration ends; the fight checks whether a side is down.
 - `healing_modifiers` and `healing`: the amount. Bonus healing (Disciple of Life). Doing: a dying
   unit wakes up and its death saves reset.
-- `temporary_hit_points`: the amount. Temporary hit points don't add up; the unit keeps the
+- `temporary_hp`: the amount. Temporary hit points don't add up; the unit keeps the
   higher.
 
 ### Saves and ability checks (each unit's board)
@@ -301,7 +303,7 @@ A spell adds how long it lasts and how it ends:
   "name": "Hold Person",
   "concentration": true,
   "lasts": {"rounds": 10},
-  "start": {"saving_throw": "wisdom", "difficulty": "caster_spell_save"},
+  "start": {"saving_throw": "wisdom", "dc": "caster_spell_dc"},
   "gives": ["paralyzed"],
   "ends": [{"when": "turn_end", "whose": "target", "saving_throw": "wisdom"}]
 }
@@ -341,7 +343,5 @@ A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"
 1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
 2. Does the Room need a board of its own, or does it post to the fight's board?
-3. Which abbreviations count as the technical terms that are fine in names: the book's DC, AC and
-   HP? Until that's settled, this doc spells them out.
-4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
+3. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
