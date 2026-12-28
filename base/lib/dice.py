@@ -2,6 +2,7 @@
 in tests (base/docs/design/events.md, section 1). The rules code only ever rolls through one."""
 
 import abc
+import collections.abc
 import random
 
 
@@ -36,17 +37,19 @@ class RandomDice(Dice):
 
 
 class ScriptedDice(Dice):
-    """Dice that give the rolls they were given, in order, for tests."""
+    """Dice that give the rolls they were given, in order, for tests. The rolls can be any
+    iterable, endless ones too, such as itertools.repeat(7)."""
 
-    def __init__(self, rolls: list[int]) -> None:
-        self.rolls = list(rolls)
+    def __init__(self, rolls: collections.abc.Iterable[int]) -> None:
+        self.rolls = iter(rolls)
 
     def roll(self, sides: int) -> int:
         """The next scripted roll. Raises ValueError if there's none left, or if it can't come up
         on a die with this many sides."""
-        if not self.rolls:
-            raise ValueError(f"No scripted roll left for a d{sides}")
-        rolled = self.rolls.pop(0)
+        try:
+            rolled = next(self.rolls)
+        except StopIteration as error:
+            raise ValueError(f"No scripted roll left for a d{sides}") from error
         if not 1 <= rolled <= sides:
             raise ValueError(f"A d{sides} can't roll {rolled}")
         return rolled
