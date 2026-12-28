@@ -68,10 +68,11 @@ class Defenses:
         changes = []
         if damage_type in self.immunities:
             changes.append(Multiply("immunity", 0))
-        if damage_type in self.resistances:
-            changes.append(Multiply("resistance", 0.5))
-        if damage_type in self.vulnerabilities:
-            changes.append(Multiply("vulnerability", 2))
+        else:
+            if damage_type in self.resistances:
+                changes.append(Multiply("resistance", 0.5))
+            if damage_type in self.vulnerabilities:
+                changes.append(Multiply("vulnerability", 2))
         for change in changes:
             amount = change.change(amount)
         return amount
