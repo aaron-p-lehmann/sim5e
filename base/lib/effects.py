@@ -43,8 +43,9 @@ class ShieldReaction(base.lib.events.Subscription):
             event.armor_class + SHIELD_ARMOR_CLASS_BONUS
         )
 
-    def attack(self, event: base.lib.event_kinds.Attack) -> None:
-        """Cast Shield if the caster is hit, has its reaction, and its controller says to."""
+    def attack(self, event: base.lib.event_kinds.Attack) -> bool:
+        """Cast Shield if the caster is hit, has its reaction, and its setting says to. Goes on
+        listening."""
         if (
             event.hits()
             and self.caster.reaction_available
@@ -53,6 +54,7 @@ class ShieldReaction(base.lib.events.Subscription):
             self.caster.reaction_available = False
             event.armor_class += SHIELD_ARMOR_CLASS_BONUS
             self.caster.add_subscription(ShieldArmor(self.caster, self.fight))
+        return True
 
 
 class ShieldArmor(base.lib.events.Subscription):
@@ -67,14 +69,17 @@ class ShieldArmor(base.lib.events.Subscription):
         self.listen(self.caster.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
         self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
-    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> None:
-        """Raise the caster's armor class against this attack."""
+    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
+        """Raise the caster's armor class against this attack, and go on listening."""
         event.armor_class += SHIELD_ARMOR_CLASS_BONUS
+        return True
 
-    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> None:
-        """End at the start of the caster's turn."""
-        if event.unit is self.caster:
+    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
+        """End at the start of the caster's turn; until then, go on listening."""
+        goes_on = event.unit is not self.caster
+        if not goes_on:
             self.stop()
+        return goes_on
 
 
 class UncannyDodge(base.lib.events.Subscription):
@@ -96,8 +101,9 @@ class UncannyDodge(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.rogue.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
 
-    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> None:
-        """Halve an attack's damage if the rogue has its reaction and its controller says to."""
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Halve an attack's damage if the rogue has its reaction and its setting says to. Goes on
+        listening."""
         if (
             event.cause == "attack"
             and self.rogue.reaction_available
@@ -105,6 +111,7 @@ class UncannyDodge(base.lib.events.Subscription):
         ):
             self.rogue.reaction_available = False
             event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
+        return True
 
 
 class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
@@ -119,12 +126,16 @@ class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
     def start(self) -> None:
         self.listen(self.caster.board, base.lib.event_kinds.Damage, self.damage)
 
-    def damage(self, event: base.lib.event_kinds.Damage) -> None:
-        """Make the concentration saving throw, and end the spell if it fails."""
+    def damage(self, event: base.lib.event_kinds.Damage) -> bool:
+        """Make the concentration saving throw, and end the spell if it fails. Goes on listening
+        while the spell lasts."""
+        goes_on = True
         if event.total() > 0:
             saving_throw = self.caster.saving_throw("constitution", max(10, event.total() // 2))
             if saving_throw is not None and not saving_throw.succeeded():
                 self.end("failed concentration check")
+                goes_on = False
+        return goes_on
 
     def end(self, reason: str) -> None:
         """End the spell: say so on the caster's board, then stop listening."""

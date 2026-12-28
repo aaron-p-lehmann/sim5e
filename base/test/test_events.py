@@ -63,9 +63,20 @@ class Hears(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.board, Ping, self.ping)
 
-    def ping(self, event: Ping) -> None:  # pylint: disable=unused-argument
-        """Record the hearing."""
+    def ping(self, event: Ping) -> bool:  # pylint: disable=unused-argument
+        """Record the hearing, and go on listening."""
         self.heard.append(self.name)
+        return True
+
+
+class HearsOnce(Hears):
+    """A Hears that stops listening after its first Ping, as Sneak Attack's hold on a target's
+    board would."""
+
+    def ping(self, event: Ping) -> bool:
+        """Record the hearing, and stop listening."""
+        super().ping(event)
+        return False
 
 
 class Choice(Hears):
@@ -87,29 +98,58 @@ class StopsOther(Hears):
         super().__init__(owner, board, heard, "stopper")
         self.other = other
 
-    def ping(self, event: Ping) -> None:
-        """Record the hearing, then stop the other."""
+    def ping(self, event: Ping) -> bool:
+        """Record the hearing, then stop the other, and go on listening."""
         super().ping(event)
         self.other.stop()
+        return True
 
 
 class Bounce(base.lib.events.Subscription, base.lib.events.Publisher):
-    """Publishes a Ping on the board each time it hears one, as two Warding Bonds would."""
+    """Hears a Ping on one board and publishes one on another, so a chain of them passes a Ping
+    along, each one deeper."""
 
-    def __init__(self, owner: base.lib.events.Subscriber, board: base.lib.events.Board) -> None:
+    def __init__(
+        self,
+        owner: base.lib.events.Subscriber,
+        board: base.lib.events.Board,
+        to_board: base.lib.events.Board,
+        depths: list[int],
+    ) -> None:
         super().__init__(owner)
         self.board = board
-        self.depths: list[int] = []
+        self.to_board = to_board
+        self.depths = depths
 
     def start(self) -> None:
         self.listen(self.board, Ping, self.ping)
 
-    def ping(self, event: Ping) -> None:
-        """Record how deep this Ping is, then bounce one back if it may go on."""
+    def ping(self, event: Ping) -> bool:
+        """Record how deep this Ping is, bounce one to the other board if it may go on, and go on
+        listening."""
         self.depths.append(self.board.core.depth)
         bounced = Ping(event.answer)
-        if self.may_go_on(self.board, bounced):
-            self.publish(self.board, bounced)
+        if self.may_go_on(self.to_board, bounced):
+            self.publish(self.to_board, bounced)
+        return True
+
+
+class Echoes(base.lib.events.Subscription, base.lib.events.Publisher):
+    """Publishes a Ping on its own board each time it hears one, and counts what it hears."""
+
+    def __init__(self, owner: base.lib.events.Subscriber, board: base.lib.events.Board) -> None:
+        super().__init__(owner)
+        self.board = board
+        self.heard = 0
+
+    def start(self) -> None:
+        self.listen(self.board, Ping, self.ping)
+
+    def ping(self, event: Ping) -> bool:
+        """Count the Ping, publish another on the same board, and go on listening."""
+        self.heard += 1
+        self.publish(self.board, Ping(event.answer))
+        return True
 
 
 class Breaks(base.lib.events.Subscription):
@@ -122,7 +162,7 @@ class Breaks(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.board, Ping, self.ping)
 
-    def ping(self, event: Ping) -> None:
+    def ping(self, event: Ping) -> bool:
         """Raise."""
         raise RuntimeError(f"broken by {event}")
 
@@ -180,18 +220,49 @@ def test_a_subscription_stopped_during_delivery_does_not_hear_the_event() -> Non
         (2, [True, False], [1, 2, 3]),
     ],
 )
-def test_past_the_nesting_limit_each_bounce_asks_until_told_no(
+def test_past_the_nesting_limit_each_step_asks_until_told_no(
     nesting_limit: int, answers: list[bool], depths: list[int]
 ) -> None:
-    """Each Ping bounces another. Under the limit nobody is asked; at it, each bounce is asked."""
-    board = new_board(nesting_limit)
+    """Each Ping sets off another on the next board, down a chain of five. Under the limit nobody
+    is asked; at it, each step is asked."""
+    first = new_board(nesting_limit)
+    boards = [first] + [base.lib.events.Board(first.core, str(place)) for place in range(5)]
     owner = base.lib.events.Subscriber()
-    bounce = Bounce(owner, board)
-    owner.add_subscription(bounce)
+    heard_depths: list[int] = []
+    for board, to_board in zip(boards, boards[1:]):
+        owner.add_subscription(Bounce(owner, board, to_board, heard_depths))
     answer = Answer(answers)
-    base.lib.events.Publisher().publish(board, Ping(answer))
-    assert bounce.depths == depths
+    base.lib.events.Publisher().publish(first, Ping(answer))
+    assert heard_depths == depths
     assert answer.asked == len(answers)
+
+
+def test_a_handler_that_returns_false_hears_only_once() -> None:
+    """A one-shot listening comes off its board after its first Ping; the other stays on."""
+    board = new_board(5)
+    owner = base.lib.events.Subscriber()
+    heard: list[str] = []
+    once = HearsOnce(owner, board, heard, "once")
+    owner.add_subscription(once)
+    owner.add_subscription(Hears(owner, board, heard, "always"))
+    for _ in range(2):
+        base.lib.events.Publisher().publish(board, Ping(Answer([])))
+    assert heard == ["once", "always", "always"]
+    assert not once.listening_on
+
+
+def test_a_handler_does_not_hear_what_it_publishes_on_its_own_board() -> None:
+    """A listening is out of its board's deliveries while its handler runs, so a Ping it publishes
+    there goes to the others but not back to it."""
+    board = new_board(5)
+    owner = base.lib.events.Subscriber()
+    heard: list[str] = []
+    echoes = Echoes(owner, board)
+    owner.add_subscription(echoes)
+    owner.add_subscription(Hears(owner, board, heard, "other"))
+    base.lib.events.Publisher().publish(board, Ping(Answer([])))
+    assert echoes.heard == 1
+    assert heard == ["other", "other"]
 
 
 def test_depth_goes_back_down_when_a_listener_raises() -> None:

@@ -40,6 +40,7 @@ class LogSubscription(base.lib.events.Subscription):
         for kind in self.kinds:
             self.listen(self.board, kind, self.record)
 
-    def record(self, event: base.lib.events.Event) -> None:
-        """Add the event to the log."""
+    def record(self, event: base.lib.events.Event) -> bool:
+        """Add the event to the log, and go on listening."""
         self.log.events.append(event)
+        return True

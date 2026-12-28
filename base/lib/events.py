@@ -30,11 +30,12 @@ class Event(abc.ABC):  # pylint: disable=too-few-public-methods
 
 @dataclasses.dataclass(frozen=True)
 class Listening:
-    """One subscription listening for one kind of event on one board."""
+    """One subscription listening for one kind of event on one board. Its handler returns whether
+    to go on listening after this event."""
 
     subscription: "Subscription"
     kind: type[Event]
-    handler: collections.abc.Callable[[typing.Any], None]
+    handler: collections.abc.Callable[[typing.Any], bool]
 
 
 # Whoever picks the order of the listenings that hear one event: given the event and the
@@ -72,6 +73,7 @@ class Board:
         self.core = core
         self.name = name
         self.listenings: list[Listening] = []
+        self.handling: set[Listening] = set()
 
     def listen(self, listening: Listening) -> None:
         """Start delivering events of the listening's kind to it."""
@@ -83,11 +85,27 @@ class Board:
 
     def deliver(self, event: Event) -> None:
         """Give the event to each listening for its kind, in the order the core's order chooser
-        picks. A listening that stops while the event is being delivered doesn't hear it."""
-        hearing = [listening for listening in self.listenings if listening.kind is type(event)]
+        picks.
+
+        While a listening's handler runs, the listening is out of this board's deliveries, so it
+        doesn't hear what its own handling publishes here. Afterwards it goes on listening, in its
+        old place, only if the handler returned True. A listening that stops while the event is
+        being delivered doesn't hear it.
+        """
+        hearing = [
+            listening
+            for listening in self.listenings
+            if listening.kind is type(event) and listening not in self.handling
+        ]
         for listening in self.core.order_chooser(event, hearing):
             if listening in self.listenings:
-                listening.handler(event)
+                self.handling.add(listening)
+                try:
+                    goes_on = listening.handler(event)
+                finally:
+                    self.handling.discard(listening)
+                if not goes_on and listening in self.listenings:
+                    listening.subscription.stop_hearing(self, listening)
 
 
 class Publisher:
@@ -150,15 +168,17 @@ class Subscription(abc.ABC):
         """Start listening, with listen() for each board and kind."""
 
     def listen[Kind: Event](
-        self, board: Board, kind: type[Kind], handler: collections.abc.Callable[[Kind], None]
+        self, board: Board, kind: type[Kind], handler: collections.abc.Callable[[Kind], bool]
     ) -> None:
-        """Have handler hear each event of this kind on this board, until stop() is called.
+        """Have handler hear each event of this kind on this board, until it returns False or
+        stop() is called.
 
         Arguments:
             board: whose events to hear: a unit's, the fight's, or another board.
             kind: which kind of event to hear. Only that exact kind is delivered, and mypy checks
                 that handler takes it.
-            handler: the subscription's method for that kind, called with each event.
+            handler: the subscription's method for that kind, called with each event. It returns
+                whether to go on hearing them, so a one-shot rule returns False.
         """
         listening = Listening(self, kind, handler)
         board.listen(listening)
@@ -167,6 +187,11 @@ class Subscription(abc.ABC):
     def stop(self) -> None:
         """End this subscription: its owner lets it go, and it stops listening."""
         self.owner.remove_subscription(self)
+
+    def stop_hearing(self, board: Board, listening: Listening) -> None:
+        """Stop this one listening, leaving the subscription's others."""
+        board.stop_listening(listening)
+        self.listening_on.remove((board, listening))
 
     def stop_listening(self) -> None:
         """Stop listening everywhere."""

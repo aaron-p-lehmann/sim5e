@@ -52,7 +52,8 @@ class ReactionRecovery(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.fight_board, base.lib.event_kinds.TurnStart, self.turn_start)
 
-    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> None:
-        """Give the reaction back if it's this unit's turn."""
+    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
+        """Give the reaction back if it's this unit's turn, and go on listening."""
         if event.unit is self.unit:
             self.unit.reaction_available = True
+        return True

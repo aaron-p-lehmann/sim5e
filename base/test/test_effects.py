@@ -162,9 +162,10 @@ class TurnStartChoice(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
-    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> None:
-        """Keep the turn start."""
+    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
+        """Keep the turn start, and go on listening."""
         self.heard.append(event)
+        return True
 
 
 def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> None:
