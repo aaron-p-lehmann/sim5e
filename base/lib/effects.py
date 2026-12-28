@@ -28,15 +28,14 @@ class ShieldReaction(base.lib.events.Subscription):
 
     def attack(self, event: base.lib.event_kinds.Attack) -> None:
         """Cast Shield if the caster is hit, has its reaction, and its controller says to."""
-        if not event.hits():
-            return
-        if not self.caster.reaction_available:
-            return
-        if not self.caster.controller.should_use_shield(event, SHIELD_ARMOR_CLASS_BONUS):
-            return
-        self.caster.reaction_available = False
-        event.armor_class += SHIELD_ARMOR_CLASS_BONUS
-        self.caster.add_subscription(ShieldArmor(self.caster, self.fight))
+        if (
+            event.hits()
+            and self.caster.reaction_available
+            and self.caster.controller.should_use_shield(event, SHIELD_ARMOR_CLASS_BONUS)
+        ):
+            self.caster.reaction_available = False
+            event.armor_class += SHIELD_ARMOR_CLASS_BONUS
+            self.caster.add_subscription(ShieldArmor(self.caster, self.fight))
 
 
 class ShieldArmor(base.lib.events.Subscription):
@@ -76,12 +75,13 @@ class UncannyDodge(base.lib.events.Subscription):
 
     def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> None:
         """Halve an attack's damage if the rogue has its reaction and its controller says to."""
-        if event.cause != "attack" or not self.rogue.reaction_available:
-            return
-        if not self.rogue.controller.should_use_uncanny_dodge(event):
-            return
-        self.rogue.reaction_available = False
-        event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
+        if (
+            event.cause == "attack"
+            and self.rogue.reaction_available
+            and self.rogue.controller.should_use_uncanny_dodge(event)
+        ):
+            self.rogue.reaction_available = False
+            event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
 
 
 class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
@@ -98,11 +98,10 @@ class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
 
     def damage(self, event: base.lib.event_kinds.Damage) -> None:
         """Make the concentration saving throw, and end the spell if it fails."""
-        if event.total() == 0:
-            return
-        saving_throw = self.caster.saving_throw("constitution", max(10, event.total() // 2))
-        if saving_throw is not None and not saving_throw.succeeded():
-            self.end("failed concentration check")
+        if event.total() > 0:
+            saving_throw = self.caster.saving_throw("constitution", max(10, event.total() // 2))
+            if saving_throw is not None and not saving_throw.succeeded():
+                self.end("failed concentration check")
 
     def end(self, reason: str) -> None:
         """End the spell: say so on the caster's board, then stop listening."""
