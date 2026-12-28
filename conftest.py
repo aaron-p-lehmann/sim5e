@@ -1,7 +1,7 @@
 """pytest setup for the whole repo (python3 -m pytest, or `tox -e tests`).
 
 - The repo root is on the import path (pytest.ini's pythonpath), so tests import the packages:
-  import tools.jsonfmt.
+  import tools.json_format.
 - The test labels are the markers listed in pytest.ini. --strict-markers there makes a misspelt one
   on a test an error, and this file makes a misspelt one after -m an error too (pytest would just
   run nothing).

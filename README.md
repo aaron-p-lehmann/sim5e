@@ -3,8 +3,8 @@
 An extensible D&D 5e character creator and maintainer, encounter manager and fight simulator.
 
 Plain Python 3. Every code folder is a Python package (it has an `__init__.py`), and everything
-runs from this top folder. Code imports by full path (`import tools.jsonfmt`, then
-`tools.jsonfmt.dumps(...)`; see STYLE.md), with no changes to Python's import path.
+runs from this top folder. Code imports by full path (`import tools.json_format`, then
+`tools.json_format.dumps(...)`; see STYLE.md), with no changes to Python's import path.
 
 ## Layout
 
@@ -17,7 +17,7 @@ can be split into its own module or another one added. Each folder's README says
 - `echo/`: the Echo House campaign, laid out the same way as `base/`.
 - `app/`: running the program. `bin/` holds the code that runs it, `test/` its tests.
 - `tools/`: tools for working on the repo, not part of the simulator. So far it holds
-  `jsonfmt.py`, the repo's JSON layout, which `tox -e lint` checks every JSON file against.
+  `json_format.py`, the repo's JSON layout, which `tox -e lint` checks every JSON file against.
 - `pyproject.toml`: the project's name, the Python it needs, its packages and its dev tools.
 - `STYLE.md`: how the code is written and reviewed. It's the same style as Joseph's other code.
 
@@ -37,11 +37,11 @@ checks; `tox.ini` says how. The first run installs; later runs reuse the install
 - `tox -e tests`: every test, with the 90% coverage floor. It runs in two stages: every test but
   the end-to-end ones first, and then, only if they all pass, the tests labelled `end_to_end`,
   which run whole fights and check their results.
-- `tox -e lint`: the linters. They check that every JSON file is in `tools/jsonfmt.py`'s layout
+- `tox -e lint`: the linters. They check that every JSON file is in `tools/json_format.py`'s layout
   (two-space indents, a coordinate such as `[4, 6]` on one line, since it's one value), run flake8
   and pylint on the Python files, and run mypy in strict mode (settings in `.flake8`, `.pylintrc`
   and `mypy.ini`). They aren't tests, but GitHub runs them in the same `tests` check.
-- `tox exec -e tests -- python -m pytest tools/test/test_jsonfmt.py` (or `-- python -m pylint
+- `tox exec -e tests -- python -m pytest tools/test/test_json_format.py` (or `-- python -m pylint
   tools`): one command with those tools, without running everything.
 
 ## Running only some tests (labels)
