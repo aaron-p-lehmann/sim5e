@@ -1,0 +1,122 @@
+"""Units: the creatures in a fight. A unit publishes what it does: its attacks, the damage it
+deals, its saving throws (base/docs/design/events.md, section 2)."""
+
+import dataclasses
+import typing
+
+import base.lib.attacks
+import base.lib.controller
+import base.lib.damage
+import base.lib.dice
+import base.lib.event_kinds
+import base.lib.events
+
+if typing.TYPE_CHECKING:
+    import base.lib.fight
+
+
+@dataclasses.dataclass
+class UnitStats:
+    """What a unit's data file gives it, for the prototype's small slice of the rules."""
+
+    name: str
+    hit_point_maximum: int
+    armor_class: int
+    saving_throw_bonuses: dict[str, int]
+    defenses: base.lib.damage.Defenses
+
+
+@dataclasses.dataclass
+class HitPoints:
+    """A unit's hit points now, and its temporary hit points, which go first."""
+
+    current: int
+    temporary: int
+
+    def lose(self, amount: int) -> None:
+        """Take amount off, temporary hit points first, and hit points not below 0."""
+        from_temporary = min(self.temporary, amount)
+        self.temporary -= from_temporary
+        self.current = max(0, self.current - (amount - from_temporary))
+
+
+class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
+    """A creature: its stats, its hit points and reaction now, its own board, and the controller
+    and dice it answers and rolls with."""
+
+    def __init__(
+        self,
+        core: base.lib.events.EventCore,
+        stats: UnitStats,
+        controller: base.lib.controller.Controller,
+        dice: base.lib.dice.Dice,
+    ) -> None:
+        base.lib.events.Subscriber.__init__(self)
+        self.stats = stats
+        self.controller = controller
+        self.dice = dice
+        self.board = base.lib.events.Board(core, stats.name)
+        self.hit_points = HitPoints(stats.hit_point_maximum, 0)
+        self.reaction_available = True
+
+    def attack(
+        self, fight: "base.lib.fight.Fight", target: "Unit", weapon: base.lib.attacks.Weapon
+    ) -> None:
+        """Attack target with weapon: gather the modifiers, roll, let rules change the roll, then
+        hit (and deal damage) or miss."""
+        modifiers = base.lib.event_kinds.AttackModifiers(
+            self, target, weapon, weapon.attack_bonus, target.stats.armor_class, [], []
+        )
+        if not self.may_go_on(fight.board, modifiers):
+            return
+        self.publish(fight.board, modifiers)
+        die = self.dice.roll_d20(bool(modifiers.advantage), bool(modifiers.disadvantage))
+        attack = base.lib.event_kinds.Attack(
+            self, target, weapon, die, modifiers.attack_bonus, modifiers.armor_class, fight.rules
+        )
+        self.publish(fight.board, attack)
+        if not attack.hits():
+            miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.fumble(die))
+            self.publish(fight.board, miss)
+            return
+        hit = base.lib.event_kinds.Hit(
+            self, target, weapon, fight.rules.critical(die), dict(weapon.damage)
+        )
+        self.publish(fight.board, hit)
+        self.deal_damage(target, "attack", hit.damage, hit.critical)
+
+    def deal_damage(
+        self,
+        target: "Unit",
+        cause: str,
+        parts: dict[str, base.lib.damage.DamagePart],
+        critical: bool,
+    ) -> None:
+        """Deal damage to target: gather the modifiers, work the damage out in the fixed order,
+        take it off target's hit points, then tell target's board it happened."""
+        changes = base.lib.damage.DamageChanges({}, [])
+        modifiers = base.lib.event_kinds.DamageModifiers(
+            self, target, cause, critical, dict(parts), changes
+        )
+        if not self.may_go_on(target.board, modifiers):
+            return
+        self.publish(target.board, modifiers)
+        amounts = base.lib.damage.settle(
+            modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
+        )
+        target.hit_points.lose(sum(amounts.values()))
+        self.publish(target.board, base.lib.event_kinds.Damage(self, target, cause, amounts))
+
+    def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow | None:
+        """Make a saving throw: gather the modifiers, roll, let rules change the roll. Returns the
+        saving throw, or None if it didn't happen because the nesting limit stopped it."""
+        modifiers = base.lib.event_kinds.SavingThrowModifiers(
+            self, ability, dc, self.stats.saving_throw_bonuses[ability], [], []
+        )
+        if not self.may_go_on(self.board, modifiers):
+            return None
+        self.publish(self.board, modifiers)
+        die = self.dice.roll_d20(bool(modifiers.advantage), bool(modifiers.disadvantage))
+        saving_throw = base.lib.event_kinds.SavingThrow(self, ability, dc, die, modifiers.bonus)
+        self.publish(self.board, saving_throw)
+        return saving_throw

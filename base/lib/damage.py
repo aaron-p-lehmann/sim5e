@@ -1,0 +1,107 @@
+"""Damage: what a hit or a spell deals, and the fixed order it's worked out in
+(base/docs/design/events.md, section 3, `damage`)."""
+
+import dataclasses
+import typing
+
+import base.lib.dice
+
+
+@dataclasses.dataclass
+class DamagePart:
+    """One damage type's dice and flat amount, kept apart because a critical hit doubles the dice
+    and not the flat amount. A flame tongue's fire is DamagePart(2, 6, 0)."""
+
+    dice_count: int
+    dice_sides: int
+    flat: int
+
+
+class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
+    """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
+
+    reason: str
+
+    def change(self, amount: int) -> int:
+        """The amount after the change."""
+
+
+@dataclasses.dataclass
+class Halve:
+    """Half the damage, rounded down."""
+
+    reason: str
+
+    def change(self, amount: int) -> int:
+        """Half the amount, rounded down."""
+        return amount // 2
+
+
+@dataclasses.dataclass
+class Reduce:
+    """Damage reduced by a set amount, but not below 0 (Heavy Armor Master)."""
+
+    reason: str
+    amount: int
+
+    def change(self, amount: int) -> int:
+        """The amount less this one's, not below 0."""
+        return max(0, amount - self.amount)
+
+
+@dataclasses.dataclass
+class Defenses:
+    """The damage types a unit resists, is vulnerable to, and is immune to."""
+
+    resistances: set[str]
+    vulnerabilities: set[str]
+    immunities: set[str]
+
+    def change(self, damage_type: str, amount: int) -> int:
+        """The amount of this type after immunity, resistance and vulnerability."""
+        if damage_type in self.immunities:
+            return 0
+        if damage_type in self.resistances:
+            amount = amount // 2
+        if damage_type in self.vulnerabilities:
+            amount = amount * 2
+        return amount
+
+
+@dataclasses.dataclass
+class DamageChanges:
+    """What gathering a damage event's modifiers collects: changes to one type's damage, and
+    changes to the whole hit's damage."""
+
+    per_type: dict[str, list[DamageChange]]
+    whole_hit: list[DamageChange]
+
+
+def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int:
+    """One type's dice rolled, twice as many on a critical hit, plus its flat amount."""
+    count = part.dice_count * 2 if critical else part.dice_count
+    return sum(dice.roll(part.dice_sides) for _ in range(count)) + part.flat
+
+
+def settle(
+    parts: dict[str, DamagePart],
+    changes: DamageChanges,
+    defenses: Defenses,
+    critical: bool,
+    dice: base.lib.dice.Dice,
+) -> dict[str, int]:
+    """The damage of each type, in the fixed order: roll each type's dice and add its flat amount,
+    then that type's changes, then the whole hit's changes, then the target's defenses.
+
+    The whole hit's changes are applied to each type in turn, so the defenses can still go type by
+    type after them.
+    """
+    amounts = {}
+    for damage_type, part in parts.items():
+        amount = roll_part(part, critical, dice)
+        for change in changes.per_type.get(damage_type, []):
+            amount = change.change(amount)
+        for change in changes.whole_hit:
+            amount = change.change(amount)
+        amounts[damage_type] = defenses.change(damage_type, amount)
+    return amounts

@@ -1,0 +1,45 @@
+"""What an attack is made with, and the rules that settle whether it hits. The rules are among the
+things tables house rule, so a campaign sets its own (base/docs/design/events.md, section 0)."""
+
+import dataclasses
+
+import base.lib.damage
+
+
+@dataclasses.dataclass
+class Weapon:
+    """A weapon attack, or a spell attack, as a unit's data file would give it."""
+
+    name: str
+    melee: bool
+    attack_bonus: int
+    damage: dict[str, base.lib.damage.DamagePart]
+
+
+@dataclasses.dataclass
+class AttackRules:
+    """How an attack roll is settled. The book: ties hit, a 20 on the die is a critical hit and
+    always hits, a 1 always misses, and there are no critical fumbles."""
+
+    ties_hit: bool
+    critical_from: int
+    natural_one_misses: bool
+    critical_fumbles: bool
+
+    def critical(self, die: int) -> bool:
+        """True when the die alone makes the attack a critical hit."""
+        return die >= self.critical_from
+
+    def fumble(self, die: int) -> bool:
+        """True when the die makes the attack a critical fumble."""
+        return self.critical_fumbles and die == 1
+
+    def hits(self, die: int, total: int, armor_class: int) -> bool:
+        """True when an attack with this die and this total hits this armor class."""
+        if die == 1 and self.natural_one_misses:
+            return False
+        if self.critical(die):
+            return True
+        if total == armor_class:
+            return self.ties_hit
+        return total > armor_class
