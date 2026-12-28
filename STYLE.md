@@ -130,7 +130,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
   in strict mode, run by tox in the tests check on GitHub, so every function has hints and
   a wrong type fails the check like a failing test.
-- A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
+- Unless there's a good reason not to, a class is a dataclass: "It makes it easier to see what
+  attributes to expect and give you a good place to make it so there's no attributes added,
+  later." A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
