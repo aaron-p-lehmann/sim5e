@@ -42,7 +42,10 @@ its own units, fights and rules.
 
 Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver's
 controller from the sorcerer's. JSON Schema has its own way to build one schema from others. For
-data files, our own loader merges a file over the file it inherits from before the schema check.
+data files, our own loader merges before the schema check. A data file can inherit from several
+files, listed in an `inherits` array (a "goblin" that is also "undead"). The loader merges them in
+the array's order, each over the ones before it, and then the file itself over all of them, so on
+a conflict the later file wins.
 The check runs only on the merged result, so a file on its own doesn't have to pass: a character's
 file leaves out what its class and race give it.
 
@@ -115,5 +118,4 @@ registered under a name (never by an import path). This is the exception, kept s
 
 ## 6. Open questions
 
-1. Can a data file inherit from more than one other file (a "goblin" that is also "undead"), and if
-   so, which wins when two parents set the same field?
+None right now.
