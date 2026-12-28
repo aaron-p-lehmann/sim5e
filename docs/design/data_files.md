@@ -90,6 +90,10 @@ within 5 feet of the target, then give advantage". A condition is a named list o
 }
 ```
 
+Prone goes by distance, not by melee or ranged: a halberd from 10 feet has disadvantage, and an
+Eldritch Blast from 5 feet gets advantage from prone and disadvantage from the separate rule on
+ranged attacks next to an enemy, so it's a straight roll.
+
 A spell adds how long it lasts and how it ends:
 
 ```json
