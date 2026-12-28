@@ -312,6 +312,22 @@ a rule is written in one.
   Uncanny Dodge).
 - **End-to-end tests**: a few whole fights.
 
-## 5. Open questions
+## 5. Next steps
+
+Ideas Joseph agreed with, for after this design:
+
+1. **An event log.** One subscriber on every board records each event. It gives a readable
+   transcript of any fight, lets tests check that events happened in a given order rather than
+   compare win rates, and gives the encounter manager an undo (replay the log up to a point).
+2. **A speed check early.** Thousands of simulated fights, each publishing a pair of events for
+   every step and every roll, could be slow in plain Python. A small timing test before the data
+   files are built around the design tells us whether steps need to be coarser.
+3. **A throwaway prototype.** A small prototype on its own branch, never merged: one attack with
+   Shield, Uncanny Dodge and a concentration save, through the pairs as designed. It shows whether
+   the pairs, delivery and order hold up, and gives the timing for step 2.
+4. **Grow the data-file pieces from real rules.** Writing the 15 conditions in the rule shape
+   first shows which `if` tests and `then` outcomes are really needed before any are coded.
+
+## 6. Open questions
 
 None right now. [data_files.md](data_files.md) has its own.
