@@ -50,7 +50,10 @@ The first part holds for any language; the Python part adds what's specific to P
 - Lint the code and the data files with linters, not with tests: "This should not be part of the
   automated tests. We should run a linter on our json and python files."
 - Never turn a check off globally: "Somewhere or other there will almost always be a situation
-  where the check would be useful." Allow an exception on the line or block where it applies.
+  where the check would be useful." Allow an exception on the line or block where it applies, but
+  think very carefully before you do, even for one line, because a complaint from a linter or mypy
+  usually points at code to fix: "if you think disabling the rule is a solution, you might have
+  some bad code."
 - No autoformatter as a standing tool: "I don't like running autoformatters as a general thing."
   One run to clean up existing code is fine.
 
