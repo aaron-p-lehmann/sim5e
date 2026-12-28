@@ -178,8 +178,11 @@ Movement is on 5-foot squares.
 
 - `move_attempt` and `move`: a whole movement: the mover, where from, where to, the path, and
   whether the mover chose to move (forced movement and teleporting don't provoke opportunity
-  attacks). Attempt: the Room settles the squares the path actually covers (a wall stops it, a pit
-  trap catches the mover). For rules about the movement as a whole: Booming Blade's "moves
+  attacks). Attempt: the Room settles the squares the path actually covers (a wall stops it) and
+  puts the settled path back on the event, so the mover sees the change when the attempt is done;
+  its controller then decides whether to take the new path, pick another or stop, before `move` goes
+  out. Only what the mover could know changes the path up front; a hidden pit trap acts on `step`,
+  when the mover reaches it. For rules about the movement as a whole: Booming Blade's "moves
   willingly", anything that cares where a move ends.
 - `step_attempt` and `step`: each square along the path. For rules about squares: speed 0 stops it
   (grappled), difficult terrain doubles the cost, opportunity attacks when leaving reach, Spike
