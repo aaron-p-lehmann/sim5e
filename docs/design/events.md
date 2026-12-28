@@ -77,8 +77,8 @@ fight's data file names. What we expect to configure, to be made exact later:
   - The **Room** publishes when the environment is doing something: a burning building, a falling
     tree, a storm blowing someone across it. It doesn't publish a unit's own movement.
   - A **Unit** publishes what it does: walking, attacking, casting, and the damage it deals.
-  - An **effect** that acts on its own publishes what it does: Spirit Guardians dealing damage at
-    the start of a turn, Heat Metal burning its target.
+  - An **effect** publishes what it does: Spirit Guardians dealing damage at the start of a turn,
+    Wall of Fire burning someone who passes through it.
 - Something with a position that moves, like Spiritual Weapon, Flaming Sphere or a summoned
   creature, is a Unit, even one nobody can target.
 - It's pure pub/sub: **subscribers pick the kinds of event they want**, and publishers publish
@@ -100,6 +100,10 @@ An effect is anything that sits on a unit or in the room for a while: a conditio
 effect, a feature that has been switched on (Rage), a death saving throw. It's a **Subscription
 subclass**, with a method for each event it listens for. Joseph's death save subscription is the
 model: it listens for the start of the unit's turn, damage and healing.
+
+A lasting spell is an effect that both subscribes and publishes. Wall of Fire subscribes to `step`
+to see who passes through it, and publishes the damage it deals. A concentration spell's effect
+publishes `concentration_end` when its caster fails a concentration check or ends the spell.
 
 An effect has a source (who caused it) and ends itself through its own subscriptions: after a
 number of rounds, at the start or end of someone's next turn, when its source's concentration
@@ -220,8 +224,9 @@ now.
 
 - `spell_cast_attempt` and `spell_cast`: the caster, the spell, the slot level, targets or area.
   Attempt: Counterspell; missing components (Silence). Doing: concentration starts; Mage Slayer.
-- `concentration_end`: the caster, the spell, why it ended (failed save, a new concentration spell,
-  incapacitated, dead). Every effect of that spell ends.
+- `concentration_end`: published by the spell's effect. The caster, the spell, why it ended (failed
+  check, the caster ending it, a new concentration spell, incapacitated, dead). Every effect of that
+  spell ends.
 
 ### Effects, resources and rests (each unit's board, or the upkeep board)
 
@@ -333,12 +338,10 @@ A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"
 
 ## 5. Open questions
 
-1. Are effects that act on their own (Spirit Guardians, Heat Metal) also Publishers, while effects
-   that only change other events (prone) publish nothing?
-2. When a controller's data files say nothing about a choice it's asked, should it raise a clear
+1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
-3. Does the Room need a board of its own, or does it post to the fight's board?
-4. Which abbreviations count as the technical terms that are fine in names: the book's DC, AC and
+2. Does the Room need a board of its own, or does it post to the fight's board?
+3. Which abbreviations count as the technical terms that are fine in names: the book's DC, AC and
    HP? Until that's settled, this doc spells them out.
-5. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
+4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
