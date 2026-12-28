@@ -53,7 +53,7 @@ def test_attack_rules_settle_a_hit(
 def test_a_natural_one_fumbles_only_where_fumbles_are_on(
     rules: base.lib.attacks.AttackRules, fumble: bool
 ) -> None:
-    assert rules.fumble(1) is fumble
+    assert rules.is_fumble(1) is fumble
 
 
 def new_fight(

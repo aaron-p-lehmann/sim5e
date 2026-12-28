@@ -76,11 +76,11 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         )
         self.publish(fight.board, attack)
         if not attack.hits():
-            miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.fumble(die))
+            miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
             self.publish(fight.board, miss)
             return
         hit = base.lib.event_kinds.Hit(
-            self, target, weapon, fight.rules.critical(die), dict(weapon.damage)
+            self, target, weapon, fight.rules.is_critical(die), dict(weapon.damage)
         )
         self.publish(fight.board, hit)
         self.deal_damage(target, "attack", hit.damage, hit.critical)

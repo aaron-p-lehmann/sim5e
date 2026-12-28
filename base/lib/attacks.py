@@ -26,11 +26,11 @@ class AttackRules:
     natural_one_misses: bool
     critical_fumbles: bool
 
-    def critical(self, die: int) -> bool:
+    def is_critical(self, die: int) -> bool:
         """True when the die alone makes the attack a critical hit."""
         return die >= self.critical_from
 
-    def fumble(self, die: int) -> bool:
+    def is_fumble(self, die: int) -> bool:
         """True when the die makes the attack a critical fumble."""
         return self.critical_fumbles and die == 1
 
@@ -38,7 +38,7 @@ class AttackRules:
         """True when an attack with this die and this total hits this armor class."""
         if die == 1 and self.natural_one_misses:
             return False
-        if self.critical(die):
+        if self.is_critical(die):
             return True
         if total == armor_class:
             return self.ties_hit
