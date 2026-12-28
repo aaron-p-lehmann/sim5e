@@ -6,6 +6,9 @@ on: [push, pull_request]
 permissions:
   contents: read
   code-quality: write
+  # The coverage upload first looks up the commit's pull request. While this repo is private, that
+  # lookup needs this permission (without it: "GraphQL: Resource not accessible by integration").
+  pull-requests: read
 jobs:
   tests:
     # A same-repo pull request's run is skipped, under another name, so its skipped result is never
