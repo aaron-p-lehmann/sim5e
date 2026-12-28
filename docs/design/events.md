@@ -51,8 +51,10 @@ rule exact rolls and exact choices, checking the rule rather than a win rate.
 
 ### What a controller's data files set
 
-A controller's data files layer the way data files inherit: a class's file (sorcerer), then a
-subclass's if there is one, then the character's (Iver), then anything one fight changes. A fight
+A controller's data files layer the way a character's levels do. Iver's controller starts from
+Character's controller; each class's controller settings (sorcerer, then a subclass's if there is
+one) come in through his levels, merged in level order; then his own file, then anything one fight
+changes. A fight
 that needs tactics of its own gets a controller subclass (in `echo` for Echo House fights) that the
 fight's data file names. Every choice a controller can be asked is a field in its schema, and
 the merged files must fill every one, so a missing setting fails the schema check when the files

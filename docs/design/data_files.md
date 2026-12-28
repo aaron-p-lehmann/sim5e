@@ -14,19 +14,20 @@ in `backticks` are proposed and can all change.
   features, spells and controller the unit has.
 - **Conditions, features, spells, magic items and monster traits**: each a list of rules in the
   shape below.
-- **Controllers**: their settings ([events.md](events.md), section 1), layered from class to
-  character to fight.
+- **Controllers**: their settings ([events.md](events.md), section 1). A character's controller
+  starts from Character's controller and gets each class's settings through the character's levels,
+  then the character's own, then the fight's.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
 - **Classes**: each class in its own data file, defined level by level.
-- **Characters**: each starts from Character, a Unit with levels, and lists its race and the class
-  levels taken, in the order they were taken (5e cares which class came first), with the choices
-  made at each. Its classes are data it lists, not files it inherits from. A level means a level
-  of a class, and `levels` is a stack with one object for each level taken. Iver, a level 2
-  sorcerer, has two sorcerer objects, not one sorcerer object saying 2. Each names the class and
-  his choices at that level (the first: his sorcerous origin, cantrips and spells known; the
-  second: one more spell known), and which level of the class it is follows from its place in the
-  stack. What every sorcerer gets at a level, like Font of Magic at 2, comes from the sorcerer's
-  class file.
+- **Characters**: each starts from Character, a Unit with levels (the Character schema adds
+  `levels`; Unit has none, so a goblin has no levels), and lists its race and the class levels
+  taken, in the order they were taken (5e cares which class came first), with the choices made at
+  each. Its classes are data it lists, not files it inherits from. A level means a level of a class,
+  and `levels` is a stack with one object for each level taken. Iver, a level 2 sorcerer, has two
+  sorcerer objects, not one sorcerer object saying 2. Each names the class and his choices at that
+  level (the first: his sorcerous origin, cantrips and spells known; the second: one more spell
+  known), and which level of the class it is follows from its place in the stack. What every
+  sorcerer gets at a level, like Font of Magic at 2, comes from the sorcerer's class file.
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
@@ -55,7 +56,7 @@ its own units, fights and rules.
 ## 3. Inheritance
 
 Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver
-starts from Character, and Iver's controller from the sorcerer's controller. Our own loader does the
+starts from Character, and Iver's controller from Character's controller. Our own loader does the
 merging, for both. A schema can be a merged tree too, listing parents in its own `inherits` array,
 and it's put together before any data file is checked against it. JSON Schema's own references are
 kept for pulling in the small shared parts, like a `Level`. A data file is merged before the schema
