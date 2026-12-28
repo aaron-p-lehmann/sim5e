@@ -46,7 +46,9 @@ its own units, fights and rules.
   dataclass, such as a `Level`. They're built when the program starts, after the schema trees
   are merged, and never checked in. Both tox envs build the same dataclasses into a git-ignored
   folder first: the tests env so the tests can use them, and the lint env so strict mypy can check
-  the code that uses them.
+  the code that uses them. Every build empties that folder first, so nothing runs against old
+  classes. A `clean` tox env empties it on its own; one small step in `tools/` does the emptying,
+  and `clean`, `tests` and `lint` all run it.
 - A field that belongs to every object of a kind is in that kind's schema with a default, even a
   sentinel meaning "not set", rather than being optional (STYLE.md). A controller's choices are
   the exception: they're required with no default, because the base controller files hold the
