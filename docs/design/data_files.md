@@ -18,8 +18,9 @@ in `backticks` are proposed and can all change.
   character to fight.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
 - **Classes**: each class in its own data file, defined level by level.
-- **Characters**: race, and the list of class levels taken, in the order they were taken (5e cares
-  which class came first), with the choices made at each.
+- **Characters**: each starts from Character, a Unit with levels, and lists its race and the class
+  levels taken, in the order they were taken (5e cares which class came first), with the choices
+  made at each. Its classes are data it lists, not files it inherits from.
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
@@ -40,14 +41,14 @@ its own units, fights and rules.
 
 ## 3. Inheritance
 
-Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver's
-controller from the sorcerer's. JSON Schema has its own way to build one schema from others. For
+Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver
+starts from Character, and Iver's controller from the sorcerer's controller. JSON Schema has its own way to build one schema from others. For
 data files, our own loader merges before the schema check. A data file can inherit from several
 files, listed in an `inherits` array (a "goblin" that is also "undead"). The loader merges them in
 the array's order, each over the ones before it, and then the file itself over all of them, so on
 a conflict the later file wins.
-The check runs only on the merged result, so a file on its own doesn't have to pass: a character's
-file leaves out what its class and race give it.
+The check runs only on the merged result, so a file on its own doesn't have to pass: Iver's file
+leaves out what Character gives every character.
 
 ## 4. How a rule is written
 
