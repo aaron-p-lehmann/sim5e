@@ -1,5 +1,5 @@
-# The project itself: its name, the Python it needs and its packages. tox installs it from here,
-# and the dev tools (the "dev" group below) with it.
+# The project itself, and the settings of the tools that work on it: tox, pytest, coverage, pylint
+# and mypy. flake8's are in .flake8, since flake8 can't read this file.
 [build-system]
 requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"
@@ -13,7 +13,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [dependency-groups]
-# The dev tools, pinned: the tests, their coverage and the linters (see tox.ini).
+# The dev tools, pinned: the tests, their coverage and the linters (see [tool.tox] below).
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
@@ -26,3 +26,101 @@ dev = [
 # The program's packages (see README.md, "Layout"). tools/ is for working on the repo, so it isn't
 # installed.
 include = ["base*", "echo*", "app*"]
+
+[tool.tox]
+# Install tox, then run `tox` from this folder: it installs the project and its dev tools (the
+# "dev" group above) and runs the same checks as GitHub's tests check
+# (.github/workflows/tests.yml runs this too). See README.md, "Necessary tools".
+requires = ["tox>=4.21"]
+env_list = ["tests", "lint"]
+
+[tool.tox.env_run_base]
+dependency_groups = ["dev"]
+
+[tool.tox.env.tests]
+description = "every test, in two stages, with the coverage floor, as GitHub runs them"
+# Two stages (Joseph, echo-house-sim issue #12): every test but the end_to_end ones first, then,
+# only if they all pass, the end_to_end ones (whole fights run and their results checked). The
+# second writes coverage.xml, a report for both stages, and fails under the fail_under floor in
+# [tool.coverage.report]; the first has no floor, since it covers only part of the code.
+commands = [
+    ["python", "-m", "pytest", "-m", "not end_to_end", "--cov=.", "--cov-report=",
+     "--cov-fail-under=0"],
+    ["python", "-m", "pytest", "-m", "end_to_end", "--cov=.", "--cov-append",
+     "--cov-report=xml:coverage.xml", "--cov-report=term"],
+]
+
+[tool.tox.env.lint]
+description = "the JSON layout, flake8, pylint and mypy in strict mode, as GitHub runs them"
+# Every linter runs even when one finds something, so one run shows them all (echo-house-sim issue
+# #11); tox still fails at the end.
+ignore_errors = true
+commands = [
+    ["python", "-m", "tools.json_format", "--check"],
+    ["python", "-m", "flake8", "."],
+    ["python", "-m", "pylint", "--recursive=y", "."],
+    ["python", "-m", "mypy", "."],
+]
+
+[tool.pytest.ini_options]
+# Every test in the repo: python3 -m pytest (or `tox -e tests`).
+# Test labels are the markers below. A test writes its own out in full:
+#     pytestmark = [pytest.mark.json]
+# --strict-markers makes a label not listed here an error. python3 -m pytest --markers prints them.
+pythonpath = ["."]
+addopts = "--strict-markers -p no:cacheprovider"
+markers = [
+    # Which stage (Joseph, echo-house-sim issue #12): `tox -e tests` runs every other test first,
+    # and these only if those pass
+    "end_to_end: whole fights run and their results checked (seeded runs, win rates)",
+    # Tools for working on the repo
+    "json: tools/json_format.py: the repo's JSON layout",
+]
+
+[tool.coverage.run]
+# The coverage report that `tox -e tests` makes.
+branch = false
+parallel = true
+omit = ["*/test_*.py", "test_*.py", "*/conftest.py"]
+
+[tool.coverage.report]
+show_missing = false
+# The tests check fails if the whole repo's line coverage is under this (Joseph, Dec 23, in
+# echo-house-sim).
+fail_under = 90
+
+[tool.pylint.main]
+# `tox -e lint` runs it. pylint's own defaults, with the changes below (Joseph, issue #11: no
+# check turned off).
+# [.] rather than \. for a dot: pylint turns each \ in these patterns into /, so \.tox never matched
+# (and pylint linted .venv and .tox, the installed tools, too).
+ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache)(/.*)?$']
+
+[tool.pylint.format]
+# Joseph, issue #11: lines up to 100 characters
+max-line-length = 100
+
+[tool.pylint.classes]
+# pytest sets a test class's attributes up in setup_method, as unittest does in setUp
+defining-attr-methods = ["__init__", "__new__", "setUp", "asyncSetUp", "__post_init__",
+                         "setup_method"]
+
+[tool.pylint.basic]
+# Joseph, issue #11: no single-letter names, attributes included (only _ for a value that's thrown
+# away)
+good-names = ["_"]
+argument-rgx = '^[a-z_][a-z0-9_]+$'
+variable-rgx = '^[a-z_][a-z0-9_]+$'
+inlinevar-rgx = '^[a-z_][a-z0-9_]+$'
+attr-rgx = '^[a-z_][a-z0-9_]+$'
+const-rgx = '^(([A-Z_][A-Z0-9_]+)|(__.*__))$'
+# Joseph, issue #11: no docstring needed on a short helper (under 10 lines), whose name says what it
+# does; longer functions and classes need one
+docstring-min-length = 10
+
+[tool.mypy]
+# `tox -e lint` runs it. Strict mode (Joseph, PR 19): every function has type hints and the types
+# are checked. No check turned off; an exception goes on the line it applies to.
+python_version = "3.13"
+strict = true
+exclude = '^(\.git|\.venv|\.tox|\.pytest_cache)/'
