@@ -127,5 +127,6 @@ The first part holds for any language; the Python part adds what's specific to P
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
   in strict mode, run by tox in the tests check on GitHub, so every function has hints and
   a wrong type fails the check like a failing test.
+- A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
 - Mark tests with explicit labels, written out on each test file, like
   `pytestmark = [pytest.mark.mara_banshee, pytest.mark.room_30, pytest.mark.present]`.
