@@ -85,6 +85,7 @@ def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
 def test_changes_round_down_and_stay_at_or_above_zero(
     change: base.lib.damage.DamageChange, expected: int
 ) -> None:
+    """Each change applied to 2 damage."""
     assert change.change(2) == expected
 
 
