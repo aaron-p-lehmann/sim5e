@@ -66,32 +66,31 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         hit (and deal damage) or miss.
 
         Arguments:
-            fight: where the attack happens. Its board carries the attack's events, so rules that
-                listen there (Shield, Pack Tactics) hear them, and its rules settle the hit.
-            target: who is attacked. Its armor class starts the gathering, and its board gets the
-                damage if the attack hits.
+            fight: where the attack happens. Its rules settle the hit.
+            target: who is attacked. Its armor class starts the gathering, and its board carries
+                the attack's events and the damage, so its own rules (Shield) hear them.
             weapon: what the attack is made with. Its attack bonus starts the gathering, and its
                 damage starts the hit's damage, which rules on the hit event can add to.
         """
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, weapon, weapon.attack_bonus, target.stats.armor_class, [], []
         )
-        if not self.may_go_on(fight.board, modifiers):
+        if not self.may_go_on(target.board, modifiers):
             return
-        self.publish(fight.board, modifiers)
+        self.publish(target.board, modifiers)
         die = self.dice.roll_d20(bool(modifiers.advantage), bool(modifiers.disadvantage))
         attack = base.lib.event_kinds.Attack(
             self, target, weapon, die, modifiers.attack_bonus, modifiers.armor_class, fight.rules
         )
-        self.publish(fight.board, attack)
+        self.publish(target.board, attack)
         if not attack.hits():
             miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
-            self.publish(fight.board, miss)
+            self.publish(target.board, miss)
             return
         hit = base.lib.event_kinds.Hit(
             self, target, weapon, fight.rules.is_critical(die), list(weapon.damage)
         )
-        self.publish(fight.board, hit)
+        self.publish(target.board, hit)
         self.deal_damage(target, "attack", hit.damage, hit.critical)
 
     def deal_damage(

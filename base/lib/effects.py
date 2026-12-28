@@ -24,11 +24,11 @@ class ShieldReaction(base.lib.events.Subscription):
         self.fight = fight
 
     def start(self) -> None:
-        self.listen(self.fight.board, base.lib.event_kinds.Attack, self.attack)
+        self.listen(self.caster.board, base.lib.event_kinds.Attack, self.attack)
 
     def attack(self, event: base.lib.event_kinds.Attack) -> None:
         """Cast Shield if the caster is hit, has its reaction, and its controller says to."""
-        if event.target is not self.caster or not event.hits():
+        if not event.hits():
             return
         if not self.caster.reaction_available:
             return
@@ -48,13 +48,12 @@ class ShieldArmor(base.lib.events.Subscription):
         self.fight = fight
 
     def start(self) -> None:
-        self.listen(self.fight.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        self.listen(self.caster.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
         self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> None:
         """Raise the caster's armor class against this attack."""
-        if event.target is self.caster:
-            event.armor_class += SHIELD_ARMOR_CLASS_BONUS
+        event.armor_class += SHIELD_ARMOR_CLASS_BONUS
 
     def turn_start(self, event: base.lib.event_kinds.TurnStart) -> None:
         """End at the start of the caster's turn."""

@@ -15,13 +15,11 @@ ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
     ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
 )
 
-FIGHT_KINDS: list[type[base.lib.events.Event]] = [
+UNIT_KINDS: list[type[base.lib.events.Event]] = [
     base.lib.event_kinds.AttackModifiers,
     base.lib.event_kinds.Attack,
     base.lib.event_kinds.Hit,
     base.lib.event_kinds.Miss,
-]
-UNIT_KINDS: list[type[base.lib.events.Event]] = [
     base.lib.event_kinds.DamageModifiers,
     base.lib.event_kinds.Damage,
     base.lib.event_kinds.SavingThrowModifiers,
@@ -59,15 +57,14 @@ def test_a_natural_one_fumbles_only_where_fumbles_are_on(
 def new_fight(
     attacker_rolls: list[int], nesting_limit: int = 10
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
-    """A fight between an attacker with these rolls and a target, with a log of both boards. Both
-    controllers say no past the nesting limit."""
+    """A fight between an attacker with these rolls and a target, with a log of the target's board.
+    Both controllers say no past the nesting limit."""
     core = base.test.building.new_core(nesting_limit)
     settings = base.test.building.new_settings(False, False, False)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls, settings)
     target = base.test.building.new_unit(core, "target", [], settings)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
     log = base.lib.event_log.EventLog()
-    log.watch(fight.board, FIGHT_KINDS)
     log.watch(target.board, UNIT_KINDS)
     return fight, log
 

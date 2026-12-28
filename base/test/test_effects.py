@@ -6,7 +6,9 @@ import pytest
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.event_log
+import base.lib.events
 import base.lib.fight
+import base.lib.unit
 import base.test.building
 import base.test.test_attacks
 
@@ -21,7 +23,7 @@ def new_fight(
     nesting_limit: int = 10,
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
     """A fight between an attacker and a target with these rolls and these answers, with a log of
-    the fight's and the target's boards. The target's controller says no past the nesting limit."""
+    the target's board. The target's controller says no past the nesting limit."""
     core = base.test.building.new_core(nesting_limit)
     attacker = base.test.building.new_unit(
         core, "attacker", attacker_rolls, base.test.building.new_settings(False, False, False)
@@ -34,7 +36,6 @@ def new_fight(
     )
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
     log = base.lib.event_log.EventLog()
-    log.watch(fight.board, base.test.test_attacks.FIGHT_KINDS)
     log.watch(target.board, base.test.test_attacks.UNIT_KINDS)
     return fight, log
 
@@ -149,22 +150,41 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
     assert log.kind_names()[-1] == "Damage"
 
 
-def test_reactions_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> None:
-    """Three units' Shield reactions, started out of order, are ordered by the controller of
-    whose turn it is: that unit first, then the rest in initiative order."""
+class TurnStartChoice(base.lib.events.Subscription):
+    """A choice that hears every turn start on a fight's board and keeps it, so a test can see the
+    order choices on one board are put in."""
+
+    is_choice = True
+
+    def __init__(self, owner: base.lib.unit.Unit, fight: base.lib.fight.Fight) -> None:
+        super().__init__(owner)
+        self.fight = fight
+        self.heard: list[base.lib.event_kinds.TurnStart] = []
+
+    def start(self) -> None:
+        self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
+
+    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> None:
+        """Keep the turn start."""
+        self.heard.append(event)
+
+
+def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> None:
+    """Three units' choices, started out of order, are ordered by the controller of whose turn it
+    is: that unit first, then the rest in initiative order."""
     core = base.test.building.new_core(10)
-    settings = base.test.building.new_settings(True, False, False)
+    settings = base.test.building.new_settings(False, False, False)
     first, second, third = [
         base.test.building.new_unit(core, name, [], settings)
         for name in ("first", "second", "third")
     ]
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second, third])
     for unit in (third, first, second):
-        unit.add_subscription(base.lib.effects.ShieldReaction(unit, fight))
+        unit.add_subscription(TurnStartChoice(unit, fight))
     listenings = [
         listening
         for listening in fight.board.listenings
-        if listening.kind is base.lib.event_kinds.Attack
+        if isinstance(listening.subscription, TurnStartChoice)
     ]
     fight.start_turn(second)
     ordered = core.order_chooser(base.lib.event_kinds.TurnStart(second), listenings)
