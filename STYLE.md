@@ -22,6 +22,9 @@ echo-house-sim's pull requests.
   case you probably want to be iterating over the iterable directly."
   ([#11](https://github.com/aaron-p-lehmann/echo-house-sim/issues/11#issuecomment-8041843335),
   [#11](https://github.com/aaron-p-lehmann/echo-house-sim/issues/11#issuecomment-8044324700))
+- Use English words in names, not abbreviations or acronyms: "Use English words in variable names.
+  Abbreviations and acronyms can also be difficult to read, and any sensible editor has tab
+  complete." ([sim5e PR 1](https://github.com/aaron-p-lehmann/sim5e/pull/1#discussion_r5073227472))
 - One statement per line. "Definitely disallow a; b." A one-line `if x: y` is a judgment call that
   "usually should be split", depending on how complex the condition and the result are; one that
   stays is marked so the linters accept it.
