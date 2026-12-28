@@ -1,0 +1,114 @@
+# Data files: what they hold, their schemas, and how a rule is written
+
+A design to agree on before data-file code is written. It goes with [events.md](events.md), which
+says which events the core has; this file says what data files hold and how they're checked. Names
+in `backticks` are proposed and can all change.
+
+## 1. What data files hold
+
+- **Rules**: the book rules in `base`, house rules in each campaign ([events.md](events.md),
+  section 0).
+- **Units**: ability scores, armor class, hit points, speeds, saves, skills, resistances,
+  vulnerabilities, immunities, senses; actions (attack bonus, reach or range, damage dice and type,
+  save difficulty, area); resources and how they recover; whether it makes death saves; which
+  features, spells and controller the unit has.
+- **Conditions, features, spells, magic items and monster traits**: each a list of rules in the
+  shape below.
+- **Controllers**: their settings ([events.md](events.md), section 1), layered from class to
+  character to fight.
+- **Fights**: the room, the units and where they start, anything fixed about the fight.
+- **Classes**: each class in its own data file, defined level by level.
+- **Characters**: race, and the list of class levels taken, in the order they were taken (5e cares
+  which class came first), with the choices made at each.
+- **Settings of the core**: how deep events may nest.
+
+The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
+its own units, fights and rules.
+
+## 2. Schemas
+
+- Every kind of data file has a schema, a JSON Schema file in `datafiles/schemas`, and every file
+  is checked against its schema when it's loaded, raising a clear error that names the file and
+  the field. Individual data files get no automated tests of their own (STYLE.md).
+- The schemas are turned into Python dataclasses with datamodel-code-generator, so the code reads
+  a data file as typed objects rather than dictionaries.
+- A field that belongs to every object of a kind is in that kind's schema with a default, even a
+  sentinel meaning "not set", rather than being optional (STYLE.md).
+
+## 3. Inheritance
+
+Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver's
+controller from the sorcerer's. JSON Schema has its own way to build one schema from others. For
+data files, our own loader merges a file over the file it inherits from before the schema check.
+
+## 4. How a rule is written
+
+A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
+list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
+small named piece with its own settings, and each name matches one small class in the code.
+"self" means the unit the rule is attached to. A rule about an attack always names both roles,
+`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone` (the schema's default is
+`anyone`, but the files write both out). A sketch of the shape, not a final format:
+
+```json
+{
+  "name": "Pack Tactics",
+  "when": "attack_modifiers",
+  "if": [
+    {"attacker": "self", "target": "anyone"},
+    {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
+  ],
+  "then": [{"give": "advantage"}]
+}
+```
+
+This reads "when an attack's modifiers are gathered, if I'm the attacker and an ally who can act is
+within 5 feet of the target, then give advantage". A condition is a named list of rules:
+
+```json
+{
+  "name": "prone",
+  "rules": [
+    {"when": "attack_modifiers",
+     "if": [{"attacker": "anyone", "target": "self"}, {"distance_at_most": 5}],
+     "then": [{"give": "advantage"}]},
+    {"when": "attack_modifiers",
+     "if": [{"attacker": "anyone", "target": "self"}, {"distance_more_than": 5}],
+     "then": [{"give": "disadvantage"}]},
+    {"when": "attack_modifiers",
+     "if": [{"attacker": "self", "target": "anyone"}],
+     "then": [{"give": "disadvantage"}]}
+  ]
+}
+```
+
+A spell adds how long it lasts and how it ends:
+
+```json
+{
+  "name": "Hold Person",
+  "concentration": true,
+  "lasts": {"rounds": 10},
+  "start": {"saving_throw": "wisdom", "dc": "caster_spell_dc"},
+  "gives": ["paralyzed"],
+  "ends": [{"when": "turn_end", "whose": "target", "saving_throw": "wisdom"}]
+}
+```
+
+A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"spends":
+"reaction"`. The opportunity attack itself can be a rule like this in `base`.
+
+## 5. Rules that need code
+
+When a rule can't be said with the data-file pieces, a data file can name a Subscription subclass
+registered under a name (never by an import path). This is the exception, kept so by three habits:
+
+1. Custom code only when the data-file pieces can't say it, and the pull request that adds it
+   explains why in a judgment-call comment.
+2. Two custom rules with the same shape become a data-file piece, and both become data.
+3. A short list in the docs of every custom rule and why it's custom.
+
+## 6. Open questions
+
+1. Can a data file inherit from more than one other file (a "goblin" that is also "undead"), and if
+   so, which wins when two parents set the same field?

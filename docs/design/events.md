@@ -16,7 +16,8 @@ A design to agree on before any of the events core is written. Nothing here is c
   are on.
 - **The code applies rules; every choice the rules leave open goes to a controller, and every
   controller's answers come from data files.** Things the 5e text fixes, like resistance applying
-  after other damage modifiers, stay in code.
+  after other damage modifiers, stay in code. What data files hold, and how, is in
+  [data_files.md](data_files.md).
 - **Anything that changes over time goes through events**, inside fights or not (a rest, a spell
   running out). Building a character and levelling up are plain methods, since nothing needs to
   react to them.
@@ -246,83 +247,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   rests on its own (spends its own hit dice; one can finish a long rest while another is
   interrupted). Resources recover; hit dice are spent on a short rest.
 
-## 4. What lives in data files, and what lives in code
+## 4. What lives in code
 
-### Data files
-
-- **Rules**: the book rules in `base`, house rules in each campaign (section 0).
-- **Units**: ability scores, armor class, hit points, speeds, saves, skills, resistances,
-  vulnerabilities, immunities, senses; actions (attack bonus, reach or range, damage dice and type,
-  save difficulty, area); resources and how they recover; whether it makes death saves; which
-  features, spells and controller the unit has.
-- **Conditions, features, spells, magic items and monster traits**: each a list of rules in the
-  shape below.
-- **Controllers**: their settings (section 1), layered from class to character to fight.
-- **Fights**: the room, the units and where they start, anything fixed about the fight.
-- **Classes**: each class in its own data file, defined level by level.
-- **Characters**: race, and the list of class levels taken, in the order they were taken (5e cares
-  which class came first), with the choices made at each.
-- **Settings of the core**: how deep events may nest.
-
-Schemas check every file when it's loaded, and files can inherit from other files (that part
-belongs to the data-file design, not this one).
-
-A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
-list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
-small named piece with its own settings, and each name matches one small class in the code.
-"self" means the unit the rule is attached to. A rule about an attack always names both roles,
-`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone` (the schema's default is
-`anyone`, but the files write both out). A sketch of the shape, not a final format:
-
-```json
-{
-  "name": "Pack Tactics",
-  "when": "attack_modifiers",
-  "if": [
-    {"attacker": "self", "target": "anyone"},
-    {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
-  ],
-  "then": [{"give": "advantage"}]
-}
-```
-
-This reads "when an attack's modifiers are gathered, if I'm the attacker and an ally who can act is
-within 5 feet of the target, then give advantage". A condition is a named list of rules:
-
-```json
-{
-  "name": "prone",
-  "rules": [
-    {"when": "attack_modifiers",
-     "if": [{"attacker": "anyone", "target": "self"}, {"distance_at_most": 5}],
-     "then": [{"give": "advantage"}]},
-    {"when": "attack_modifiers",
-     "if": [{"attacker": "anyone", "target": "self"}, {"distance_more_than": 5}],
-     "then": [{"give": "disadvantage"}]},
-    {"when": "attack_modifiers",
-     "if": [{"attacker": "self", "target": "anyone"}],
-     "then": [{"give": "disadvantage"}]}
-  ]
-}
-```
-
-A spell adds how long it lasts and how it ends:
-
-```json
-{
-  "name": "Hold Person",
-  "concentration": true,
-  "lasts": {"rounds": 10},
-  "start": {"saving_throw": "wisdom", "dc": "caster_spell_dc"},
-  "gives": ["paralyzed"],
-  "ends": [{"when": "turn_end", "whose": "target", "saving_throw": "wisdom"}]
-}
-```
-
-A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"spends":
-"reaction"`. The opportunity attack itself can be a rule like this in `base`.
-
-### Code
+Everything else lives in data files. [data_files.md](data_files.md) says what they hold and how
+a rule is written in one.
 
 - The event core: publishers, subscribers, subscriptions, boards, order, nesting.
 - The order of steps inside each action (attack, damage, movement, the turn), and the parts of
@@ -334,11 +262,7 @@ A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"
 - Controllers: how a kind of unit decides, reading its settings, with subclasses for fights that
   need their own tactics.
 - Rules the data-file pieces can't say: a Subscription subclass registered under a name, which a
-  data file names (never by an import path). This is the exception, kept so by three habits:
-  1. Custom code only when the data-file pieces can't say it, and the pull request that adds it
-     explains why in a judgment-call comment.
-  2. Two custom rules with the same shape become a data-file piece, and both become data.
-  3. A short list in the docs of every custom rule and why it's custom.
+  data file names. This is the exception; [data_files.md](data_files.md) says how it's kept rare.
 
 ### Tests this makes possible
 
