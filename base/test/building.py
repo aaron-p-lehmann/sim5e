@@ -13,7 +13,7 @@ BOOK_RULES = base.lib.attacks.AttackRules(
 
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.Weapon(
-    "longsword", True, 5, {"slashing": base.lib.damage.DamagePart(1, 8, 3)}
+    "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]
 )
 
 

@@ -8,7 +8,7 @@ import base.lib.unit
 
 pytestmark = [pytest.mark.damage]
 
-SLASHING = base.lib.damage.DamagePart(1, 8, 3)
+SLASHING = base.lib.damage.DamagePart("slashing", 1, 8, 3)
 NO_DEFENSES = base.lib.damage.Defenses(set(), set(), set())
 
 
@@ -57,8 +57,20 @@ def test_settle_works_damage_out_in_the_fixed_order(
 ) -> None:
     """Dice and flat amount, that type's changes, the whole hit's changes, then defenses."""
     dice = base.lib.dice.ScriptedDice(rolls)
-    amounts = base.lib.damage.settle({"slashing": SLASHING}, changes, defenses, critical, dice)
+    amounts = base.lib.damage.settle([SLASHING], changes, defenses, critical, dice)
     assert amounts == {"slashing": expected}
+
+
+def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
+    """A rapier's 6 + 3 and Sneak Attack's 3 make 12 piercing, which resistance halves to 6 (halving
+    each part apart would give 4 + 1)."""
+    sneak_attack = base.lib.damage.DamagePart("piercing", 1, 6, 0)
+    rapier = base.lib.damage.DamagePart("piercing", 1, 8, 3)
+    defenses = base.lib.damage.Defenses({"piercing"}, set(), set())
+    changes = base.lib.damage.DamageChanges({}, [])
+    dice = base.lib.dice.ScriptedDice([6, 3])
+    amounts = base.lib.damage.settle([rapier, sneak_attack], changes, defenses, False, dice)
+    assert amounts == {"piercing": 6}
 
 
 def test_reduce_does_not_go_below_zero() -> None:

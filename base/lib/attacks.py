@@ -13,7 +13,7 @@ class Weapon:
     name: str
     melee: bool
     attack_bonus: int
-    damage: dict[str, base.lib.damage.DamagePart]
+    damage: list[base.lib.damage.DamagePart]
 
 
 @dataclasses.dataclass

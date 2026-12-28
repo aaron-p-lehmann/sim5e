@@ -9,9 +9,11 @@ import base.lib.dice
 
 @dataclasses.dataclass
 class DamagePart:
-    """One damage type's dice and flat amount, kept apart because a critical hit doubles the dice
-    and not the flat amount. A flame tongue's fire is DamagePart(2, 6, 0)."""
+    """Some damage of one type: its dice and flat amount, kept apart because a critical hit
+    doubles the dice and not the flat amount. A flame tongue's fire is DamagePart("fire", 2, 6, 0).
+    A hit can hold several parts of one type, such as a rapier's piercing and Sneak Attack's."""
 
+    damage_type: str
     dice_count: int
     dice_sides: int
     flat: int
@@ -84,29 +86,32 @@ def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int
 
 
 def settle(
-    parts: dict[str, DamagePart],
+    parts: list[DamagePart],
     changes: DamageChanges,
     defenses: Defenses,
     critical: bool,
     dice: base.lib.dice.Dice,
 ) -> dict[str, int]:
-    """The damage of each type, in the fixed order: roll each type's dice and add its flat amount,
-    then that type's changes, then the whole hit's changes, then the target's defenses.
+    """The damage of each type, in the fixed order: roll each part's dice and add its flat amount,
+    add up the parts of each type, then that type's changes, then the whole hit's changes, then the
+    target's defenses.
 
     The whole hit's changes are applied to each type in turn, so the defenses can still go type by
     type after them.
 
     Arguments:
-        parts: each damage type's dice and flat amount; the result has the same types.
+        parts: the damage's parts; the result has one amount for each type among them.
         changes: what the damage's modifiers event gathered: changes to one type, applied to that
             type, and changes to the whole hit, applied to every type.
         defenses: the target's resistances, vulnerabilities and immunities, applied last.
         critical: whether every type's dice are rolled twice.
         dice: what rolls the dice: the dealer's, so scripted dice in a test give exact damage.
     """
+    rolled: dict[str, int] = {}
+    for part in parts:
+        rolled[part.damage_type] = rolled.get(part.damage_type, 0) + roll_part(part, critical, dice)
     amounts = {}
-    for damage_type, part in parts.items():
-        amount = roll_part(part, critical, dice)
+    for damage_type, amount in rolled.items():
         for change in changes.per_type.get(damage_type, []):
             amount = change.change(amount)
         for change in changes.whole_hit:

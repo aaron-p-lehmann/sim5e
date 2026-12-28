@@ -89,7 +89,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             self.publish(fight.board, miss)
             return
         hit = base.lib.event_kinds.Hit(
-            self, target, weapon, fight.rules.is_critical(die), dict(weapon.damage)
+            self, target, weapon, fight.rules.is_critical(die), list(weapon.damage)
         )
         self.publish(fight.board, hit)
         self.deal_damage(target, "attack", hit.damage, hit.critical)
@@ -98,7 +98,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         self,
         target: "Unit",
         cause: str,
-        parts: dict[str, base.lib.damage.DamagePart],
+        parts: list[base.lib.damage.DamagePart],
         critical: bool,
     ) -> None:
         """Deal damage to target: gather the modifiers, work the damage out in the fixed order,
@@ -109,13 +109,13 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
                 (Uncanny Dodge, concentration) hear them, and its defenses come last in the order.
             cause: what dealt it, such as "attack". Rules check it: Uncanny Dodge halves only an
                 attack's damage.
-            parts: each damage type's dice and flat amount. The gathering starts from a copy, so
-                rules can add to it without changing the weapon's own damage.
+            parts: the damage's parts, each one type's dice and flat amount. The gathering starts
+                from a copy, so rules can add to it without changing the weapon's own damage.
             critical: whether the damage's dice are rolled twice, as on a critical hit.
         """
         changes = base.lib.damage.DamageChanges({}, [])
         modifiers = base.lib.event_kinds.DamageModifiers(
-            self, target, cause, critical, dict(parts), changes
+            self, target, cause, critical, list(parts), changes
         )
         if not self.may_go_on(target.board, modifiers):
             return

@@ -81,7 +81,7 @@ class Hit(base.lib.events.Event):
     target: "base.lib.unit.Unit"
     weapon: base.lib.attacks.Weapon
     critical: bool
-    damage: dict[str, base.lib.damage.DamagePart]
+    damage: list[base.lib.damage.DamagePart]
 
     def decider(self) -> "base.lib.controller.Controller":
         return self.target.controller
@@ -109,7 +109,7 @@ class DamageModifiers(base.lib.events.Event):
     target: "base.lib.unit.Unit"
     cause: str
     critical: bool
-    parts: dict[str, base.lib.damage.DamagePart]
+    parts: list[base.lib.damage.DamagePart]
     changes: base.lib.damage.DamageChanges
 
     def decider(self) -> "base.lib.controller.Controller":
