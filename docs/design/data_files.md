@@ -43,8 +43,9 @@ its own units, fights and rules.
 - The schemas are turned into Python dataclasses with datamodel-code-generator, so the code reads
   a data file as typed objects rather than dictionaries. Each part's schema becomes its own
   dataclass, such as a `Level`. They're built when the program starts, after the schema trees
-  are merged, and never checked in. So that strict mypy can still check the code that uses them,
-  tox's lint env builds the same dataclasses into a git-ignored folder before mypy runs.
+  are merged, and never checked in. Both tox envs build the same dataclasses into a git-ignored
+  folder first: the tests env so the tests can use them, and the lint env so strict mypy can check
+  the code that uses them.
 - A field that belongs to every object of a kind is in that kind's schema with a default, even a
   sentinel meaning "not set", rather than being optional (STYLE.md). A controller's choices are
   the exception: they're required with no default, because the base controller files hold the
