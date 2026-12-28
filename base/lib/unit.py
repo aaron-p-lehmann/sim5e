@@ -1,6 +1,8 @@
 """Units: the creatures in a fight. A unit publishes what it does: its attacks, the damage it
 deals, its saving throws (base/docs/design/events.md, section 2)."""
 
+from __future__ import annotations
+
 import dataclasses
 import typing
 
@@ -58,7 +60,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         self.hit_points = HitPoints(self.stats.hit_point_maximum, 0)
 
     def attack(
-        self, fight: "base.lib.fight.Fight", target: "Unit", weapon: base.lib.attacks.Weapon
+        self, fight: base.lib.fight.Fight, target: Unit, weapon: base.lib.attacks.Weapon
     ) -> None:
         """Attack target with weapon: gather the modifiers, roll, let rules change the roll, then
         hit (and deal damage) or miss.
@@ -93,7 +95,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
 
     def deal_damage(
         self,
-        target: "Unit",
+        target: Unit,
         cause: str,
         parts: list[base.lib.damage.DamagePart],
         critical: bool,
