@@ -2,6 +2,7 @@
 (base/docs/design/events.md, section 3, `damage`)."""
 
 import dataclasses
+import math
 import typing
 
 import base.lib.dice
@@ -29,26 +30,28 @@ class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
 
 
 @dataclasses.dataclass(frozen=True)
-class Halve(DamageChange):
-    """Half the damage, rounded down."""
-
-    reason: str
-
-    def change(self, amount: int) -> int:
-        """Half the amount, rounded down."""
-        return amount // 2
-
-
-@dataclasses.dataclass(frozen=True)
-class Reduce(DamageChange):
-    """Damage reduced by a set amount, but not below 0 (Heavy Armor Master)."""
+class Add(DamageChange):
+    """Damage raised or lowered by a set amount, but not below 0. Heavy Armor Master is Add(-3)."""
 
     reason: str
     amount: int
 
     def change(self, amount: int) -> int:
-        """The amount less this one's, not below 0."""
-        return max(0, amount - self.amount)
+        """The amount plus this one's, not below 0."""
+        return max(0, amount + self.amount)
+
+
+@dataclasses.dataclass(frozen=True)
+class Multiply(DamageChange):
+    """Damage multiplied by a factor, rounded down, as 5e rounds. Uncanny Dodge and resistance are
+    Multiply(0.5), vulnerability Multiply(2), immunity Multiply(0)."""
+
+    reason: str
+    factor: float
+
+    def change(self, amount: int) -> int:
+        """The amount times the factor, rounded down, not below 0."""
+        return max(0, math.floor(amount * self.factor))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -60,13 +63,17 @@ class Defenses:
     immunities: set[str]
 
     def change(self, damage_type: str, amount: int) -> int:
-        """The amount of this type after immunity, resistance and vulnerability."""
+        """The amount of this type after immunity, resistance and vulnerability, each a
+        Multiply."""
+        changes = []
         if damage_type in self.immunities:
-            return 0
+            changes.append(Multiply("immunity", 0))
         if damage_type in self.resistances:
-            amount = amount // 2
+            changes.append(Multiply("resistance", 0.5))
         if damage_type in self.vulnerabilities:
-            amount = amount * 2
+            changes.append(Multiply("vulnerability", 2))
+        for change in changes:
+            amount = change.change(amount)
         return amount
 
 

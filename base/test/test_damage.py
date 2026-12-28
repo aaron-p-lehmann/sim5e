@@ -24,8 +24,8 @@ NO_DEFENSES = base.lib.damage.Defenses(set(), set(), set())
             [8],
             False,
             base.lib.damage.DamageChanges(
-                {"slashing": [base.lib.damage.Reduce("Heavy Armor Master", 3)]},
-                [base.lib.damage.Halve("Uncanny Dodge")],
+                {"slashing": [base.lib.damage.Add("Heavy Armor Master", -3)]},
+                [base.lib.damage.Multiply("Uncanny Dodge", 0.5)],
             ),
             base.lib.damage.Defenses({"slashing"}, set(), set()),
             2,
@@ -34,7 +34,7 @@ NO_DEFENSES = base.lib.damage.Defenses(set(), set(), set())
         (
             [2],
             False,
-            base.lib.damage.DamageChanges({"fire": [base.lib.damage.Reduce("other", 3)]}, []),
+            base.lib.damage.DamageChanges({"fire": [base.lib.damage.Add("other", -3)]}, []),
             base.lib.damage.Defenses(set(), {"slashing"}, set()),
             10,
         ),
@@ -73,8 +73,19 @@ def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
     assert amounts == {"piercing": 6}
 
 
-def test_reduce_does_not_go_below_zero() -> None:
-    assert base.lib.damage.Reduce("Heavy Armor Master", 3).change(2) == 0
+@pytest.mark.parametrize(
+    ("change", "expected"),
+    [
+        (base.lib.damage.Add("Heavy Armor Master", -3), 0),
+        (base.lib.damage.Add("bonus", 3), 5),
+        (base.lib.damage.Multiply("resistance", 0.5), 1),
+        (base.lib.damage.Multiply("vulnerability", 2), 4),
+    ],
+)
+def test_changes_round_down_and_stay_at_or_above_zero(
+    change: base.lib.damage.DamageChange, expected: int
+) -> None:
+    assert change.change(2) == expected
 
 
 @pytest.mark.parametrize(

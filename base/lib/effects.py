@@ -82,7 +82,7 @@ class UncannyDodge(base.lib.events.Subscription):
         if not self.rogue.controller.should_use_uncanny_dodge(event):
             return
         self.rogue.reaction_available = False
-        event.changes.whole_hit.append(base.lib.damage.Halve("Uncanny Dodge"))
+        event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
 
 
 class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
