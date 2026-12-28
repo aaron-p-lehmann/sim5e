@@ -47,10 +47,10 @@ def dumps(value: JsonValue) -> str:
     return _layout(value, 0, 0) + "\n"
 
 
-def main(args: list[str]) -> int:
+def main(arguments: list[str]) -> int:
     """Rewrite the files, or with --check list the ones not in the layout. Returns the exit code."""
-    check = "--check" in args
-    files = [arg for arg in args if arg != "--check"]
+    check = "--check" in arguments
+    files = [argument for argument in arguments if argument != "--check"]
     status = 0
     for path in files:
         with open(path, encoding="utf-8") as handle:
