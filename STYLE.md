@@ -36,6 +36,8 @@ The first part holds for any language; the Python part adds what's specific to P
 - "Dead code is bad code."
 - Give a function one return: "You should also try to only have one return in a function." A
   chain of cases is an `if`/`elif`/`else` that sets one value, returned once at the end.
+  Guard clauses that return early are out too: "This should be a single positive case." Join the
+  conditions with `and` in one `if` that does the work.
 
 ### Don't repeat yourself
 
