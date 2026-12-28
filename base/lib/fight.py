@@ -24,13 +24,13 @@ class Fight(base.lib.events.Publisher):
         self.board = self.core.new_board("fight", "fight")
         self.turn = self.initiative[0]
         for unit in self.initiative:
-            unit.add_subscription(ReactionRecovery(unit, self.board))
+            unit.add_subscription(ReactionRecovery(unit))
 
     def start_turn(self, unit: base.lib.unit.Unit) -> None:
         """Start unit's turn: from now on its controller orders things that happen at once."""
         self.turn = unit
         self.core.order_chooser = self.order_this_turn
-        self.publish(self.board, base.lib.event_kinds.TurnStart(unit))
+        self.publish(unit.board, base.lib.event_kinds.TurnStart(unit))
 
     def order_this_turn(
         self, event: base.lib.events.Event, listenings: list[base.lib.events.Listening]
@@ -46,16 +46,16 @@ class Fight(base.lib.events.Publisher):
 class ReactionRecovery(base.lib.events.Subscription):
     """A unit gets its reaction back when its turn starts."""
 
-    def __init__(self, unit: base.lib.unit.Unit, fight_board: base.lib.events.Board) -> None:
+    def __init__(self, unit: base.lib.unit.Unit) -> None:
         super().__init__(unit)
         self.unit = unit
-        self.fight_board = fight_board
 
     def start(self) -> None:
-        self.listen(self.fight_board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.listen(self.unit.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
-    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
-        """Give the reaction back if it's this unit's turn, and go on listening."""
-        if event.unit is self.unit:
-            self.unit.reaction_available = True
+    def turn_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.TurnStart
+    ) -> bool:
+        """Give the unit its reaction back, and go on listening."""
+        self.unit.reaction_available = True
         return True

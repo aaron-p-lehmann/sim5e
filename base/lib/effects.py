@@ -6,7 +6,6 @@ the core."""
 import base.lib.damage
 import base.lib.event_kinds
 import base.lib.events
-import base.lib.fight
 import base.lib.unit
 
 SHIELD_ARMOR_CLASS_BONUS = 5
@@ -18,19 +17,14 @@ class ShieldReaction(base.lib.events.Subscription):
 
     is_choice = True
 
-    def __init__(
-        self, caster: base.lib.unit.Unit, fight: base.lib.fight.Fight, use_when_hit: bool
-    ) -> None:
+    def __init__(self, caster: base.lib.unit.Unit, use_when_hit: bool) -> None:
         """Arguments:
-        caster: who knows Shield. Its board carries the attacks against it.
-        fight: where the caster is. Its board says when the caster's turn starts, which ends the
-            armor class bonus.
+        caster: who knows Shield. Its board carries the attacks against it, and its turn starts.
         use_when_hit: the caster's data file setting for Shield: whether to cast it when it would
             turn a hit into a miss.
         """
         super().__init__(caster)
         self.caster = caster
-        self.fight = fight
         self.use_when_hit = use_when_hit
 
     def start(self) -> None:
@@ -53,33 +47,32 @@ class ShieldReaction(base.lib.events.Subscription):
         ):
             self.caster.reaction_available = False
             event.armor_class += SHIELD_ARMOR_CLASS_BONUS
-            self.caster.add_subscription(ShieldArmor(self.caster, self.fight))
+            self.caster.add_subscription(ShieldArmor(self.caster))
         return True
 
 
 class ShieldArmor(base.lib.events.Subscription):
     """Shield's armor class bonus, on attacks against the caster until its next turn starts."""
 
-    def __init__(self, caster: base.lib.unit.Unit, fight: base.lib.fight.Fight) -> None:
+    def __init__(self, caster: base.lib.unit.Unit) -> None:
         super().__init__(caster)
         self.caster = caster
-        self.fight = fight
 
     def start(self) -> None:
         self.listen(self.caster.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
-        self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.listen(self.caster.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Raise the caster's armor class against this attack, and go on listening."""
         event.armor_class += SHIELD_ARMOR_CLASS_BONUS
         return True
 
-    def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
-        """End at the start of the caster's turn; until then, go on listening."""
-        goes_on = event.unit is not self.caster
-        if not goes_on:
-            self.stop()
-        return goes_on
+    def turn_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.TurnStart
+    ) -> bool:
+        """End: the caster's turn has started."""
+        self.stop()
+        return False
 
 
 class UncannyDodge(base.lib.events.Subscription):

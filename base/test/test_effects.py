@@ -42,7 +42,7 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     # 12 + 5 = 17 hits armor class 15; Shield makes it 20
     fight, log = new_fight([12, 12], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
     assert not target.reaction_available
@@ -63,7 +63,7 @@ def test_shield_is_not_cast_when_it_would_not_turn_the_hit_into_a_miss(
 ) -> None:
     fight, _ = new_fight(attacker_rolls, [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.reaction_available
 
@@ -92,7 +92,7 @@ def test_shield_spends_the_reaction_uncanny_dodge_would_need() -> None:
     # The first attack is Shielded; the second hits through Shield and isn't halved
     fight, _ = new_fight([12, 18, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, fight, True))
+    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     target.add_subscription(base.lib.effects.UncannyDodge(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -147,18 +147,18 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
 
 
 class TurnStartChoice(base.lib.events.Subscription):
-    """A choice that hears every turn start on a fight's board and keeps it, so a test can see the
-    order choices on one board are put in."""
+    """A choice that hears every turn start on one unit's board and keeps it, so a test can see
+    the order choices on one board are put in."""
 
     is_choice = True
 
-    def __init__(self, owner: base.lib.unit.Unit, fight: base.lib.fight.Fight) -> None:
+    def __init__(self, owner: base.lib.unit.Unit, board: base.lib.events.Board) -> None:
         super().__init__(owner)
-        self.fight = fight
+        self.board = board
         self.heard: list[base.lib.event_kinds.TurnStart] = []
 
     def start(self) -> None:
-        self.listen(self.fight.board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.listen(self.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
     def turn_start(self, event: base.lib.event_kinds.TurnStart) -> bool:
         """Keep the turn start, and go on listening."""
@@ -167,8 +167,8 @@ class TurnStartChoice(base.lib.events.Subscription):
 
 
 def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> None:
-    """Three units' choices, started out of order, are ordered by the controller of whose turn it
-    is: that unit first, then the rest in initiative order."""
+    """Three units' choices on one board, started out of order, are ordered by the controller of
+    whose turn it is: that unit first, then the rest in initiative order."""
     core = base.test.building.new_core(10)
     settings = base.test.building.new_settings(False)
     first, second, third = [
@@ -177,10 +177,10 @@ def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> 
     ]
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second, third])
     for unit in (third, first, second):
-        unit.add_subscription(TurnStartChoice(unit, fight))
+        unit.add_subscription(TurnStartChoice(unit, second.board))
     listenings = [
         listening
-        for listening in fight.board.listenings
+        for listening in second.board.listenings
         if isinstance(listening.subscription, TurnStartChoice)
     ]
     fight.start_turn(second)

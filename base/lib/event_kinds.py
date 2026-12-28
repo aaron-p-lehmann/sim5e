@@ -21,7 +21,7 @@ if typing.TYPE_CHECKING:
 
 @dataclasses.dataclass(frozen=True)
 class TurnStart(base.lib.events.Event):
-    """A unit's turn starts. On the fight's board."""
+    """A unit's turn starts. Published by the fight, on the unit's board."""
 
     unit: base.lib.unit.Unit
 
@@ -31,7 +31,7 @@ class TurnStart(base.lib.events.Event):
 
 @dataclasses.dataclass(slots=True)
 class AttackModifiers(base.lib.events.Event):
-    """An attack's modifiers are gathered, before the die is rolled. On the fight's board."""
+    """An attack's modifiers are gathered, before the die is rolled. On the target's board."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
@@ -48,7 +48,7 @@ class AttackModifiers(base.lib.events.Event):
 @dataclasses.dataclass(slots=True)
 class Attack(base.lib.events.Event):
     """The attack's die has been rolled, and the result isn't final yet: Shield can still raise
-    the armor class. On the fight's board. After it, the attacker publishes Hit or Miss."""
+    the armor class. On the target's board. After it, the attacker publishes Hit or Miss."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
@@ -76,7 +76,7 @@ class Attack(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class Hit(base.lib.events.Event):
-    """An attack hit. On the fight's board. Riders respond here, and added damage (Sneak Attack)
+    """An attack hit. On the target's board. Riders respond here, and added damage (Sneak Attack)
     goes into damage, which the attacker then deals."""
 
     attacker: base.lib.unit.Unit
@@ -91,7 +91,7 @@ class Hit(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
-    """An attack missed. On the fight's board. A fumble result, where a campaign has them, and
+    """An attack missed. On the target's board. A fumble result, where a campaign has them, and
     Riposte respond here."""
 
     attacker: base.lib.unit.Unit
