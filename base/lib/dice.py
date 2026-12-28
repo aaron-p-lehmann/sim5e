@@ -1,0 +1,52 @@
+"""Dice: rolled at random in the simulator, entered by a person in the encounter manager, scripted
+in tests (base/docs/design/events.md, section 1). The rules code only ever rolls through one."""
+
+import abc
+import random
+
+
+class Dice(abc.ABC):
+    """Rolls dice. A subclass says how one die is rolled."""
+
+    @abc.abstractmethod
+    def roll(self, sides: int) -> int:
+        """One die with this many sides: a number from 1 to sides."""
+
+    def roll_d20(self, advantage: bool, disadvantage: bool) -> int:
+        """A d20 roll: with advantage the higher of two, with disadvantage the lower, and one die
+        when both or neither apply."""
+        if advantage == disadvantage:
+            return self.roll(20)
+        first = self.roll(20)
+        second = self.roll(20)
+        if advantage:
+            return max(first, second)
+        return min(first, second)
+
+
+class RandomDice(Dice):
+    """Dice rolled at random, from a seed, so a run can be repeated."""
+
+    def __init__(self, seed: int) -> None:
+        self.random = random.Random(seed)
+
+    def roll(self, sides: int) -> int:
+        """One die with this many sides, at random."""
+        return self.random.randint(1, sides)
+
+
+class ScriptedDice(Dice):
+    """Dice that give the rolls they were given, in order, for tests."""
+
+    def __init__(self, rolls: list[int]) -> None:
+        self.rolls = list(rolls)
+
+    def roll(self, sides: int) -> int:
+        """The next scripted roll. Raises ValueError if there's none left, or if it can't come up
+        on a die with this many sides."""
+        if not self.rolls:
+            raise ValueError(f"No scripted roll left for a d{sides}")
+        rolled = self.rolls.pop(0)
+        if not 1 <= rolled <= sides:
+            raise ValueError(f"A d{sides} can't roll {rolled}")
+        return rolled
