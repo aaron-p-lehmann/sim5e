@@ -78,7 +78,9 @@ fight's data file names. What we expect to configure, to be made exact later:
   - The **Fight** publishes when the rules or the simulator are doing something: turn order, a new
     unit joining.
   - The **Room** publishes when the environment is doing something: a burning building, a falling
-    tree, a storm blowing someone across it. It doesn't publish a unit's own movement.
+    tree, a storm blowing someone across it. It doesn't publish a unit's own movement, but it does
+    settle which squares a proposed path or area actually covers, since it knows the walls, holes
+    and pit traps.
   - A **Unit** publishes what it does: walking, attacking, casting, and the damage it deals.
   - An **effect** publishes what it does: Spirit Guardians dealing damage at the start of a turn,
     Wall of Fire burning someone who passes through it.
@@ -93,6 +95,7 @@ fight's data file names. What we expect to configure, to be made exact later:
     effects starting and ending on it, resources it spends.
   - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
     `step`, `attack_modifiers` and `attack`, a spell cast, turns.
+  - What the environment does goes on **the room's board**: the fire spreading, the tree falling.
   - A unit's own rests go on its own board. Time passing goes on **the clock's board**, which
     lasts from one fight to the next.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever
@@ -171,8 +174,9 @@ Movement is on 5-foot squares.
 
 - `move_attempt` and `move`: a whole movement: the mover, where from, where to, the path, and
   whether the mover chose to move (forced movement and teleporting don't provoke opportunity
-  attacks). For rules about the movement as a whole: Booming Blade's "moves willingly", anything
-  that cares where a move ends.
+  attacks). Attempt: the Room settles the squares the path actually covers (a wall stops it, a pit
+  trap catches the mover). For rules about the movement as a whole: Booming Blade's "moves
+  willingly", anything that cares where a move ends.
 - `step_attempt` and `step`: each square along the path. For rules about squares: speed 0 stops it
   (grappled), difficult terrain doubles the cost, opportunity attacks when leaving reach, Spike
   Growth for each 5 feet, an area's edge (Spirit Guardians, Moonbeam). Areas track "the first time
@@ -236,7 +240,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 ### Spells and concentration
 
 - `spell_cast_attempt` and `spell_cast`: the caster, the spell, the slot level, targets or area.
-  Attempt: Counterspell; missing components (Silence). Doing: concentration starts; Mage Slayer.
+  Attempt: Counterspell; missing components (Silence); the Room settles which squares an area
+  actually covers (a wall blocks a cone or a line, though Fireball spreads around corners).
+  Doing: concentration starts; Mage Slayer.
 - `concentration_end`: published by the spell's effect. The caster, the spell, why it ended (failed
   check, the caster ending it, a new concentration spell, incapacitated, dead). Every effect of that
   spell ends.
@@ -284,7 +290,9 @@ a rule is written in one.
 - The event core: publishers, subscribers, subscriptions, boards, order, nesting.
 - The order of steps inside each action (attack, damage, movement, the turn), and the parts of
   each step the 5e text fixes, like resistance coming last.
-- The room's geometry: squares, distance, reach, areas, line of sight, cover.
+- The room's geometry, kept in the Room: squares, distance, reach, areas, line of sight, cover.
+  Plain questions (how far, can it see) are methods on the Room; settling a proposed path or area
+  is the Room answering an `..._attempt` event.
 - The pieces data files can use: each `if` test and each `then` outcome is a small class
   registered under its name. `base` registers the 5e ones; a campaign such as `echo` can register
   more.
@@ -305,4 +313,3 @@ a rule is written in one.
 
 1. When a controller's data files say nothing about a choice it's asked, should it raise a clear
    error naming the missing setting, rather than guess?
-2. Does the Room need a board of its own, or does it post to the fight's board?
