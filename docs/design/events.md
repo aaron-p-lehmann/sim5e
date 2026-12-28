@@ -273,17 +273,18 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items) recover.
 - Resting is an effect on the unit, started by `effect_start` like any other. When a group rests,
-  the app asks each unit to rest and names the unit on watch; there's no Party object. The effect
+  the app asks each unit to rest and names the units on watch; there's no Party object. The effect
   counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long), watches for
   what interrupts it (book, for a long rest: an hour or more of walking, fighting, casting spells or
   the like), and then publishes `short_rest` or `long_rest`. Both the lengths and what interrupts a
   rest are data-file settings, since tables house rule them.
-- `watch`: the start of a watch, its length set in data files, and the unit on watch. The Room
-  the party is in subscribes and rolls on the wandering-monster table for its area, which its data
-  file names (rooms in one area can share a table). So can a unit with its own chance of turning
-  up, such as one hunting the party.
+- `watch`: the start of a watch, its length set in data files, and the list of units on watch.
+  Every Unit and the Room subscribe, and each uses it as its cue. The Room the party is in rolls on
+  the wandering-monster table for its area, which its data file names (rooms in one area can share
+  a table). A unit with its own chance of turning up, such as one hunting the party, rolls that
+  chance. The units on watch keep watch.
 - `wandering_monster`: published by the Room or unit that decided something turns up, with what
-  it is and where. The unit on watch picks it up (and may spot it in time); a fight can start,
+  it is and where. The units on watch pick it up (and may spot it in time); a fight can start,
   which can interrupt a rest.
 
 ## 4. What lives in code
