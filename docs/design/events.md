@@ -266,15 +266,17 @@ belongs to the data-file design, not this one).
 
 A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
 list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
-small named piece with its own settings, and each name matches one small class in the code. A
-sketch of the shape, not a final format:
+small named piece with its own settings, and each name matches one small class in the code.
+"self" means the unit the rule is attached to. A rule about an attack always names both roles,
+`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone` (the schema's default is
+`anyone`, but the files write both out). A sketch of the shape, not a final format:
 
 ```json
 {
   "name": "Pack Tactics",
   "when": "attack_modifiers",
   "if": [
-    {"is": "attacker", "who": "self"},
+    {"attacker": "self", "target": "anyone"},
     {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
   ],
   "then": [{"give": "advantage"}]
@@ -289,13 +291,13 @@ within 5 feet of the target, then give advantage". A condition is a named list o
   "name": "prone",
   "rules": [
     {"when": "attack_modifiers",
-     "if": [{"is": "target", "who": "self"}, {"distance_at_most": 5}],
+     "if": [{"attacker": "anyone", "target": "self"}, {"distance_at_most": 5}],
      "then": [{"give": "advantage"}]},
     {"when": "attack_modifiers",
-     "if": [{"is": "target", "who": "self"}, {"distance_more_than": 5}],
+     "if": [{"attacker": "anyone", "target": "self"}, {"distance_more_than": 5}],
      "then": [{"give": "disadvantage"}]},
     {"when": "attack_modifiers",
-     "if": [{"is": "attacker", "who": "self"}],
+     "if": [{"attacker": "self", "target": "anyone"}],
      "then": [{"give": "disadvantage"}]}
   ]
 }
