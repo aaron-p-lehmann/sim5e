@@ -52,7 +52,17 @@ class Controller:
     ) -> list[base.lib.events.Listening]:
         """The order things that happen at once are settled in, asked of whoever's turn it is:
         rules that need no choice first, then choices in initiative order from that unit's turn.
-        initiative starts with that unit."""
+
+        Arguments:
+            event: what is happening. The board asks for an order each time it delivers an event,
+                so a controller could order differently by kind of event; this one orders every
+                event the same way.
+            listenings: every listening that will hear the event, in the order they started
+                listening. The result holds the same listenings, reordered.
+            initiative: the fight's units in initiative order, starting with the unit whose turn
+                it is, so a choice's place in the result is its owner's place in this sequence.
+                A choice whose owner isn't in it goes last.
+        """
         rules = [listening for listening in listenings if not listening.subscription.is_choice]
         choices = [listening for listening in listenings if listening.subscription.is_choice]
         return rules + sorted(choices, key=lambda listening: place(listening, initiative))
