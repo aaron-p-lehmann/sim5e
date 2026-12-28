@@ -7,13 +7,11 @@ A design to agree on before any of the events core is written. Nothing here is c
 
 - **Names**: English words, except the abbreviations the 5e books themselves use as names, `dc`,
   `ac` and `hp`. Prose here spells them out.
-- **Rules set**: the 2014 rules, as in the 2014 System Reference Document 5.1. Some of the Echo
-  House characters have 2024 parts by mistake; those get sorted out later. Rule examples here are
-  described in my own words, not quoted.
+- **Rules set**: the 2014 rules, as in the 2014 System Reference Document 5.1. A campaign's own docs
+  say where its characters differ. Rule examples here are described in my own words, not quoted.
 - **House rules are data**: anything tables commonly house rule (how a tie on an attack roll goes,
   what a natural 20 or a natural 1 does, critical fumbles) is set in data files. `base` holds the
-  book rules and a campaign overrides them. Echo House: defenders win ties, and critical fumbles
-  are on.
+  book rules and a campaign overrides them in its own data files and its own docs.
 - **The code applies rules; every choice the rules leave open goes to a controller, and every
   controller's answers come from data files.** Things the 5e text fixes, like resistance applying
   after other damage modifiers, stay in code. What data files hold, and how, is in
@@ -54,11 +52,10 @@ rule exact rolls and exact choices, checking the rule rather than a win rate.
 A controller's data files layer the way a character's levels do. Iver's controller starts from
 Character's controller; each class's controller settings (sorcerer, then a subclass's if there is
 one) come in through his levels, merged in level order; then his own file, then anything one fight
-changes. A fight
-that needs tactics of its own gets a controller subclass (in `echo` for Echo House fights) that the
-fight's data file names. Every choice a controller can be asked is a field in its schema, and
-the merged files must fill every one, so a missing setting fails the schema check when the files
-load, never in the middle of a fight ([data_files.md](data_files.md)). What we expect to
+changes. A fight that needs tactics of its own gets a controller subclass (in the campaign's own
+folder) that the fight's data file names. Every choice a controller can be asked is a field in its
+schema, and the merged files must fill every one, so a missing setting fails the schema check when
+the files load, never in the middle of a fight ([data_files.md](data_files.md)). What we expect to
 configure, to be made exact later:
 
 - **Targets**: ordered preferences (nearest, lowest hit points, a concentrating caster, whoever hit
@@ -207,13 +204,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   that change the roll: Shield (cast "when you are hit", it counts against the triggering attack,
   so it can turn the hit into a miss), Lucky, Bardic Inspiration, Cutting Words. Then the hit test
   from the rules data files (book: meeting armor class hits, a natural 20 always hits and is a
-  critical hit, a natural 1 always misses; Echo House: defenders win ties, critical fumbles). On a
+  critical hit, a natural 1 always misses; a campaign can change these). On a
   hit: riders (grapple, a poison save), Stunning Strike, Sentinel, Divine Smite and Sneak Attack
-  (added to the damage). On a miss: Riposte. On an Echo House critical fumble: the attacker drops
-  the weapon or spell focus it attacked with. That's an effect on the attacker which lasts until
-  it picks the item up, which costs a bonus action at that table (a data-file setting; in the book
-  picking an item up is usually the free object interaction). Until then its weapon reactions are
-  likely useless.
+  (added to the damage). On a miss: Riposte. On a critical fumble, where a campaign turns them on,
+  its fumble result happens here as an effect on the attacker.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),
   critical hit. Gathers, for each damage type, its dice and its flat amount kept apart (a critical
   hit doubles dice, not flat bonuses; a flame tongue is slashing 1d8 + 3, fire 2d6), plus a short
@@ -285,10 +279,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   the app asks each unit to rest and tells it whether it's on watch; there's no Party object. The
   effect counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long),
   watches for what interrupts it (book, for a long rest: an hour or more of walking, fighting,
-  casting spells or the like; Echo House: any strenuous activity at all, so even a short fight
-  breaks it, a unit keeping a concentration spell up can't start a rest, and keeping any spell up
-  counts as strenuous activity), and then publishes `short_rest` or `long_rest`. Both the lengths
-  and what interrupts a rest are data-file settings, since tables house rule them.
+  casting spells or the like; a campaign can be stricter), and then publishes `short_rest` or
+  `long_rest`. Both the lengths and what interrupts a rest are data-file settings, since tables
+  house rule them.
 - `watch`: the start of a watch, and its length. Watches run all the time, day and night, and are
   always on the Clock's list; what changes is who listens. During a rest, the rest is split into
   equal watches, one for each character taking a watch, so a watch is the rest's length divided by

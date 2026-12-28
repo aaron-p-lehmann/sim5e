@@ -6,8 +6,8 @@ in `backticks` are proposed and can all change.
 
 ## 1. What data files hold
 
-- **Rules**: the book rules in `base`, house rules in each campaign ([events.md](events.md),
-  section 0).
+- **Rules**: the book rules in `base`, house rules in each campaign's own data files and docs
+  ([events.md](events.md), section 0).
 - **Units**: ability scores, armor class, hit points, speeds, saves, skills, resistances,
   vulnerabilities, immunities, senses; actions (attack bonus, reach or range, damage dice and type,
   save difficulty, area); resources and how they recover; whether it makes death saves; which
@@ -127,11 +127,9 @@ Prone goes by distance, not by melee or ranged: a halberd from 10 feet has disad
 Eldritch Blast from 5 feet gets advantage from prone and disadvantage from the separate rule on
 ranged attacks next to an enemy, so it's a straight roll.
 
-That's the book's rule, in base. A table can house rule it. Echo House's prone file inherits base's
-prone, takes out the two distance rules with a `remove` list, and adds its own: advantage when the
-attacker is within 5 feet or the attack is a melee attack, disadvantage otherwise. "Either of these"
-is a test of its own, `any_of`, holding a list of tests, so the halberd from 10 feet gets advantage
-at Echo House.
+That's the book's rule, in base. A campaign can house rule it: its prone file inherits base's
+prone, takes out rules with a `remove` list, and adds its own. "Either of these" is a test of its
+own, `any_of`, holding a list of tests.
 
 A spell adds how long it lasts and how it ends:
 
