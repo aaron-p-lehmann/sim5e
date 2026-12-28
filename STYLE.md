@@ -13,11 +13,11 @@ The first part holds for any language; the Python part adds what's specific to P
 - No single-letter names, for variables, parameters or attributes. "Letters for variable names are
   almost always a code smell." The one near-exception is an index into an array, "although in that
   case you probably want to be iterating over the iterable directly."
-- Use English words in names, not abbreviations or acronyms: "Use English words in variable names.
-  Abbreviations and acronyms can also be difficult to read, and any sensible editor has tab
-  complete." The exception is an abbreviation that is itself the technical term, like the D&D books' DC, AC
-  and HP (`dc`, `ac`, `hp`): "I'm fine with you using abbreviations that are technical terms."
-  Abbreviations made up for the code, like `dmg` or `atk`, stay spelled out.
+- Use English words in names, not abbreviations or acronyms: "Abbreviations and acronyms can also
+  be difficult to read, and any sensible editor has tab complete." The exception is an
+  abbreviation that is itself the technical term, like the D&D books' DC, AC and HP (`dc`, `ac`,
+  `hp`): "I'm fine with you using abbreviations that are technical terms." Abbreviations made up
+  for the code, like `dmg` or `atk`, stay spelled out.
 - One statement per line. "Definitely disallow a; b." A one-line `if x: y` is a judgment call that
   "usually should be split", depending on how complex the condition and the result are; one that
   stays is marked so the linters accept it.
@@ -69,11 +69,15 @@ The first part holds for any language; the Python part adds what's specific to P
 - Test each function on its own, and parametrize tests that differ only in their inputs and
   expected results.
 - Don't write automated tests of individual settings files. Test how settings files are built in
-  general, and check a file when it's loaded for use, raising a clear error then.
-- Name each test so it says what it checks.
+  general, and check a file when it's loaded for use, raising a clear error then. Tests of each
+  file were what pushed the Echo House simulator past 1,000 tests, and a file is checked when it
+  loads anyway.
+- Name each test so it says what it checks, because a vague name gets misread: a test named for a
+  flying monster dropping read to Joseph as if it went prone at half its hit points.
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
-- Tests must pass, with line coverage of at least 90%, before a pull request can merge.
+- Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
+  passing tests alone don't show "that there's enough of them".
 
 ### Pull requests and issues
 
@@ -88,20 +92,22 @@ The first part holds for any language; the Python part adds what's specific to P
   reply again.
 - Future work goes into the issue tracker, not TODO comments: "you should make issues, rather than
   TODOs."
-- In a public repo, commits carry a placeholder email, never Joseph's real address.
+- In a public repo, commits carry a placeholder email, never Joseph's real address, so his address
+  isn't published with the code.
 
 ## Python
 
 - The code conforms to PEP 8.
 - flake8 and pylint, both at 100 characters, run by tox (`tox -e lint`).
 - A method's first parameter is `self`: "self. Always self."
-- A one-line `if x: y` that stays carries `# noqa: E701  # pylint: disable=multiple-statements`.
+- A one-line `if x: y` that stays carries `# noqa: E701  # pylint: disable=multiple-statements`,
+  so the check stays on everywhere else (see "Never turn a check off globally" above).
 - Import the modules you use directly, not a parent module imported only for what it does to the
   path.
 - Import the module by its full path and name things through it: `import a.b`, then `a.b.c` in the
   code, never `from a import b`, for modules too. A name pulled in with `from` reads as an undefined
-  variable until you scroll to the top. The exception is a third-party library whose docs show
-  another style.
+  variable until you scroll to the top: "It's like C-style includes, which is the devil." The
+  exception is a third-party library whose docs show another style.
 - Organize code as packages, with imports handled through the packages' `__init__.py`, rather than
   adding folders to `sys.path`.
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
