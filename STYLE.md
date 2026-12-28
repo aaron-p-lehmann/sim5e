@@ -34,6 +34,7 @@ The first part holds for any language; the Python part adds what's specific to P
 - Be explicit rather than clever: for example, test labels written out on each test file, not
   looked up through a dict-based alias.
 - "Dead code is bad code."
+- Give a function one return: "You should also try to only have one return in a function."
 
 ### Don't repeat yourself
 
