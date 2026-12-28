@@ -25,6 +25,10 @@ echo-house-sim's pull requests.
 - Use English words in names, not abbreviations or acronyms: "Use English words in variable names.
   Abbreviations and acronyms can also be difficult to read, and any sensible editor has tab
   complete." ([sim5e PR 1](https://github.com/aaron-p-lehmann/sim5e/pull/1#discussion_r5073227472))
+  The exception is an abbreviation that is itself the technical term, like the D&D books' DC, AC
+  and HP (`dc`, `ac`, `hp`): "I'm fine with you using abbreviations that are technical terms."
+  Abbreviations made up for the code, like `dmg` or `atk`, stay spelled out.
+  ([sim5e PR 2](https://github.com/aaron-p-lehmann/sim5e/pull/2#discussion_r5074967174))
 - One statement per line. "Definitely disallow a; b." A one-line `if x: y` is a judgment call that
   "usually should be split", depending on how complex the condition and the result are; one that
   stays is marked so the linters accept it.
