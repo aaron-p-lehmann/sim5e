@@ -73,8 +73,15 @@ markers = [
     # Which stage (Joseph, echo-house-sim issue #12): `tox -e tests` runs every other test first,
     # and these only if those pass
     "end_to_end: whole fights run and their results checked (seeded runs, win rates)",
+    # The event core prototype (PR 4, not for merging)
+    "events: base/lib/events.py: boards, delivery, order and nesting",
+    "dice: base/lib/dice.py: random and scripted dice, advantage and disadvantage",
+    "damage: base/lib/damage.py: the fixed order damage is worked out in, and hit points",
+    "attacks: base/lib/attacks.py and a unit's attack through the event pairs",
+    "effects: base/lib/effects.py: Shield, Uncanny Dodge and concentration on real attacks",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
+    "timing: tools/time_attacks.py: how fast the event core runs",
 ]
 
 [tool.coverage.run]
