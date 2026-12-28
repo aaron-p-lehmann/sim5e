@@ -32,17 +32,19 @@ class Controller:
             attack.armor_class + armor_class_bonus
         )
 
-    def should_use_uncanny_dodge(self, modifiers: base.lib.event_kinds.DamageModifiers) -> bool:
+    def should_use_uncanny_dodge(  # pylint: disable=unused-argument
+        self, modifiers: base.lib.event_kinds.DamageModifiers
+    ) -> bool:
         """Whether to halve this attack's damage with Uncanny Dodge."""
-        del modifiers  # The prototype's setting is the same for every attack
         return self.settings.use_uncanny_dodge
 
-    def should_go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
+    def should_go_on_past_nesting_limit(  # pylint: disable=unused-argument
+        self, event: base.lib.events.Event
+    ) -> bool:
         """Whether an event past the nesting limit goes on."""
-        del event  # The prototype's setting is the same for every event
         return self.settings.go_on_past_nesting_limit
 
-    def order(
+    def order(  # pylint: disable=unused-argument
         self,
         event: base.lib.events.Event,
         listenings: list[base.lib.events.Listening],
@@ -51,7 +53,6 @@ class Controller:
         """The order things that happen at once are settled in, asked of whoever's turn it is:
         rules that need no choice first, then choices in initiative order from that unit's turn.
         initiative starts with that unit."""
-        del event  # The prototype's order is the same for every event
         rules = [listening for listening in listenings if not listening.subscription.is_choice]
         choices = [listening for listening in listenings if listening.subscription.is_choice]
         return rules + sorted(choices, key=lambda listening: place(listening, initiative))

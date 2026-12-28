@@ -17,9 +17,10 @@ class Answer:  # pylint: disable=too-few-public-methods
         self.answers = list(answers)
         self.asked = 0
 
-    def should_go_on_past_nesting_limit(self, event: base.lib.events.Event) -> bool:
+    def should_go_on_past_nesting_limit(  # pylint: disable=unused-argument
+        self, event: base.lib.events.Event
+    ) -> bool:
         """The next answer."""
-        del event  # Every event gets the next answer
         self.asked += 1
         return self.answers.pop(0)
 
@@ -62,9 +63,8 @@ class Hears(base.lib.events.Subscription):
     def start(self) -> None:
         self.listen(self.board, Ping, self.ping)
 
-    def ping(self, event: Ping) -> None:
+    def ping(self, event: Ping) -> None:  # pylint: disable=unused-argument
         """Record the hearing."""
-        del event  # Every Ping is recorded the same way
         self.heard.append(self.name)
 
 
