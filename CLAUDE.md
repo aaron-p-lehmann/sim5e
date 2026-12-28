@@ -20,6 +20,8 @@ rules, are in STYLE.md: read it before writing or reviewing code, and don't copy
   GitHub.
 - Leave a review comment on the diff line for each judgment call you make, "until you get the hang
   of what sort of judgement I'm likely to apply". His answers are how the rules in STYLE.md grow.
+- Ask each question on the line of the code it's about, never on another line or thread about a
+  class shown elsewhere: "Ask me there, where I can have some context."
 - When Joseph gives a reason for a ruling, keep the reason with the rule when it's written down. A
   rule with its reason can be applied to cases he never mentioned.
 - If something fails, say what failed, the exact error text and what you tried. Don't work around
