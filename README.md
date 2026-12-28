@@ -18,6 +18,7 @@ can be split into its own module or another one added. Each folder's README says
 - `app/`: running the program. `bin/` holds the code that runs it, `test/` its tests.
 - `tools/`: tools for working on the repo, not part of the simulator. So far it holds
   `jsonfmt.py`, the repo's JSON layout, which `./lint.sh json` checks every JSON file against.
+- `pyproject.toml`: the project's name, the Python it needs, its packages and its dev tools.
 - `STYLE.md`: how the code is written and reviewed. It's the same style as Joseph's other code.
 
 Imports go one way only: `echo/` may use `base/`, `app/` may use both, and `base/` uses neither.
@@ -28,11 +29,12 @@ with the same name, such as `test_unit.py`.
 
 Python 3.13 and [tox](https://tox.wiki/) (`pip install tox`). Then, from this folder:
 
-- `tox`: installs the dev tools (`requirements-dev.txt`: pytest, pytest-cov, flake8, pylint, mypy)
-  into `.tox/checks` and runs the same checks as GitHub's `tests` check: every test with the 90%
-  coverage floor, then `./lint.sh`. GitHub runs `tox` on every push to this repo and on pull
-  requests from forks; a pull request from this repo shows the push run for its latest commit
-  (`.github/workflows/tests.yml`). The first run installs; later runs reuse the install.
+- `tox`: installs the project and its dev tools (the `dev` group in `pyproject.toml`: pytest,
+  pytest-cov, flake8, pylint, mypy) into `.tox/checks` and runs the same checks as GitHub's `tests`
+  check: every test with the 90% coverage floor, then `./lint.sh`. GitHub runs `tox` on every
+  push to this repo and on pull requests from forks; a pull request from this repo shows the push
+  run for its latest commit (`.github/workflows/tests.yml`). The first run installs; later runs
+  reuse the install.
 - `tox exec -e checks -- ./run_tests.sh json` (or `-- ./lint.sh pylint`, or
   `-- python3 -m pytest tools/test/test_jsonfmt.py`): one command with those tools, without running
   everything.

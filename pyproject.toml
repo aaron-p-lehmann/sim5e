@@ -1,0 +1,28 @@
+# The project itself: its name, the Python it needs and its packages. tox installs it from here,
+# and the dev tools (the "dev" group below) with it.
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sim5e"
+version = "0.1.0"
+description = "Extensible D&D 5e character creator, encounter manager and fight simulator"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+# The dev tools, pinned: the tests, their coverage and the linters (./run_tests.sh and ./lint.sh).
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "flake8==7.5.0",
+    "pylint==4.2.1",
+    "mypy==2.3.1",
+]
+
+[tool.setuptools.packages.find]
+# The program's packages (see README.md, "Layout"). tools/ is for working on the repo, so it isn't
+# installed.
+include = ["base*", "echo*", "app*"]

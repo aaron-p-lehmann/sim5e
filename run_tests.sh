@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every test in the repo, on pytest (python3 needs pytest: requirements-dev.txt). Labels are the pytest markers listed in pytest.ini.
+# Every test in the repo, on pytest (python3 needs pytest: the dev group in pyproject.toml). Labels are the pytest markers listed in pytest.ini.
 #   ./run_tests.sh                    everything (what GitHub runs)
 #   ./run_tests.sh ghoul room_4       only the tests labelled ghoul or room_4 (python3 -m pytest -m "ghoul or room_4")
 #   ./run_tests.sh --labels           the labels and what each covers

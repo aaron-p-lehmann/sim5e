@@ -1,6 +1,6 @@
 #!/bin/sh
 # The linters (Joseph, Dec 24, in echo-house-sim: lint the JSON and Python files, not test them).
-# Needs flake8, pylint and mypy (requirements-dev.txt).
+# Needs flake8, pylint and mypy (the dev group in pyproject.toml).
 #   ./lint.sh            all four
 #   ./lint.sh json       every JSON file in the repo is in tools/jsonfmt.py's layout (two-space indents,
 #                        a coordinate on one line)
