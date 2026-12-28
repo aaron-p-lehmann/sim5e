@@ -16,14 +16,12 @@ class Dice(abc.ABC):
     def roll_d20(self, advantage: bool, disadvantage: bool) -> int:
         """A d20 roll: with advantage the higher of two, with disadvantage the lower, and one die
         when both or neither apply."""
-        if advantage and not disadvantage:
+        if advantage == disadvantage:
+            result = self.roll(20)
+        elif advantage:
             result = max(self.roll(20), self.roll(20))
         else:
-            result = (
-                min(self.roll(20), self.roll(20))
-                if disadvantage and not advantage
-                else self.roll(20)
-            )
+            result = min(self.roll(20), self.roll(20))
         return result
 
 
