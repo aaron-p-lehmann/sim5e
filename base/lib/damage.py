@@ -103,9 +103,9 @@ def settle(
     critical: bool,
     dice: base.lib.dice.Dice,
 ) -> dict[str, fractions.Fraction]:
-    """The damage of each type, unrounded, in the fixed order: roll each part's dice and add its flat amount,
-    add up the parts of each type, then that type's changes, then the whole hit's changes, then the
-    target's defenses.
+    """The damage of each type, unrounded, in the fixed order: roll each part's dice and add its
+    flat amount, add up the parts of each type, then that type's changes, then the whole hit's
+    changes, then the target's defenses.
 
     The whole hit's changes are applied to each type in turn, so the defenses can still go type by
     type after them.
