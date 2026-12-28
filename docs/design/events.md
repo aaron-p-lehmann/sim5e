@@ -253,9 +253,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 ### Time (published by the Clock, on the clock's board)
 
 - `time_passes`: how long, and the time now. In a fight the clock moves 6 seconds for each round,
-  so there's one source of time across fights; between fights something asks it to move (the app,
-  or a rest). Effects that last minutes or hours (Mage Armor's 8 hours) end through it; effects
-  that last rounds still count turns.
+  so there's one source of time across fights. Between fights it moves in steps set in data files:
+  the base step is the length of a short rest, and players or the DM can set another. Effects
+  that last minutes or hours (Mage Armor's 8 hours) end through it; effects that last rounds
+  still count turns.
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items) recover.
 - Resting is an effect on the unit, started by `effect_start` like any other. It counts
@@ -304,5 +305,3 @@ a rule is written in one.
    object, or the app asking each unit in turn?
 4. What does a critical fumble do at the Echo House table? That decides whether it's a setting or
    an effect of its own.
-5. Between fights, how far does the clock move in one `time_passes`: a fixed step set in data files
-   (say 10 minutes), or whatever amount the app or the rest asks for?
