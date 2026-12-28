@@ -113,6 +113,12 @@ Prone goes by distance, not by melee or ranged: a halberd from 10 feet has disad
 Eldritch Blast from 5 feet gets advantage from prone and disadvantage from the separate rule on
 ranged attacks next to an enemy, so it's a straight roll.
 
+That's the book's rule, in base. A table can house rule it. Echo House's prone file inherits base's
+prone, takes out the two distance rules with a `remove` list, and adds its own: advantage when the
+attacker is within 5 feet or the attack is a melee attack, disadvantage otherwise. "Either of these"
+is a test of its own, `any_of`, holding a list of tests, so the halberd from 10 feet gets advantage
+at Echo House.
+
 A spell adds how long it lasts and how it ends:
 
 ```json
