@@ -22,16 +22,14 @@ class DamagePart:
 class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
     """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
 
-    @property
-    def reason(self) -> str:
-        """Why the damage changes: the rule or feature's name."""
+    reason: str
 
     def change(self, amount: int) -> int:
         """The amount after the change."""
 
 
 @dataclasses.dataclass(frozen=True)
-class Halve:
+class Halve(DamageChange):
     """Half the damage, rounded down."""
 
     reason: str
@@ -42,7 +40,7 @@ class Halve:
 
 
 @dataclasses.dataclass(frozen=True)
-class Reduce:
+class Reduce(DamageChange):
     """Damage reduced by a set amount, but not below 0 (Heavy Armor Master)."""
 
     reason: str

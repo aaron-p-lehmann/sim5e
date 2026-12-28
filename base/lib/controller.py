@@ -17,7 +17,7 @@ class ControllerSettings:
     go_on_past_nesting_limit: bool
 
 
-class Controller:
+class Controller(base.lib.events.NestingDecider):
     """The simulator's controller: it answers every choice from its settings, asking nobody."""
 
     def __init__(self, settings: ControllerSettings) -> None:

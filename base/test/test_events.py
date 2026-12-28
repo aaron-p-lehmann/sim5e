@@ -9,7 +9,7 @@ import base.lib.events
 pytestmark = [pytest.mark.events]
 
 
-class Answer:  # pylint: disable=too-few-public-methods
+class Answer(base.lib.events.NestingDecider):  # pylint: disable=too-few-public-methods
     """A nesting decider that gives the answers it was given, in order, and counts how often it's
     asked."""
 
