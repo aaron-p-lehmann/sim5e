@@ -31,8 +31,12 @@ its own units, fights and rules.
 - Every kind of data file has a schema, a JSON Schema file in `datafiles/schemas`, and every file
   is checked against its schema when it's loaded, raising a clear error that names the file and
   the field. Individual data files get no automated tests of their own (STYLE.md).
+- Schemas come at a finer grain than whole files: each part that shows up in more than one place
+  (a level, a rule, a damage roll) has a schema of its own, and the file schemas build from them
+  with JSON Schema references.
 - The schemas are turned into Python dataclasses with datamodel-code-generator, so the code reads
-  a data file as typed objects rather than dictionaries.
+  a data file as typed objects rather than dictionaries. Each part's schema becomes its own
+  dataclass, such as a `Level`.
 - A field that belongs to every object of a kind is in that kind's schema with a default, even a
   sentinel meaning "not set", rather than being optional (STYLE.md). A controller's choices are
   the exception: they're required with no default, because the base controller files hold the
