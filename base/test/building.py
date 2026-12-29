@@ -12,7 +12,7 @@ import base.lib.events
 import base.lib.unit
 
 BOOK_RULES = base.lib.attacks.AttackRules(
-    ties_hit=True, critical_from=20, natural_one_misses=True, critical_fumbles=False
+    hit_margin=0, critical_from=20, natural_one_misses=True
 )
 
 # What a hit publishes, in order: the attack's modifiers on the attacker's board and the
@@ -50,11 +50,6 @@ def check_hit(rules: base.lib.attacks.AttackRules, die: int, margin: int, hits: 
     class) the way the test expects. Base's tests and each campaign's use it on their own
     rules."""
     assert rules.hits(die, margin) is hits
-
-
-def check_fumble(rules: base.lib.attacks.AttackRules, die: int, fumble: bool) -> None:
-    """Check that rules count this die as a fumble, or not, as the test expects."""
-    assert rules.is_fumble(die) is fumble
 
 
 def describe_entry(entry: base.lib.event_log.LogEntry) -> tuple[str, str, int, str, str]:

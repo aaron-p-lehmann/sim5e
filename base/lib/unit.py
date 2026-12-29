@@ -94,10 +94,11 @@ class Unit(base.lib.events.Subscriber):
         )
         target.board.publish(attack)
         if attack.hits:
-            self.deal_damage(target, attack, to_hit_attack.damage, fight.rules.is_critical(die))
+            critical = fight.rules.is_critical(self, attack)
+            self.deal_damage(target, attack, to_hit_attack.damage, critical)
         else:
             miss = base.lib.event_kinds.Miss(
-                self, target, to_hit_attack, fight.rules.is_fumble(die)
+                self, target, to_hit_attack, fight.rules.is_fumble(self, attack)
             )
             target.board.publish(miss)
 

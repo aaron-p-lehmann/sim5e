@@ -28,11 +28,6 @@ def test_the_book_rules_settle_a_hit(die: int, margin: int, hits: bool) -> None:
     base.test.building.check_hit(base.test.building.BOOK_RULES, die, margin, hits)
 
 
-def test_the_book_rules_have_no_fumbles() -> None:
-    """A natural 1 is a plain miss in the book."""
-    base.test.building.check_fumble(base.test.building.BOOK_RULES, 1, False)
-
-
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: collections.abc.Sequence[int] = (),
@@ -62,6 +57,16 @@ def test_a_miss_deals_no_damage() -> None:
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.MISS_EVENTS
     assert target.hit_points.current == 20
+
+
+def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
+    """A 1 misses whatever the margin, and the book has no critical fumbles."""
+    fight, log = new_fight([1])
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    miss = log.publications()[-1].event
+    assert isinstance(miss, base.lib.event_kinds.Miss)
+    assert not miss.fumble
 
 
 def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
