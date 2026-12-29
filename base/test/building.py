@@ -29,7 +29,8 @@ HIT_EVENTS = [
     "DamageModifiers",
     "Damage",
 ]
-# What a miss publishes, in order: the same attack events, then the Miss
+# What a miss publishes, in order: the same attack events, then the Miss on the attacker's board
+# and then the target's
 MISS_EVENTS = [
     "AttackModifiers",
     "DefenseModifiers",
@@ -37,6 +38,17 @@ MISS_EVENTS = [
     "AttackAdjudication",
     "Attack",
     "Miss",
+    "Miss",
+]
+# What a critical hit publishes, in order: the attack's modifiers, the critical hit on the
+# attacker's board in place of the adjudication, the outcome, then the damage's two events
+CRITICAL_HIT_EVENTS = [
+    "AttackModifiers",
+    "DefenseModifiers",
+    "CriticalHit",
+    "Attack",
+    "DamageModifiers",
+    "Damage",
 ]
 
 NO_DEFENSES = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset())

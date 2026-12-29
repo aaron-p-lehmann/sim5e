@@ -2,13 +2,8 @@
 things tables house rule, so a campaign sets its own (base/docs/design/events.md, section 0)."""
 
 import dataclasses
-import typing
 
 import base.lib.damage
-
-if typing.TYPE_CHECKING:
-    import base.lib.event_kinds
-    import base.lib.unit
 
 
 @dataclasses.dataclass(frozen=True)
@@ -29,7 +24,8 @@ class AttackRules:
 
     Simple settings are fields, which a campaign's data file sets (Echo House's defender wins
     ties, so its hit_margin is 1). A rule that needs more than a setting, such as rolling again to
-    confirm a critical hit, goes in a subclass that overrides is_critical or is_fumble.
+    confirm a critical hit, is a subscription that listens to the attack's events (CriticalHit,
+    Miss) instead.
 
     Fields:
         hit_margin: the lowest margin (the attack's total minus the armor class with its
@@ -46,29 +42,6 @@ class AttackRules:
     def is_critical_die(self, die: int) -> bool:
         """True when the die is in the critical range, which always hits."""
         return die >= self.critical_from
-
-    def is_critical(  # pylint: disable=unused-argument
-        self, attacker: base.lib.unit.Unit, attack: base.lib.event_kinds.Attack
-    ) -> bool:
-        """True when a hit is a critical hit. By the book, the die alone decides.
-
-        Arguments:
-            attacker: who made the attack. The book doesn't need it; a subclass can use it to
-                roll again and publish, as a confirmation roll does.
-            attack: the attack's outcome, a hit, whose adjudication holds the die.
-        """
-        return self.is_critical_die(attack.adjudication.die)
-
-    def is_fumble(  # pylint: disable=unused-argument
-        self, attacker: base.lib.unit.Unit, attack: base.lib.event_kinds.Attack
-    ) -> bool:
-        """True when a miss is a critical fumble. The book has none, so never.
-
-        Arguments:
-            attacker: who made the attack, for a subclass that rolls again to confirm.
-            attack: the attack's outcome, a miss, whose adjudication holds the die.
-        """
-        return False
 
     def hits(self, die: int, margin: int) -> bool:
         """True when an attack with this die hits by this margin: the attack's total minus the

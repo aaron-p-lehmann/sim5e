@@ -105,7 +105,8 @@ configure, to be made exact later:
     its modifiers on the attacker's board, where the attacker's own rules (Bless) add to it, and
     its defense's on the target's (Dodge, prone, cover); its adjudication on the attacker's board and then the
     target's, so a die the attacker adds is in before the target's rules (Shield) decide; its
-    outcome, a miss and the damage on the target's board.
+    outcome and the damage on the target's board; a critical hit on the attacker's board; a miss
+    on the attacker's board and then the target's.
   - An event about the fight itself, involving more than one unit, goes on **the fight's board**: a
     spell cast, a unit joining, the fight and its rounds starting and ending.
   - An event about the place goes on **the room's board**: `move` and `step` and their attempts,
@@ -285,25 +286,35 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   "when you are hit", counts against this attack, so it can turn the hit into a miss); Cutting
   Words; Sentinel's reaction to an attack on someone else. A rule on the target's side checks that its owner is the target, since the attacker's
   board hears this too.
-- `attack`: the outcome, settled once from the adjudication's margin: everything on the attack
-  side (the die, the bonus, dice added) minus everything on the defense side (armor class and its
-  bonuses). The attack rules settle it (book: a margin of 0 or more hits, a natural 20 always
-  hits and is a critical hit, a natural 1 always misses; a campaign changes these in its data
-  files). On the target's board. Then the
+- `critical_hit`: the die came up in the critical range, right after the roll and before any
+  adjudication. On the attacker's board. A rule that says it isn't a critical hit after all (a
+  campaign's confirming roll) puts itself in the event's list of rules that leave it unconfirmed;
+  the attack then goes on through `attack_adjudication`, where the die still hits, as a plain hit.
+  A confirmed critical hit skips the adjudication, since nothing there can undo a hit by the die,
+  and goes straight to `attack`. Savage Attacks and Brutal Critical will listen here too.
+- `attack`: the outcome, settled once: by a confirmed critical hit, or from the adjudication's
+  margin: everything on the attack side (the die, the bonus, dice added) minus everything on the
+  defense side (armor class and its bonuses). The attack rules settle it (book: a margin of 0 or
+  more hits, a natural 20 always hits and is a critical hit, a natural 1 always misses; a campaign
+  changes these in its data files). It carries the modifiers, the defense, the roll's fixed
+  modifiers, the die, whether it hit and whether it was critical. On the target's board. Then the
   attacker deals the damage, or publishes `miss`. There's no `hit` event: rules that care about a
   hit hear its damage, which carries the attack as its cause. Rules the attacker adds once a hit
   is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
   attacker's code, with no listening. Riders (grapple, a poison save) and Stunning Strike
   follow the damage.
-- `miss`: attacker, target, the attack used, and whether it's a critical fumble. On the target's
-  board. Riposte; a fumble result, where a campaign has critical fumbles, as an effect on the
-  attacker.
+- `miss`: the attack. On the attacker's board, then the target's, so the attacker's rules (a
+  campaign's critical fumble) and the target's (Riposte) both hear it, each checking whose side
+  its owner is on.
 - Simple attack rules are settings in the rules data files: the lowest margin that hits, the
-  critical range, whether a 1 always misses. A rule that needs more is a subclass of the attack
-  rules, overriding how a critical hit or a fumble is decided, which a campaign's data file names.
-  A campaign that confirms criticals or fumbles (Echo House) rolls again there: it publishes a
-  fresh `attack_modifiers` and `defense_modifiers`, each marked as confirming, and settles that
-  roll on the same margin, with no adjudication. The book confirms neither.
+  critical range, whether a 1 always misses. A rule that needs more listens to the attack's
+  events, so base needs no hooks for it: "to leverage our pubsub to make the base as clean as
+  possible." A campaign that confirms criticals or fumbles (Echo House) gives each unit
+  subscriptions that roll again: one hears `critical_hit` and leaves it unconfirmed if the second
+  roll misses; one hears its owner's `miss` on a natural 1 and publishes the campaign's own
+  `fumble` if the second roll misses too. The second roll uses the first roll's bonuses, against
+  the armor class the first roll's defense gathered, and publishes nothing of its own. The book
+  confirms neither.
 - A **critical hit** doubles all of the attack's damage dice, Sneak Attack's included, and none of
   the flat amounts, by the book.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),

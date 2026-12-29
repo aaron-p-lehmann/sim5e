@@ -63,44 +63,35 @@ class Unit(base.lib.events.Subscriber):
         to_hit_attack: base.lib.attacks.ToHitAttack,
     ) -> None:
         """Attack target with to_hit_attack: gather the attack's modifiers on this unit's board
-        and the defense's on the target's, roll, adjudicate on this unit's board and then the
-        target's, publish the outcome once, then deal the damage or miss.
+        and the defense's on the target's, and roll. A die in the critical range is a critical hit
+        unless a rule hearing CriticalHit says otherwise; any other die is adjudicated on this
+        unit's board and then the target's. Then publish the outcome once, and deal the damage or
+        publish the miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
             target: who is attacked. Its armor class starts the adjudication, and its board
-                carries the modifiers, the adjudication, the outcome and the damage, so its own
-                rules (Dodge, Shield) hear them.
+                carries the defense's modifiers, the adjudication, the outcome, the miss and the
+                damage, so its own rules (Dodge, Shield, Riposte) hear them.
             to_hit_attack: what the attack is made with. Its attack bonus starts the gathering,
                 and its damage starts the damage's gathering, which rules (Sneak Attack) can add
                 to.
         """
-        defense = self.gather_attack_modifiers(target, to_hit_attack, fight.rules, False)
+        defense = self.gather_attack_modifiers(target, to_hit_attack, fight.rules)
         modifiers = defense.attack
         roll = base.lib.dice.RollModifiers.gathered(modifiers.roll)
         die = roll.roll_d20(self.dice)
-        adjudication = base.lib.event_kinds.AttackAdjudication(
-            modifiers,
-            defense,
-            die,
-            roll,
-            target.stats.armor_class + sum(defense.armor_class_bonuses),
-            [],
-            [],
-        )
-        self.board.publish(adjudication)
-        target.board.publish(adjudication)
-        attack = base.lib.event_kinds.Attack(
-            adjudication, adjudication.margin(), adjudication.is_hit()
-        )
+        if fight.rules.is_critical_die(die) and self.is_confirmed_critical(defense, roll, die):
+            critical, hits = True, True
+        else:
+            critical, hits = False, self.adjudicate(defense, roll, die)
+        attack = base.lib.event_kinds.Attack(modifiers, defense, roll, die, hits, critical)
         target.board.publish(attack)
         if attack.hits:
-            critical = fight.rules.is_critical(self, attack)
             self.deal_damage(target, attack, to_hit_attack.damage, critical)
         else:
-            miss = base.lib.event_kinds.Miss(
-                self, target, to_hit_attack, fight.rules.is_fumble(self, attack)
-            )
+            miss = base.lib.event_kinds.Miss(attack)
+            self.board.publish(miss)
             target.board.publish(miss)
 
     def gather_attack_modifiers(
@@ -108,7 +99,6 @@ class Unit(base.lib.events.Subscriber):
         target: Unit,
         to_hit_attack: base.lib.attacks.ToHitAttack,
         rules: base.lib.attacks.AttackRules,
-        confirming: bool,
     ) -> base.lib.event_kinds.DefenseModifiers:
         """Gather an attack roll's modifiers before its die is rolled: the attack side's on this
         unit's board, then the defense side's on the target's. Returns the defense's event, which
@@ -118,17 +108,62 @@ class Unit(base.lib.events.Subscriber):
             target: who is attacked. Its board carries the defense's modifiers.
             to_hit_attack: what the attack is made with. Its attack bonus starts the gathering.
             rules: the fight's attack rules, which the events carry so rules can read them.
-            confirming: whether this is a second roll that confirms the first, as a campaign's
-                rules may call for, so rules that care can tell.
         """
         gathering = base.lib.dice.RollGathering([to_hit_attack.attack_bonus], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, to_hit_attack, rules, gathering, confirming
+            self, target, to_hit_attack, rules, gathering
         )
         self.board.publish(modifiers)
         defense = base.lib.event_kinds.DefenseModifiers(modifiers, [])
         target.board.publish(defense)
         return defense
+
+    def is_confirmed_critical(
+        self,
+        defense: base.lib.event_kinds.DefenseModifiers,
+        roll: base.lib.dice.RollModifiers,
+        die: int,
+    ) -> bool:
+        """Say on this unit's board that the die is in the critical range, and return whether it
+        stands as a critical hit: true unless a rule hearing it says otherwise.
+
+        Arguments:
+            defense: the defense's modifiers, which hold the attack's.
+            roll: the roll's modifiers, fixed, so a rule can roll again with the same ones.
+            die: the d20 as it came up.
+        """
+        critical_hit = base.lib.event_kinds.CriticalHit(defense.attack, defense, roll, die, [])
+        self.board.publish(critical_hit)
+        return critical_hit.is_confirmed()
+
+    def adjudicate(
+        self,
+        defense: base.lib.event_kinds.DefenseModifiers,
+        roll: base.lib.dice.RollModifiers,
+        die: int,
+    ) -> bool:
+        """Adjudicate the roll on this unit's board, then the target's, so a die this unit adds
+        is in before the target's rules (Shield) decide. Returns whether it hits.
+
+        Arguments:
+            defense: the defense's modifiers, which hold the attack's. Its armor class bonuses
+                start the adjudication's armor class.
+            roll: the roll's modifiers, fixed. Its bonuses start the adjudication's total.
+            die: the d20 as it came up.
+        """
+        target = defense.attack.target
+        adjudication = base.lib.event_kinds.AttackAdjudication(
+            defense.attack,
+            defense,
+            die,
+            roll,
+            target.stats.armor_class + sum(defense.armor_class_bonuses),
+            [],
+            [],
+        )
+        self.board.publish(adjudication)
+        target.board.publish(adjudication)
+        return adjudication.is_hit()
 
     def deal_damage(
         self,

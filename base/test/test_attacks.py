@@ -50,16 +50,42 @@ def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
     fight, log = base.test.building.new_fight((1,))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    miss = log.publications()[-1].event
-    assert isinstance(miss, base.lib.event_kinds.Miss)
-    assert not miss.fumble
+    assert log.kind_names() == base.test.building.MISS_EVENTS
 
 
 def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
-    fight, _ = base.test.building.new_fight((20, 6, 2))
+    """The 20 is a critical hit with no adjudication: the d8 is rolled twice, 6 + 2 + 3."""
+    fight, log = base.test.building.new_fight((20, 6, 2))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.CRITICAL_HIT_EVENTS
     assert target.hit_points.current == 20 - 11
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class UnconfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like a campaign's confirming roll that never confirms: its owner's critical hits
+    are plain hits."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.CriticalHit, self.critical_hit)
+
+    def critical_hit(self, event: base.lib.event_kinds.CriticalHit) -> bool:
+        """Say the critical hit isn't one, and go on listening."""
+        event.unconfirmed.append(self)
+        return True
+
+
+def test_an_unconfirmed_critical_hit_is_adjudicated_as_a_plain_hit() -> None:
+    """The 20 still hits, through the adjudication, and the d8 is rolled once: 6 + 3."""
+    fight, log = base.test.building.new_fight((20, 6))
+    attacker, target = fight.initiative
+    attacker.add_subscription(UnconfirmsCriticalHits(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == ["AttackModifiers", "DefenseModifiers", "CriticalHit"] + (
+        base.test.building.HIT_EVENTS[2:]
+    )
+    assert target.hit_points.current == 20 - 9
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -230,7 +256,7 @@ def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
     attack = log.publications()[4].event
     assert isinstance(attack, base.lib.event_kinds.Attack)
     # 12 + 5 = 17 against armor class 15 + 5 = 20
-    assert (attack.hits, attack.margin) == (False, -3)
+    assert not attack.hits
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -372,7 +398,7 @@ def event_values(event: base.lib.events.Event) -> str:
             )
         case base.lib.event_kinds.Attack():
             result = (
-                f"margin {event.margin}, hits {event.hits}"
+                f"die {event.die}, hits {event.hits}, critical {event.critical}"
             )
         case base.lib.event_kinds.DamageModifiers():
             parts = ", ".join(
@@ -413,7 +439,7 @@ RAPIER_HIT_VALUES = [
     "defense: armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
-    "margin 2, hits True",
+    "die 12, hits True, critical False",
 ]
 
 

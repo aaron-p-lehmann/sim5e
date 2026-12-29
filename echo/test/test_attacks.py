@@ -4,6 +4,7 @@ checks on Echo House's own rules."""
 
 import pytest
 
+import base.lib.attacks
 import base.lib.event_kinds
 import base.lib.fight
 import base.test.building
@@ -12,7 +13,7 @@ import echo.lib.attacks
 pytestmark = [pytest.mark.attacks]
 
 # Echo House's attack rules, here until data files hold them
-ECHO_HOUSE_RULES = echo.lib.attacks.ConfirmedAttackRules(
+ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
     hit_margin=1, critical_from=20, natural_one_misses=True
 )
 
@@ -30,39 +31,36 @@ def test_echo_house_rules_settle_a_hit(die: int, margin: int, hits: bool) -> Non
 def new_fight(
     attacker_rolls: tuple[int, ...],
 ) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
-    """A fight under Echo House's rules between an attacker with these rolls and a target, with a
-    log of every publication."""
+    """A fight under Echo House's rules between an attacker with these rolls, which has Echo
+    House's confirming rules, and a target, with a log of every publication."""
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
+    attacker.add_subscription(echo.lib.attacks.ConfirmsCriticalHits(attacker))
+    attacker.add_subscription(echo.lib.attacks.ConfirmsFumbles(attacker))
     target = base.test.building.new_unit(core, "target", ())
     return base.lib.fight.Fight(core, ECHO_HOUSE_RULES, [attacker, target]), log
 
 
-@pytest.mark.parametrize(
-    ("attacker_rolls", "damage"),
-    [
-        # The confirming 11 + 5 = 16 beats armor class 15, so the d8 is rolled twice: 6 + 2 + 3
-        ((20, 11, 6, 2), 11),
-        # The confirming 10 + 5 = 15 ties, and the defender wins, so it's a plain hit: 6 + 3
-        ((20, 10, 6), 9),
-    ],
-)
-def test_a_natural_20_is_a_critical_hit_only_when_a_second_roll_hits(
-    attacker_rolls: tuple[int, ...], damage: int
-) -> None:
-    """Either way the attack hits, and one confirming roll's modifiers are gathered."""
-    fight, log = new_fight(attacker_rolls)
+def test_a_confirmed_natural_20_is_a_critical_hit() -> None:
+    """The confirming 11 + 5 = 16 beats armor class 15, so the d8 is rolled twice: 6 + 2 + 3."""
+    fight, log = new_fight((20, 11, 6, 2))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert target.hit_points.current == 20 - damage
-    confirming = [
-        entry.event
-        for entry in log.publications()
-        if isinstance(entry.event, base.lib.event_kinds.AttackModifiers)
-        and entry.event.confirming
-    ]
-    assert len(confirming) == 1
+    assert log.kind_names() == base.test.building.CRITICAL_HIT_EVENTS
+    assert target.hit_points.current == 20 - 11
+
+
+def test_an_unconfirmed_natural_20_is_a_plain_hit() -> None:
+    """The confirming 10 + 5 = 15 ties, and the defender wins, so the 20 is adjudicated as a
+    plain hit: 6 + 3."""
+    fight, log = new_fight((20, 10, 6))
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == ["AttackModifiers", "DefenseModifiers", "CriticalHit"] + (
+        base.test.building.HIT_EVENTS[2:]
+    )
+    assert target.hit_points.current == 20 - 9
 
 
 @pytest.mark.parametrize(
@@ -73,16 +71,11 @@ def test_a_natural_20_is_a_critical_hit_only_when_a_second_roll_hits(
 def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
     attacker_rolls: tuple[int, ...], fumble: bool
 ) -> None:
-    """The 1 misses either way; the confirming roll's attack and defense are gathered again
-    before the Miss."""
+    """The 1 misses either way. A fumble is said on the attacker's board as it hears its Miss,
+    before the target's board hears it."""
     fight, log = new_fight(attacker_rolls)
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == base.test.building.MISS_EVENTS[:-1] + [
-        "AttackModifiers",
-        "DefenseModifiers",
-        "Miss",
-    ]
-    miss = log.publications()[-1].event
-    assert isinstance(miss, base.lib.event_kinds.Miss)
-    assert miss.fumble is fumble
+    fumbles = ["Fumble"] if fumble else []
+    assert log.kind_names() == base.test.building.MISS_EVENTS[:-1] + fumbles + ["Miss"]
+    assert target.hit_points.current == 20

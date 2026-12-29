@@ -36,15 +36,13 @@ class TurnStart(base.lib.events.Event):
 @dataclasses.dataclass(frozen=True)
 class AttackModifiers(base.lib.events.Event):
     """The attack side's modifiers are gathered, before the die is rolled. On the attacker's
-    board only, where its rules (Bless, Pack Tactics) add to roll. confirming is True for a second
-    roll that confirms the first, where a campaign's rules call for one; the book has none."""
+    board only, where its rules (Bless, Pack Tactics) add to roll."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
     to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
     roll: base.lib.dice.RollGathering
-    confirming: bool
 
 
 @dataclasses.dataclass(frozen=True)
@@ -93,25 +91,62 @@ class AttackAdjudication(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
-class Attack(base.lib.events.Event):
-    """An attack's outcome, settled once from its adjudication. On the target's board. After it,
-    the attacker deals the damage or publishes Miss."""
+class CriticalHit(base.lib.events.Event):
+    """The attack's d20 came up in the critical range, before any adjudication. On the attacker's
+    board. A rule that says this one isn't a critical hit after all, such as a campaign's
+    confirming roll, puts itself in unconfirmed; the attack then goes on through the adjudication
+    as a plain hit. Rules that add to a critical hit (Savage Attacks, Brutal Critical) listen here
+    too.
 
-    adjudication: AttackAdjudication
-    margin: int
+    Fields:
+        modifiers: the attack's modifiers, as gathered on the attacker's board.
+        defense: the defense's modifiers, as gathered on the target's board.
+        roll: the roll's modifiers, fixed: the bonuses and what gave advantage or disadvantage.
+        die: the d20 as it came up.
+        unconfirmed: the rules that say it isn't a critical hit.
+    """
+
+    modifiers: AttackModifiers
+    defense: DefenseModifiers
+    roll: base.lib.dice.RollModifiers
+    die: int
+    unconfirmed: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
+
+    def is_confirmed(self) -> bool:
+        """True if no rule said it isn't a critical hit."""
+        return not self.unconfirmed
+
+
+@dataclasses.dataclass(frozen=True)
+class Attack(base.lib.events.Event):
+    """An attack's outcome, settled once: by a confirmed critical hit, or from the adjudication.
+    On the target's board. After it, the attacker deals the damage or publishes Miss.
+
+    Fields:
+        modifiers: the attack's modifiers, as gathered on the attacker's board.
+        defense: the defense's modifiers, as gathered on the target's board.
+        roll: the roll's modifiers, fixed.
+        die: the d20 as it came up.
+        hits: whether it hit.
+        critical: whether it was a critical hit.
+    """
+
+    modifiers: AttackModifiers
+    defense: DefenseModifiers
+    roll: base.lib.dice.RollModifiers
+    die: int
     hits: bool
+    critical: bool
 
 
 @dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
-    """An attack missed. On the target's board. A fumble result, where a campaign has them, and
-    Riposte respond here. A hit has no event of its own: rules that care hear its damage, whose
-    cause is the attack."""
+    """An attack missed. On the attacker's board, then the target's: the attacker's rules (a
+    campaign's fumble) and the target's (Riposte) both respond here, each checking whose side its
+    owner is on. A hit has no event of its own: rules that care hear its damage, whose cause is
+    the attack."""
 
-    attacker: base.lib.unit.Unit
-    target: base.lib.unit.Unit
-    to_hit_attack: base.lib.attacks.ToHitAttack
-    fumble: bool
+    attack: Attack
 
 
 @dataclasses.dataclass(frozen=True)
