@@ -38,20 +38,29 @@ def new_fight(
     return fight, log
 
 
+def give_reaction(
+    unit: base.lib.unit.Unit, *options: base.lib.effects.ReactionOption
+) -> base.lib.effects.Reaction:
+    """Give unit a reaction with these options, and return it so a test can ask if it's ready."""
+    reaction = base.lib.effects.Reaction(unit, list(options))
+    unit.add_subscription(reaction)
+    return reaction
+
+
 def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> None:
     """12 + 5 = 17 hits armor class 15, and Shield makes it 20. The second attack meets the same
     20 without a reaction, and the caster's turn ends Shield and gives the reaction back."""
     # 12 + 5 = 17 hits armor class 15; Shield makes it 20
     fight, log = new_fight([12, 12], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
+    reaction = give_reaction(target, base.lib.effects.ShieldReaction(True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
-    assert not target.reaction_available
+    assert not reaction.is_ready()
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
     fight.start_turn(target)
-    assert target.reaction_available
+    assert reaction.is_ready()
     assert not [
         subscription
         for subscription in target.subscriptions
@@ -64,7 +73,7 @@ def test_shield_raises_the_armor_class_in_the_adjudication_and_the_attack_is_set
     armor class 20."""
     fight, log = new_fight([12], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
+    give_reaction(target, base.lib.effects.ShieldReaction(True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.MISS_EVENTS
     attack = log.publications()[3].event
@@ -77,9 +86,9 @@ def test_shield_ignores_the_casters_own_attacks() -> None:
     caster: 12 + 5 = 17 still hits armor class 15."""
     fight, _ = new_fight([12, 6], [])
     attacker, target = fight.initiative
-    attacker.add_subscription(base.lib.effects.ShieldReaction(attacker, True))
+    reaction = give_reaction(attacker, base.lib.effects.ShieldReaction(True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert attacker.reaction_available
+    assert reaction.is_ready()
     assert target.hit_points.current == 20 - 9
 
 
@@ -89,37 +98,52 @@ def test_shield_is_not_cast_when_it_would_not_turn_the_hit_into_a_miss(
 ) -> None:
     fight, _ = new_fight(attacker_rolls, [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
+    reaction = give_reaction(target, base.lib.effects.ShieldReaction(True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert target.reaction_available
+    assert reaction.is_ready()
 
 
 def test_uncanny_dodge_halves_one_attack_a_round() -> None:
     # 7 + 3 = 10, halved to 5; the second hit's 10 is whole
     fight, _ = new_fight([12, 7, 12, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
+    give_reaction(target, base.lib.effects.UncannyDodge(True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 5
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 5 - 10
 
 
+def test_the_reaction_comes_back_when_its_owners_turn_starts() -> None:
+    """Uncanny Dodge halves the first hit, 7 + 3 = 10 to 5. The rogue's turn starts, so the
+    reaction is back and halves the next hit too."""
+    fight, _ = new_fight([12, 7, 12, 7], [])
+    attacker, target = fight.initiative
+    reaction = give_reaction(target, base.lib.effects.UncannyDodge(True))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert not reaction.is_ready()
+    fight.start_turn(target)
+    assert reaction.is_ready()
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 5 - 5
+
+
 def test_uncanny_dodge_is_not_used_when_its_setting_says_no() -> None:
     fight, _ = new_fight([12, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.UncannyDodge(target, False))
+    reaction = give_reaction(target, base.lib.effects.UncannyDodge(False))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10
-    assert target.reaction_available
+    assert reaction.is_ready()
 
 
 def test_shield_spends_the_reaction_uncanny_dodge_would_need() -> None:
     # The first attack is Shielded; the second hits through Shield and isn't halved
     fight, _ = new_fight([12, 18, 7], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
-    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
+    give_reaction(
+        target, base.lib.effects.ShieldReaction(True), base.lib.effects.UncannyDodge(True)
+    )
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10

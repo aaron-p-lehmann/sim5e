@@ -38,8 +38,11 @@ def attacks_per_second(count: int) -> float:
     attacker = new_unit(core, "attacker", 1)
     target = new_unit(core, "target", 2)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
-    target.add_subscription(base.lib.effects.UncannyDodge(target, True))
+    options: list[base.lib.effects.ReactionOption] = [
+        base.lib.effects.ShieldReaction(True),
+        base.lib.effects.UncannyDodge(True),
+    ]
+    target.add_subscription(base.lib.effects.Reaction(target, options))
     target.add_subscription(base.lib.effects.Bless(target, [target]))
     started = time.perf_counter()
     for _ in range(count):

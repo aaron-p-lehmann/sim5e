@@ -1,7 +1,8 @@
-"""The effects the prototype tries out: Shield, Uncanny Dodge, and concentration with Bless as
-its one spell. Each is a Subscription subclass with a method for each event it listens for
-(base/docs/design/events.md, section 2, "Effects"). In sim5e proper they'd be data-file rules;
-here they're code, to try out the core."""
+"""The effects the prototype tries out: a unit's reaction with Shield and Uncanny Dodge as its
+options, and concentration with Bless as its one spell. Each effect is a Subscription subclass
+with a method for each event it listens for (base/docs/design/events.md, section 2, "Effects");
+a reaction's options are what its Reaction listens for. In sim5e proper they'd be data-file
+rules; here they're code, to try out the core."""
 
 import abc
 import dataclasses
@@ -17,26 +18,97 @@ SHIELD_ARMOR_CLASS_BONUS = 5
 BLESS_DIE = 4
 
 
+class ReactionOption(typing.Protocol):
+    """Something a unit can do with its reaction, such as Shield or Uncanny Dodge. Its Reaction
+    asks it, in offer(), what to listen for; each of its methods returns whether it used the
+    reaction."""
+
+    __slots__ = ()
+
+    def offer(self, reaction: "Reaction") -> None:
+        """Have the reaction listen for what could provoke this option, with reaction.offer()."""
+
+
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class ShieldReaction(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A caster who knows Shield: when an attack would hit it, its controller may spend its
-    reaction to raise its armor class until the start of its next turn, this attack included.
+class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A unit's one reaction a round, and the options it could use it on. It listens on its
+    owner's board for whatever could provoke any option. When an option uses it, it stops those
+    listenings, so no other option can spend a second reaction, and it puts them back when its
+    owner's turn starts.
 
     Fields:
-        owner: the caster, who knows Shield. Its board carries the attacks against it, and its
-            turn starts.
-        use_when_hit: the caster's data file setting for Shield: whether to cast it when it would
-            turn a hit into a miss.
+        owner: the unit whose reaction it is. Its board carries what provokes the options, and
+            its turn starts.
+        options: what the unit can do with its reaction, from its data file: Shield, Uncanny
+            Dodge and so on. Only one of them is used each round.
     """
 
     is_choice = True
 
-    use_when_hit: bool
+    options: list[ReactionOption]
 
     def start(self) -> None:
-        self.listen(
-            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
+        self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.get_ready()
+
+    def get_ready(self) -> None:
+        """Listen for what could provoke each option."""
+        for option in self.options:
+            option.offer(self)
+
+    def is_ready(self) -> bool:
+        """True if the reaction hasn't been used since the owner's turn last started."""
+        return any(
+            listening.kind is not base.lib.event_kinds.TurnStart
+            for _, listening in self.listening_on
         )
+
+    def offer[Kind: base.lib.events.Event](
+        self,
+        kind: type[Kind],
+        use: typing.Callable[[base.lib.unit.Unit, Kind], bool],
+    ) -> None:
+        """Listen on the owner's board for kind, and spend the reaction if use says it used it.
+
+        Arguments:
+            kind: what could provoke the option, such as an attack's adjudication for Shield.
+            use: the option's method for it. It gets the owner and the event, acts if it chooses
+                to, and returns whether it used the reaction.
+        """
+        self.listen(self.owner.board, kind, lambda event: self.spend_if(use(self.owner, event)))
+
+    def spend_if(self, used: bool) -> bool:
+        """Stop every option's listening if the reaction was used. Returns whether the listening
+        that heard the event goes on."""
+        if used:
+            for board, listening in list(self.listening_on):
+                if listening.kind is not base.lib.event_kinds.TurnStart:
+                    self.stop_hearing(board, listening)
+        return not used
+
+    def turn_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.TurnStart
+    ) -> bool:
+        """Get the reaction back if it was used, and go on listening."""
+        if not self.is_ready():
+            self.get_ready()
+        return True
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ShieldReaction(ReactionOption):
+    """Casting Shield with the reaction: when an attack would hit the caster, raise its armor
+    class until the start of its next turn, this attack included.
+
+    Fields:
+        use_when_hit: the caster's data file setting for Shield: whether to cast it when it would
+            turn a hit into a miss.
+    """
+
+    use_when_hit: bool
+
+    def offer(self, reaction: "Reaction") -> None:
+        reaction.offer(base.lib.event_kinds.AttackAdjudication, self.attack_adjudication)
 
     def should_cast(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
         """Whether to cast Shield against this attack: only when the setting says to and the
@@ -46,19 +118,16 @@ class ShieldReaction(base.lib.events.Subscription[base.lib.unit.Unit]):
             event.die, event.total(), armor_class
         )
 
-    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
-        """Cast Shield if the attack is against the caster and hits as things stand, the caster
-        has its reaction, and its setting says to. Goes on listening."""
-        if (
-            event.modifiers.target is self.owner
-            and event.is_hit()
-            and self.owner.reaction_available
-            and self.should_cast(event)
-        ):
-            self.owner.reaction_available = False
-            self.owner.add_subscription(ShieldArmor(self.owner))
+    def attack_adjudication(
+        self, caster: base.lib.unit.Unit, event: base.lib.event_kinds.AttackAdjudication
+    ) -> bool:
+        """Cast Shield if the attack is against the caster and hits as things stand, and its
+        setting says to. Returns whether it was cast."""
+        cast = event.modifiers.target is caster and event.is_hit() and self.should_cast(event)
+        if cast:
+            caster.add_subscription(ShieldArmor(caster))
             event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
-        return True
+        return cast
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -87,35 +156,34 @@ class ShieldArmor(base.lib.events.Subscription[base.lib.unit.Unit]):
         return False
 
 
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class UncannyDodge(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A rogue's Uncanny Dodge: when an attack hits it, its controller may spend its reaction to
-    halve the attack's damage.
+@dataclasses.dataclass(frozen=True, slots=True)
+class UncannyDodge(ReactionOption):
+    """A rogue's Uncanny Dodge with the reaction: when an attack hits it, halve the attack's
+    damage.
 
     Fields:
-        owner: the rogue, who has Uncanny Dodge. Its board carries the damage it takes.
-        use_against_attacks: the rogue's data file setting for Uncanny Dodge: whether to spend
-            its reaction on the first attack each round that hits it.
+        use_against_attacks: the rogue's data file setting for Uncanny Dodge: whether to use it on
+            the first attack that hits it while it has its reaction.
     """
-
-    is_choice = True
 
     use_against_attacks: bool
 
-    def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
+    def offer(self, reaction: "Reaction") -> None:
+        reaction.offer(base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
 
-    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
-        """Halve an attack's damage if the rogue has its reaction and its setting says to. Goes on
-        listening."""
-        if (
+    def damage_modifiers(
+        self, rogue: base.lib.unit.Unit, event: base.lib.event_kinds.DamageModifiers
+    ) -> bool:
+        """Halve an attack's damage to the rogue if its setting says to. Returns whether it was
+        used."""
+        used = (
             isinstance(event.cause, base.lib.event_kinds.Attack)
-            and self.owner.reaction_available
+            and event.target is rogue
             and self.use_against_attacks
-        ):
-            self.owner.reaction_available = False
+        )
+        if used:
             event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
-        return True
+        return used
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)

@@ -42,7 +42,7 @@ class HitPoints:
 
 @dataclasses.dataclass(slots=True, eq=False)
 class Unit(base.lib.events.Subscriber):
-    """A creature: its stats, its hit points and reaction now, its own board, and the controller
+    """A creature: its stats, its hit points now, its own board, and the controller
     and dice it answers and rolls with. core is only for making its board."""
 
     core: dataclasses.InitVar[base.lib.events.EventCore]
@@ -51,7 +51,6 @@ class Unit(base.lib.events.Subscriber):
     dice: base.lib.dice.Dice
     board: base.lib.events.Board = dataclasses.field(init=False)
     hit_points: HitPoints = dataclasses.field(init=False)
-    reaction_available: bool = dataclasses.field(default=True, init=False)
 
     def __post_init__(self, core: base.lib.events.EventCore) -> None:
         self.board = core.new_board("unit", self.stats.name)

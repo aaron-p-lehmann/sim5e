@@ -23,8 +23,6 @@ class Fight:
     def __post_init__(self) -> None:
         self.board = self.core.new_board("fight", "fight")
         self.turn = self.initiative[0]
-        for unit in self.initiative:
-            unit.add_subscription(ReactionRecovery(unit))
 
     def add_unit(self, unit: base.lib.unit.Unit, place: int) -> None:
         """Add unit to the fight after it has started, and say so on the fight's board.
@@ -35,7 +33,6 @@ class Fight:
                 (a summoned creature often acts right after its summoner).
         """
         self.initiative.insert(place, unit)
-        unit.add_subscription(ReactionRecovery(unit))
         self.board.publish(base.lib.event_kinds.UnitJoin(unit))
 
     def start_turn(self, unit: base.lib.unit.Unit) -> None:
@@ -53,18 +50,3 @@ class Fight:
         place = self.initiative.index(self.turn)
         from_this_turn = self.initiative[place:] + self.initiative[:place]
         return self.turn.controller.order(event, listenings, from_this_turn)
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class ReactionRecovery(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A unit (the owner) gets its reaction back when its turn starts."""
-
-    def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
-
-    def turn_start(  # pylint: disable=unused-argument
-        self, event: base.lib.event_kinds.TurnStart
-    ) -> bool:
-        """Give the unit its reaction back, and go on listening."""
-        self.owner.reaction_available = True
-        return True
