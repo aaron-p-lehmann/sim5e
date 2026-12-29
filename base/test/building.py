@@ -47,6 +47,24 @@ def check_fumble(rules: base.lib.attacks.AttackRules, die: int, fumble: bool) ->
     assert rules.is_fumble(die) is fumble
 
 
+def describe_entry(entry: base.lib.event_log.LogEntry) -> tuple[str, str, int, str, str]:
+    """An event log entry as plain values a test can compare: its kind, board, depth, the class
+    of the subscription it's about (empty for a publication), and what else it says: the kind of
+    event, and whether a start was held or a hearing goes on."""
+    match entry:
+        case base.lib.event_log.Publication():
+            about = ("", type(entry.event).__name__)
+        case base.lib.event_log.ListeningStart():
+            held = "held" if entry.is_held else "not held"
+            about = (type(entry.subscription).__name__, f"{entry.kind.__name__}, {held}")
+        case base.lib.event_log.ListeningStop():
+            about = (type(entry.subscription).__name__, entry.kind.__name__)
+        case base.lib.event_log.Hearing():
+            goes_on = "goes on" if entry.goes_on else "stops"
+            about = (type(entry.subscription).__name__, f"{type(entry.event).__name__}, {goes_on}")
+    return (type(entry).__name__, entry.board_id, entry.depth, *about)
+
+
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.Weapon(
     "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]

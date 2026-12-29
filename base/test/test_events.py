@@ -4,7 +4,6 @@ import dataclasses
 
 import pytest
 
-import base.lib.event_log
 import base.lib.events
 import base.test.building
 
@@ -329,27 +328,11 @@ def test_the_log_records_listenings_starting_stopping_and_hearing() -> None:
     owner = base.lib.events.Subscriber()
     owner.add_subscription(StopsHeldListener(owner, board, []))
     board.publish(Ping())
-    assert [describe(entry) for entry in log.entries] == [
-        ("ListeningStart", 0, "StopsHeldListener", "not held"),
-        ("Publication", 1, "", "Ping"),
-        ("ListeningStart", 1, "Hears", "held"),
-        ("ListeningStop", 1, "Hears", ""),
-        ("Hearing", 1, "StopsHeldListener", "stops"),
-        ("ListeningStop", 1, "StopsHeldListener", ""),
+    assert [base.test.building.describe_entry(entry) for entry in log.entries] == [
+        ("ListeningStart", "test:board-1", 0, "StopsHeldListener", "Ping, not held"),
+        ("Publication", "test:board-1", 1, "", "Ping"),
+        ("ListeningStart", "test:board-1", 1, "Hears", "Ping, held"),
+        ("ListeningStop", "test:board-1", 1, "Hears", "Ping"),
+        ("Hearing", "test:board-1", 1, "StopsHeldListener", "Ping, stops"),
+        ("ListeningStop", "test:board-1", 1, "StopsHeldListener", "Ping"),
     ]
-
-
-def describe(entry: base.lib.event_log.LogEntry) -> tuple[str, int, str, str]:
-    """The entry's kind, depth, subscription's class and what else it says, for comparing."""
-    match entry:
-        case base.lib.event_log.Publication():
-            description = ("", type(entry.event).__name__)
-        case base.lib.event_log.ListeningStart():
-            held = "held" if entry.is_held else "not held"
-            description = (type(entry.subscription).__name__, held)
-        case base.lib.event_log.ListeningStop():
-            description = (type(entry.subscription).__name__, "")
-        case base.lib.event_log.Hearing():
-            goes_on = "goes on" if entry.goes_on else "stops"
-            description = (type(entry.subscription).__name__, goes_on)
-    return (type(entry).__name__, entry.depth, *description)
