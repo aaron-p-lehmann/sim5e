@@ -136,17 +136,10 @@ def test_damage_calls_for_a_concentration_saving_throw(
     target.add_subscription(concentration)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     ended = [] if kept else ["ConcentrationEnd"]
-    assert log.kind_names() == [
-        "ConcentrationStart",
-        "AttackModifiers",
-        "AttackRoll",
-        "Attack",
-        "DamageModifiers",
-        "Damage",
-        "SavingThrowModifiers",
-        "SavingThrowRoll",
-        "SavingThrow",
-    ] + ended
+    saving_throw = ["SavingThrowModifiers", "SavingThrowRoll", "SavingThrow"]
+    assert log.kind_names() == (
+        ["ConcentrationStart"] + base.test.building.HIT_EVENTS + saving_throw + ended
+    )
     assert (concentration in target.subscriptions) is kept
 
 

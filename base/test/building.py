@@ -11,6 +11,9 @@ BOOK_RULES = base.lib.attacks.AttackRules(
     ties_hit=True, critical_from=20, natural_one_misses=True, critical_fumbles=False
 )
 
+# What a hit publishes, in order: the attack's three events, then the damage's two
+HIT_EVENTS = ["AttackModifiers", "AttackRoll", "Attack", "DamageModifiers", "Damage"]
+
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.Weapon(
     "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]

@@ -62,17 +62,11 @@ def new_fight(
     return fight, log
 
 
-def test_a_hit_goes_through_both_pairs_and_takes_off_hit_points() -> None:
+def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() -> None:
     fight, log = new_fight([12, 6])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == [
-        "AttackModifiers",
-        "AttackRoll",
-        "Attack",
-        "DamageModifiers",
-        "Damage",
-    ]
+    assert log.kind_names() == base.test.building.HIT_EVENTS
     assert target.hit_points.current == 20 - 9
 
 
