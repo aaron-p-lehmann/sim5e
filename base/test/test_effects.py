@@ -135,7 +135,6 @@ def test_damage_calls_for_a_concentration_saving_throw(
     assert (concentration in target.subscriptions) is kept
 
 
-
 def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> None:
     fight, log = new_fight([12, 6], [])
     attacker, target = fight.initiative

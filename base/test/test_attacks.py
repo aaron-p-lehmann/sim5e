@@ -83,8 +83,6 @@ def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
     assert target.hit_points.current == 20 - 11
 
 
-
-
 class AddsAfterSeeing(base.lib.events.Subscription):
     """A rule like Bardic Inspiration: it sees a saving throw's die before the outcome, and adds a
     d4 when the throw would otherwise fail."""

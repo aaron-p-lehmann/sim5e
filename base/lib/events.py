@@ -167,10 +167,11 @@ class Board:
             listening.subscription.stop_hearing(self, listening)
 
 
+@dataclasses.dataclass(slots=True, eq=False)
 class Publisher:
-    """Something that publishes events: a unit, a fight, a room, the clock or an effect."""
-
-    __slots__ = ()
+    """Something that publishes events: a unit, a fight, a room, the clock or an effect. A
+    dataclass with no fields, like the classes that build on it, and no __eq__ of its own, so
+    each publisher stays equal only to itself."""
 
     def publish(self, board: Board, event: Event) -> None:
         """Deliver the event on the board, counting it as under way while it's delivered, so
