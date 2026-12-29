@@ -1,6 +1,6 @@
 """Component tests of base/lib/effects.py: a unit's reaction and concentration on real attacks
-and saving throws, with scripted dice. The options and the spell are test-only stand-ins, named
-for what they do."""
+and saving throws, with scripted dice. The options and the spells are test-only stand-ins, named
+for what they do (most are in base/test/stand_ins.py, which the timing tool uses too)."""
 
 import dataclasses
 
@@ -13,73 +13,9 @@ import base.lib.event_kinds
 import base.lib.fight
 import base.lib.unit
 import base.test.building
+import base.test.stand_ins
 
 pytestmark = [pytest.mark.effects]
-
-# How much RaisesArmorClassAsReaction raises its owner's armor class, as Shield does
-ARMOR_CLASS_RAISE = 5
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class RaisesArmorClassAsReaction(base.lib.effects.ReactionOption):
-    """An option like Shield, for the one attack it's used on: when an attack against its owner
-    would hit, and raising the owner's armor class by 5 would make it miss, it does so with the
-    reaction."""
-
-    def offer(self, reaction: base.lib.effects.Reaction) -> None:
-        reaction.offer(base.lib.event_kinds.AttackAdjudication, self.attack_adjudication)
-
-    def attack_adjudication(
-        self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.AttackAdjudication
-    ) -> bool:
-        """Raise the armor class if the attack is against the owner, hits as things stand, and
-        would miss with the raise. Returns whether the reaction was used."""
-        raised = event.total_armor_class() + ARMOR_CLASS_RAISE
-        used = (
-            event.modifiers.target is owner
-            and event.is_hit()
-            and not event.modifiers.rules.hits(event.die, event.total(), raised)
-        )
-        if used:
-            event.armor_class_bonuses.append(ARMOR_CLASS_RAISE)
-        return used
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class HalvesAttackAsReaction(base.lib.effects.ReactionOption):
-    """An option like Uncanny Dodge: it halves an attack's damage to its owner with the reaction.
-
-    Fields:
-        should_use: whether to use it, as an option's data-file setting would say.
-    """
-
-    should_use: bool
-
-    def offer(self, reaction: base.lib.effects.Reaction) -> None:
-        reaction.offer(base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
-
-    def damage_modifiers(
-        self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.DamageModifiers
-    ) -> bool:
-        """Halve an attack's damage to the owner if should_use says to. Returns whether the
-        reaction was used."""
-        used = (
-            isinstance(event.cause, base.lib.event_kinds.Attack)
-            and event.target is owner
-            and self.should_use
-        )
-        if used:
-            event.changes.whole_hit.append(base.lib.damage.Multiply("halved", 0.5))
-        return used
-
-
-class HoldsConcentration(base.lib.effects.Concentration):
-    """A concentration spell with nothing of its own, so a test sees concentration alone."""
-
-    spell = "holds concentration"
-
-    def start_spell(self) -> None:
-        """Nothing to listen for beyond what ends it."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -134,7 +70,7 @@ def test_using_an_option_spends_the_reaction_until_its_owners_turn() -> None:
     starts, the reaction is back, and the third attack is turned into a miss again."""
     fight, log = new_fight([12, 12, 6, 12], [])
     attacker, target = fight.initiative
-    reaction = give_reaction(target, RaisesArmorClassAsReaction())
+    reaction = give_reaction(target, base.test.stand_ins.RaisesArmorClassAsReaction())
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
     assert not reaction.is_ready()
@@ -155,7 +91,7 @@ def test_an_option_that_does_not_act_keeps_the_reaction(attacker_rolls: list[int
     """An attack that misses anyway, or that the raise can't stop, leaves the reaction unused."""
     fight, _ = new_fight(attacker_rolls, [])
     attacker, target = fight.initiative
-    reaction = give_reaction(target, RaisesArmorClassAsReaction())
+    reaction = give_reaction(target, base.test.stand_ins.RaisesArmorClassAsReaction())
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert reaction.is_ready()
 
@@ -165,7 +101,7 @@ def test_an_option_ignores_its_owners_own_attacks() -> None:
     owner: 12 + 5 = 17 still hits armor class 15."""
     fight, _ = new_fight([12, 6], [])
     attacker, target = fight.initiative
-    reaction = give_reaction(attacker, RaisesArmorClassAsReaction())
+    reaction = give_reaction(attacker, base.test.stand_ins.RaisesArmorClassAsReaction())
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert reaction.is_ready()
     assert target.hit_points.current == 20 - 9
@@ -174,7 +110,7 @@ def test_an_option_ignores_its_owners_own_attacks() -> None:
 def test_an_option_whose_setting_says_no_keeps_the_reaction() -> None:
     fight, _ = new_fight([12, 7], [])
     attacker, target = fight.initiative
-    reaction = give_reaction(target, HalvesAttackAsReaction(False))
+    reaction = give_reaction(target, base.test.stand_ins.HalvesAttackAsReaction(False))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10
     assert reaction.is_ready()
@@ -184,7 +120,11 @@ def test_raising_armor_class_spends_the_reaction_halving_would_need() -> None:
     """The first attack is turned into a miss; the second, 18 + 5 = 23, hits and isn't halved."""
     fight, _ = new_fight([12, 18, 7], [])
     attacker, target = fight.initiative
-    give_reaction(target, RaisesArmorClassAsReaction(), HalvesAttackAsReaction(True))
+    give_reaction(
+        target,
+        base.test.stand_ins.RaisesArmorClassAsReaction(),
+        base.test.stand_ins.HalvesAttackAsReaction(True),
+    )
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 10
@@ -196,7 +136,11 @@ def test_halving_spends_the_reaction_raising_armor_class_would_need() -> None:
     spent, so its 10 lands whole."""
     fight, _ = new_fight([18, 7, 12, 7], [])
     attacker, target = fight.initiative
-    reaction = give_reaction(target, RaisesArmorClassAsReaction(), HalvesAttackAsReaction(True))
+    reaction = give_reaction(
+        target,
+        base.test.stand_ins.RaisesArmorClassAsReaction(),
+        base.test.stand_ins.HalvesAttackAsReaction(True),
+    )
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 5
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -215,7 +159,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
     """9 damage makes the dc 10, against the target's +2: a roll of 8 keeps the spell, 7 ends it."""
     fight, log = new_fight([12, 6], target_rolls)
     attacker, target = fight.initiative
-    concentration = HoldsConcentration(target)
+    concentration = base.test.stand_ins.HoldsConcentration(target)
     target.add_subscription(concentration)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     ended = [] if kept else ["ConcentrationEnd"]
@@ -246,7 +190,7 @@ def test_damage_over_20_makes_the_concentration_saving_throw_harder(
     attacker = base.test.building.new_unit(core, "attacker", [12, 4])
     target = base.test.building.new_unit(core, "target", target_rolls, 40)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    concentration = HoldsConcentration(target)
+    concentration = base.test.stand_ins.HoldsConcentration(target)
     target.add_subscription(concentration)
     attacker.attack(fight, target, HEAVY_CLUB)
     assert target.hit_points.current == 40 - 24
@@ -260,7 +204,7 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
     immune = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset({"slashing"}))
     target = base.test.building.new_unit(core, "target", [], defenses=immune)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    target.add_subscription(HoldsConcentration(target))
+    target.add_subscription(base.test.stand_ins.HoldsConcentration(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Damage"
 
@@ -272,7 +216,7 @@ def test_starting_another_concentration_spell_ends_the_first_on_every_board() ->
     attacker, target = fight.initiative
     first = ListensOnTargetsBoards(target, [attacker, target])
     target.add_subscription(first)
-    target.add_subscription(HoldsConcentration(target))
+    target.add_subscription(base.test.stand_ins.HoldsConcentration(target))
     assert log.kind_names() == [
         "ConcentrationStart",
         "ConcentrationStart",
