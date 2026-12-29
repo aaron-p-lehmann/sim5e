@@ -1,16 +1,24 @@
 """Tests of Echo House's attack rules: defenders win ties, and a natural 1 is a fumble
-(echo/docs/design/house_rules.md). They use base's checks on Echo House's own rules."""
+(echo/docs/design/house_rules.md). They use base's checks on Echo House's own rules, read from
+its data file."""
+
+import pathlib
 
 import pytest
 
-import base.lib.attacks
+import base.lib.datafiles
+import base.lib.from_files
 import base.test.building
+import generated.base.attack_rules
 
 pytestmark = [pytest.mark.attacks]
 
-# Echo House's attack rules, here until data files hold them
-ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
-    ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
+ROOT = pathlib.Path(__file__).parent.parent.parent
+LOADER = base.lib.datafiles.Loader(ROOT)
+ECHO_HOUSE_RULES = base.lib.from_files.attack_rules(
+    base.lib.datafiles.DataFiles(
+        LOADER, base.lib.datafiles.merged_schemas(LOADER, "base/datafiles/schemas")
+    ).load_as("echo/datafiles/rules/attack_rules.json", generated.base.attack_rules.AttackRules)
 )
 
 
