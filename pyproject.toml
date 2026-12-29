@@ -73,6 +73,8 @@ markers = [
     # Which stage (Joseph, echo-house-sim issue #12): `tox -e tests` runs every other test first,
     # and these only if those pass
     "end_to_end: whole fights run and their results checked (seeded runs, win rates)",
+    # The event core
+    "events: base/lib/events.py and base/lib/event_log.py: boards, delivery, order and the log",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
 ]
