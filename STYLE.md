@@ -173,7 +173,10 @@ The first part holds for any language; the Python part adds what's specific to P
   of grief, and I'm less willing to overrule the linter in this area of things."
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
   in strict mode, run by tox in the tests check on GitHub, so every function has hints and
-  a wrong type fails the check like a failing test.
+  a wrong type fails the check like a failing test. Joseph has worked on large codebases where the
+  types were unclear, attributes were added on the fly, setup was ad hoc and objects were writable
+  when they didn't need to be, and "the result was difficult to trace bugs." With an LLM doing the
+  development, "I want as many guardrails up as possible."
 - Unless there's a good reason not to, a class is a dataclass: "It makes it easier to see what
   attributes to expect and give you a good place to make it so there's no attributes added,
   later." A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
