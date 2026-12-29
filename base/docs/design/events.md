@@ -1,7 +1,10 @@
 # Events: how the core is used, which events it needs, and what data files can set
 
-A design to agree on before any of the events core is written. Nothing here is code yet. Names in
-`backticks` are proposed names for events and data-file fields; they can all change.
+The design of the event core and the events it carries. The core itself is in `base/lib`
+(events.py, event_kinds.py, effects.py and the modules they use), built from the prototype in
+PR 4 and Joseph's answers in its review. Names in `backticks` are names for events and data-file
+fields; those the code doesn't have yet can still change. Each event's class is the name in
+CamelCase: `attack_adjudication` is `AttackAdjudication`.
 
 ## 0. Ground rules
 
@@ -38,8 +41,11 @@ The rules code (attacks, saves, damage, reactions) never picks a target or rolls
 asks two replaceable objects:
 
 - **Controller**: answers choices for a unit. Which action to take on its turn, which target,
-  whether to spend its reaction on a Shield spell, which order to settle things that happen at
-  once. In the simulator it's a behaviour controller configured from data files; in the encounter
+  which order to settle things that happen at once. A choice that belongs to one spell or
+  feature, like whether to cast Shield, is a setting of that spell's or feature's own
+  subscription, from the unit's data file, not a method on the controller: "its smelly to have
+  special methods for every spell hanging off of the caster class, on the chance that a
+  particular caster learns and uses that spell." In the simulator it's a behaviour controller configured from data files; in the encounter
   manager it asks the person; in tests it gives scripted answers.
 - **Dice**: rolls dice. Seeded random dice in the simulator, entered by the person in the encounter
   manager, scripted in tests.
@@ -64,7 +70,6 @@ configure, to be made exact later:
   what to save resources for.
 - **Position**: the distance it likes to keep, staying near allies, whether it risks opportunity
   attacks.
-- **Reactions**: when to use each (Shield only if it turns a hit into a miss).
 - **Thresholds**: when to heal, retreat or give up.
 - **Concentration**: when to drop one spell for another.
 - **Order**: the order to settle things that happen at once (section 2).
@@ -74,9 +79,10 @@ configure, to be made exact later:
 
 ## 2. How events work
 
-### Publishers, subscribers and boards
+### Who publishes, subscribers and boards
 
-- **Something publishes when it is doing something.**
+- **Something publishes when it is doing something**, by publishing an event on a board. There's
+  no publisher class or role: whatever is doing something calls the board's `publish`.
   - The **Fight** publishes when the rules or the simulator are doing something: turn order, a new
     unit joining.
   - The **Room** publishes when the environment is doing something: a burning building, a falling
@@ -90,37 +96,91 @@ configure, to be made exact later:
     in hours and days, and time passing is when the unexpected finds the party.
 - Something with a position that moves, like Spiritual Weapon, Flaming Sphere or a summoned
   creature, is a Unit, even one nobody can target.
-- It's pure pub/sub: **subscribers pick the kinds of event they want**, and publishers publish
-  without knowing who listens.
+- It's pure pub/sub: **subscribers pick the kinds of event they want**, and whatever publishes
+  does so without knowing who listens.
 - Events go on **boards**, and a subscriber picks a board as well as a kind of event:
-  - An event about one unit only goes on **that unit's board**: its damage and healing, its saves,
-    effects starting and ending on it, resources it spends.
+  - Each unit has one board for its own events: its turns starting, its damage and healing, its
+    saves, effects starting and ending on it, resources it spends, and the events of attacks it
+    makes and attacks made on it. An attack's events go where the rules that change them listen:
+    its modifiers on the attacker's board, where the attacker's own rules (Bless) add to it, and
+    on the target's (Dodge, prone); its adjudication on the attacker's board and then the
+    target's, so a die the attacker adds is in before the target's rules (Shield) decide; its
+    outcome, a miss and the damage on the target's board.
   - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
-    `step`, `attack_modifiers` and `attack`, a spell cast, turns.
+    `step`, a spell cast, a unit joining, the fight and its rounds starting and ending.
   - What the environment does goes on **the room's board**: the fire spreading, the tree falling.
   - A unit's own rests go on its own board. Time passing goes on **the clock's board**, which
     lasts from one fight to the next.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever
-  the warded creature does, so it subscribes to the warded creature's board. The fight subscribes
-  to each unit's `drop_to_zero` and `death` when the unit joins, to decide who wins, and an event
-  log subscribes to every board.
+  the warded creature does, so it subscribes to the warded creature's board. Pack Tactics listens
+  on every ally's board, since "the allies' event queues are where the bonuses to attack go". The
+  fight subscribes to each unit's `drop_to_zero` and `death` when the unit joins, to decide who
+  wins.
+- Every board is made by the **core**, which keeps them all by id. An id is made when the program
+  runs, never written in code: the board's kind, its name and a count, like `unit:goblin-2`, so
+  two goblins' boards never share one and a run's log reads the same each time it's repeated.
+  Removing a board, as when its unit leaves the encounter, stops every listening on it.
+
+### Delivery
+
+- A subscription **listens** for one kind of event on one board, with one of its methods as the
+  handler. It hears only that exact kind, not its subclasses.
+- While a listening's handler runs, the listening is out of that board's deliveries, so it doesn't
+  hear what its own handling publishes there. The handler returns whether to go on listening: a
+  one-shot rule returns False. Other listenings on the same board do hear an event published
+  while the board is still delivering an earlier one.
+- A listening started while its board is delivering waits until the board's last delivery under
+  way ends, then joins it. A listening stopped mid-delivery doesn't hear the event.
+- There's **no nesting limit**. A listening never hears an event while its own handler runs, and
+  new listenings wait, so a chain of events can't come back round to a listening already in it.
+  Two units can't bounce damage between them with Warding Bond either, since casting it again
+  ends the first bond. The core counts how deep events are nested now, for the event log.
+
+### The event log
+
+The core tells a **recorder** of everything that happens on its boards: each publication, each
+listening that starts or stops, and each time one hears an event, each with its board and how
+deep events were nested. The event log is the recorder that keeps them, in order; the log listens
+to nothing. Its entry for a publication holds a copy of the event as it was published, and each
+hearing's entry a copy as that listener left it, since rules go on gathering into the event's
+lists, so the log shows the gathering step by step. A core with no log has a recorder that notes
+nothing.
 
 ### Effects
 
 An effect is anything that sits on a unit or in the room for a while: a condition, a spell's
 effect, a feature that has been switched on (Rage), a death saving throw. It's a **Subscription
 subclass**, with a method for each event it listens for. Joseph's death save subscription is the
-model: it listens for the start of the unit's turn, damage and healing.
+model: it listens for the start of the unit's turn, damage and healing. Every subscription is a
+frozen dataclass, and keeps track of the boards it listens on, so it can stop on all of them at
+once.
+
+A unit's **reaction** is one subscription, holding the options the unit could use it on (Shield,
+Uncanny Dodge, an opportunity attack), each listening for what could provoke it. When an option
+is used, the reaction stops every option's listening, so no other option can spend a second
+reaction, and puts them back when its owner's turn starts. Each option decides for itself whether
+to act, from its own data-file setting: "When it is fired, it determines whether it wants to act
+and how."
 
 A lasting spell is an effect that both subscribes and publishes. Wall of Fire subscribes to `step`
 to see who passes through it, and publishes the damage it deals. A concentration spell's effect
-publishes `concentration_end` when its caster fails a concentration check or ends the spell.
+publishes `concentration_start` on its caster's board when it starts, which ends any other spell
+the caster was concentrating on, and `concentration_end` when its caster fails a concentration
+check or ends the spell. Every concentration spell builds on one base class, which listens for
+what ends concentration and then starts the spell's own listenings; ending it stops them all, on
+every board.
 
 An effect has a source (who caused it) and ends itself through its own subscriptions: after a
 number of rounds, at the start or end of someone's next turn, when its source's concentration
 ends, on a successful save, or when something removes it.
 
-### Pairs of events
+### Events don't change once made
+
+An event is a frozen dataclass: "Events shouldn't change after they've made." Rules respond by
+adding to the lists an event carries (a bonus die, an armor class bonus, a damage change), and
+the next event is built from what was gathered.
+
+### Pairs of events, and three for a d20
 
 Most things a unit does come as a pair of events:
 
@@ -132,8 +192,17 @@ Most things a unit does come as a pair of events:
 2. The **second** does the thing: rolls the dice where there are any, decides the result, and
    applies it (`attack`, `damage`, `saving_throw`, `ability_check`, `move`, `spell_cast`).
 
-Where rules can change a roll after seeing it (Shield, Lucky, Bardic Inspiration, Cutting Words),
-the second event has one moment after the die is rolled and before the result is final.
+A d20 roll has a third event between them, since rules can act after seeing the die but before
+the outcome is settled: `..._adjudication` (`attack_adjudication`,
+`saving_throw_adjudication`). So a d20 roll goes:
+
+1. `..._modifiers`, before the die: the bonus, advantage and disadvantage, and dice rolled with
+   it (Bless's d4, 2014 Inspiration's advantage).
+2. `..._adjudication`, after the die: dice added once it's seen (Bardic Inspiration, Lucky,
+   Cutting Words), and Shield's armor class, since it's cast "when you are hit".
+3. The outcome, settled once from the adjudication (`attack`, `saving_throw`). A rule that turns
+   a failed saving throw into a success (Legendary Resistance) adds itself to the outcome's list
+   of successes instead.
 
 ### Order, nesting
 
@@ -148,10 +217,10 @@ the second event has one moment after the die is rolled and before the result is
 - **A response can publish new events**, which finish before the outer event goes on (an
   opportunity attack is a whole attack in the middle of a move). After them, the outer event checks
   it still makes sense (a mover killed by the opportunity attack doesn't finish moving).
-- **Reactions** are a unit's choice, made by its controller; using one spends the unit's reaction.
-- **Nesting depth** is a data-file setting. Past it, every further bounce asks the controller of
-  the unit it would affect whether to go on, so two units who Warding Bond each other can bounce
-  damage as long as their controllers keep saying yes.
+- **Reactions** are choices: the order puts every rule that needs no choice first, then the
+  choices. The split is made in one place in the core, and every order uses it. Outside a fight,
+  where there's no initiative, the order is rules, then choices, each in the order they started
+  listening; order matters little there.
 
 ## 3. The events
 
@@ -159,9 +228,11 @@ Each event lists what it carries, then examples of rules that respond to it.
 
 ### Fight flow (published by the Fight)
 
+A unit's turns starting and ending go on that unit's own board; the rest go on the fight's board.
+
 - `fight_start`: the units, the room, the initiative order. Lair setup; units that are surprised.
 - `round_start`: the round number. Lair actions take their own place in the order, at count 20.
-- `turn_start`: whose turn. The unit gets its reaction back; recharge rolls (Recharge 5–6);
+- `turn_start`: whose turn. The unit's reaction puts its options back; recharge rolls (Recharge 5–6);
   regeneration; death saving throws at 0 hit points; damage for starting a turn in an area
   (Spirit Guardians); effects that last "until the start of your next turn" end (Dodge).
 - `turn_end`: whose turn. Saves to end an effect (Hold Person); effects that last "until the end of
@@ -196,27 +267,50 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 
 ### Attacks
 
-- `attack_modifiers`: attacker, target, the attack used (melee or ranged, weapon or spell),
-  distance. Gathers the attack's modifiers (ability, proficiency, a magic weapon) and the target's
-  armor class modifiers. Advantage and disadvantage (prone, blinded, invisible, Pack Tactics, a
-  ranged attack with an enemy next to you, long range); cover.
-- `attack`: rolls the d20, keeping the die itself as well as the total. Then the moment for rules
-  that change the roll: Shield (cast "when you are hit", it counts against the triggering attack,
-  so it can turn the hit into a miss), Lucky, Bardic Inspiration, Cutting Words. Then the hit test
-  from the rules data files (book: meeting armor class hits, a natural 20 always hits and is a
-  critical hit, a natural 1 always misses; a campaign can change these). On a
-  hit: riders (grapple, a poison save), Stunning Strike, Sentinel, Divine Smite and Sneak Attack
-  (added to the damage). On a miss: Riposte. On a critical fumble, where a campaign turns them on,
-  its fumble result happens here as an effect on the attacker.
+- `attack_modifiers`: attacker, target, the attack used (melee or ranged, weapon or spell), the
+  attack rules, and the roll's modifiers being gathered. On the attacker's board, then the
+  target's. Gathers the attack's bonus (ability, proficiency, a magic weapon), advantage and
+  disadvantage (prone, blinded, invisible, Dodge, Pack Tactics, a ranged attack with an enemy next
+  to you, long range), and dice rolled with the d20 (Bless). (The code so far publishes it on the
+  attacker's board only; the target's comes with the first rule that needs it.)
+- `attack_adjudication`: the d20 has been rolled, keeping the die itself as well as the total, and
+  the outcome is being worked out. On the attacker's board, then the target's. Dice added after
+  seeing the die (Bardic Inspiration, Lucky, Precision Attack); armor class bonuses (Shield, cast
+  "when you are hit", counts against this attack, so it can turn the hit into a miss); Cutting
+  Words. A rule on the target's side checks that its owner is the target, since the attacker's
+  board hears this too.
+- `attack`: the outcome, settled once from the adjudication by the hit test in the attack rules
+  (book: meeting armor class hits, a natural 20 always hits and is a critical hit, a natural 1
+  always misses; a campaign changes these in its data files). On the target's board. Then the
+  attacker deals the damage, or publishes `miss`. There's no `hit` event: rules that care about a
+  hit hear its damage, which carries the attack as its cause. Rules the attacker adds once a hit
+  is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
+  attacker's code, with no listening. Riders (grapple, a poison save), Stunning Strike and
+  Sentinel follow the damage.
+- `miss`: attacker, target, the attack used, and whether it's a critical fumble. On the target's
+  board. Riposte; a fumble result, where a campaign has critical fumbles, as an effect on the
+  attacker.
+- A **critical hit** doubles all of the attack's damage dice, Sneak Attack's included, and none of
+  the flat amounts, by the book.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),
-  critical hit. Gathers, for each damage type, its dice and its flat amount kept apart (a critical
-  hit doubles dice, not flat bonuses; a flame tongue is slashing 1d8 + 3, fire 2d6), plus a short
-  list of whole-hit modifiers (Uncanny Dodge, half damage on a successful save). Per-type
-  modifiers: Heavy Armor Master on nonmagical bludgeoning, piercing and slashing.
-- `damage`: rolls each type's dice, adds its flat amount, applies the per-type modifiers, then the
-  whole-hit ones, then resistance, vulnerability and immunity per type (fixed order, in code),
-  then temporary hit points, then hit points. Responses: concentration save, Hellish Rebuke (a
-  reaction), regeneration stopped by fire or acid.
+  critical hit. On the target's board. Gathers the damage's parts, each one type's dice and flat
+  amount kept apart (a flame tongue rapier is piercing 1d8 + 3 and fire 2d6; one hit can hold two
+  parts of one type, like a rapier's piercing and Sneak Attack's), and changes: changes to one
+  type (Heavy Armor Master on nonmagical bludgeoning, piercing and slashing) and changes to the
+  whole hit (Uncanny Dodge, half damage on a successful save). A change either adds an amount,
+  positive or negative, or multiplies by a factor: "we can just have negative and positive numbers
+  and 2 and .5."
+- `damage`: the damage dealt, after it has come off the target. On the target's board. Worked out
+  in a fixed order, in code, following the book: "collect all the parts by type, apply an
+  resistances necessary, add the types together, and apply any modifications that are supposed to
+  happen to the whole number (Uncanny Dodge) then." So: roll each part's dice and add its flat
+  amount, add up the parts of each type, apply that type's changes and then the target's
+  defenses (immunity, or else resistance and vulnerability, each a multiplier), add the types
+  together, apply the whole hit's changes, and round down once, at the end. Then temporary hit
+  points, then hit points come off; if that drops the unit to 0, `drop_to_zero` comes next; and
+  only then is `damage` published, so a unit the damage killed can't respond to it ("It also
+  prevents confusion where a dead man uses Hellish Rebuke"). Responses: concentration save,
+  Hellish Rebuke (a reaction), regeneration stopped by fire or acid.
 
 ### Hit points, dying and death (each unit's board)
 
@@ -232,10 +326,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 
 ### Saves and ability checks (each unit's board)
 
-- `saving_throw_modifiers` and `saving_throw`: the unit, the ability (or a death save), the
-  difficulty, the source. Modifiers: advantage (Magic Resistance against spells), bonuses (Bless,
-  Aura of Protection), automatic failure (Strength and Dexterity saves while paralyzed or stunned).
-  After the roll: Legendary Resistance, Indomitable. Then what the save was for happens.
+- `saving_throw_modifiers`, `saving_throw_adjudication` and `saving_throw`: the unit, the ability
+  (or a death save), the difficulty, the source. Modifiers: advantage (Magic Resistance against
+  spells), bonuses (Bless, Aura of Protection), automatic failure (Strength and Dexterity saves
+  while paralyzed or stunned). Adjudication, after the die: Bardic Inspiration, Lucky. Outcome:
+  Legendary Resistance turns a failure into a success. Then what the save was for happens.
 - `ability_check_modifiers` and `ability_check`: the unit, the ability and skill, the difficulty or
   the opposing check. Grappling and shoving contests; initiative is a Dexterity check. Jack of All
   Trades, Reliable Talent.
@@ -246,9 +341,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   Attempt: Counterspell; missing components (Silence); the Room settles which squares an area
   actually covers (a wall blocks a cone or a line, though Fireball spreads around corners).
   Doing: concentration starts; Mage Slayer.
-- `concentration_end`: published by the spell's effect. The caster, the spell, why it ended (failed
-  check, the caster ending it, a new concentration spell, incapacitated, dead). Every effect of that
-  spell ends.
+- `concentration_start`: published by the spell's effect, on the caster's board. The caster and
+  the spell. Any other spell the caster was concentrating on ends.
+- `concentration_end`: published by the spell's effect, on the caster's board. The caster, the
+  spell, why it ended (failed check, the caster ending it, a new concentration spell,
+  incapacitated, dead). Every effect of that spell ends.
 
 ### Effects, resources and rests (each unit's board)
 
@@ -301,7 +398,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 Everything else lives in data files. [data_files.md](data_files.md) says what they hold and how
 a rule is written in one.
 
-- The event core: publishers, subscribers, subscriptions, boards, order, nesting.
+- The event core: boards, subscribers, subscriptions, delivery, order and the event log.
 - The order of steps inside each action (attack, damage, movement, the turn), and the parts of
   each step the 5e text fixes, like resistance coming last.
 - The room's geometry, kept in the Room: squares, distance, reach, areas, line of sight, cover.
@@ -325,17 +422,17 @@ a rule is written in one.
 
 ## 5. Next steps
 
-Ideas Joseph agreed with, for after this design:
+Ideas Joseph agreed with, for after this design. The first three are done:
 
-1. **An event log.** One subscriber on every board records each event. It gives a readable
-   transcript of any fight, lets tests check that events happened in a given order rather than
-   compare win rates, and gives the encounter manager an undo (replay the log up to a point).
-2. **A speed check early.** Thousands of simulated fights, each publishing a pair of events for
-   every step and every roll, could be slow in plain Python. A small timing test before the data
-   files are built around the design tells us whether steps need to be coarser.
-3. **A throwaway prototype.** A small prototype on its own branch, never merged: one attack with
-   Shield, Uncanny Dodge and a concentration save, through the pairs as designed. It shows whether
-   the pairs, delivery and order hold up, and gives the timing for step 2.
+1. **An event log.** Done: see "The event log" in section 2. It gives a readable transcript of
+   any fight, lets tests check that events happened in a given order rather than compare win
+   rates, and can give the encounter manager an undo (replay the log up to a point).
+2. **A speed check early.** Thousands of simulated fights, each publishing events for every step
+   and every roll, could be slow in plain Python. `tools/time_events.py` times attacks, and
+   movement one square at a time with stand-in events, so we see whether steps need to be coarser
+   before the data files are built around them.
+3. **A throwaway prototype.** Done: PR 4, never merged, tried the core with Shield, Uncanny Dodge,
+   Bless and concentration, and this core was built from it.
 4. **Grow the data-file pieces from real rules.** Writing the 15 conditions in the rule shape
    first shows which `if` tests and `then` outcomes are really needed before any are coded.
 

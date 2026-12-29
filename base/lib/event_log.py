@@ -1,8 +1,9 @@
 """The event log: everything that happens on the boards of one core, in the order it happens
-(base/docs/design/events.md, section 5): each publication, each subscription that starts or stops
-listening, and each time one hears an event. The core tells the log; the log listens to
-nothing. A publication's entry holds a copy of the event as it was published, and each hearing's
-entry a copy as that listener left it, because rules go on gathering into the event's lists."""
+(base/docs/design/events.md, section 2, "The event log"): each publication, each subscription
+that starts or stops listening, and each time one hears an event. The core tells the log; the log
+listens to nothing. A publication's entry holds a copy of the event as it was published, and each
+hearing's entry a copy as that listener left it, because rules go on gathering into the event's
+lists."""
 
 import dataclasses
 import typing
