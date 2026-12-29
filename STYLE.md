@@ -29,7 +29,9 @@ The first part holds for any language; the Python part adds what's specific to P
   more likely it needs one. A tiny helper whose name says what it does needs none. When unsure,
   ask on the pull request.
 - A docstring says what each argument is for: how it's used and why. A type hint "only tells
-  *what* the variable is, not *how* it is used or *why*."
+  *what* the variable is, not *how* it is used or *why*." The arguments go under an `Arguments:`
+  heading, one indented entry each: the name, a colon and what it's for. That way every docstring
+  looks the same.
 - Name a function that checks something like the question an `if` asks, "to make it clear that
   this is a checker": `should_` for a choice (`if self.should_use_shield():`) and `is_` for a fact
   (`is_critical`, `is_fumble`).
