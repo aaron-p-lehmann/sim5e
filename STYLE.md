@@ -169,7 +169,8 @@ The first part holds for any language; the Python part adds what's specific to P
   and turning off pylint's cyclic-import check: "I'd rather have an if statement than a lint
   disable on something that could end up being a confusing nasty import bug."
 - Organize code as packages, with imports handled through the packages' `__init__.py`, rather than
-  adding folders to `sys.path`.
+  adding folders to `sys.path`: "Import bugs and Python packaging has historically caused me a LOT
+  of grief, and I'm less willing to overrule the linter in this area of things."
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
   in strict mode, run by tox in the tests check on GitHub, so every function has hints and
   a wrong type fails the check like a failing test.
