@@ -15,35 +15,20 @@ import base.test.building
 
 pytestmark = [pytest.mark.attacks]
 
-ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
-    ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
-)
-
 
 @pytest.mark.parametrize(
-    ("rules", "die", "total", "armor_class", "hits"),
-    [
-        (base.test.building.BOOK_RULES, 10, 15, 15, True),
-        (ECHO_HOUSE_RULES, 10, 15, 15, False),
-        (base.test.building.BOOK_RULES, 10, 14, 15, False),
-        (base.test.building.BOOK_RULES, 20, 21, 30, True),
-        (base.test.building.BOOK_RULES, 1, 30, 15, False),
-    ],
+    ("die", "total", "armor_class", "hits"),
+    [(10, 15, 15, True), (10, 14, 15, False), (20, 21, 30, True), (1, 30, 15, False)],
 )
-def test_attack_rules_settle_a_hit(
-    rules: base.lib.attacks.AttackRules, die: int, total: int, armor_class: int, hits: bool
-) -> None:
-    """Ties under each table's rules, a plain miss, and the natural 20 and natural 1."""
-    assert rules.hits(die, total, armor_class) is hits
+def test_the_book_rules_settle_a_hit(die: int, total: int, armor_class: int, hits: bool) -> None:
+    """A tie hits, a total short of the armor class misses, a natural 20 hits and a natural 1
+    misses."""
+    base.test.building.check_hit(base.test.building.BOOK_RULES, die, total, armor_class, hits)
 
 
-@pytest.mark.parametrize(
-    ("rules", "fumble"), [(base.test.building.BOOK_RULES, False), (ECHO_HOUSE_RULES, True)]
-)
-def test_a_natural_one_fumbles_only_where_fumbles_are_on(
-    rules: base.lib.attacks.AttackRules, fumble: bool
-) -> None:
-    assert rules.is_fumble(1) is fumble
+def test_the_book_rules_have_no_fumbles() -> None:
+    """A natural 1 is a plain miss in the book."""
+    base.test.building.check_fumble(base.test.building.BOOK_RULES, 1, False)
 
 
 def new_fight(

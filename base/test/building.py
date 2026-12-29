@@ -33,6 +33,20 @@ MISS_EVENTS = [
     "Miss",
 ]
 
+
+def check_hit(
+    rules: base.lib.attacks.AttackRules, die: int, total: int, armor_class: int, hits: bool
+) -> None:
+    """Check that rules settle an attack with this die and total against this armor class the
+    way the test expects. Base's tests and each campaign's use it on their own rules."""
+    assert rules.hits(die, total, armor_class) is hits
+
+
+def check_fumble(rules: base.lib.attacks.AttackRules, die: int, fumble: bool) -> None:
+    """Check that rules count this die as a fumble, or not, as the test expects."""
+    assert rules.is_fumble(die) is fumble
+
+
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.Weapon(
     "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]
