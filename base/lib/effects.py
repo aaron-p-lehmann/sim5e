@@ -173,7 +173,8 @@ class Bless(Concentration):
     Fields:
         owner: who cast it and concentrates on it. It may be one of the targets.
         fight: where the targets are. A target's attack is published on the board of whoever it
-            attacks, so Bless listens on every unit's board in the fight for the targets' attacks.
+            attacks, so Bless listens on every unit's board in the fight for the targets' attacks,
+            and on the fight's board for units that join later.
         targets: the creatures blessed, up to three, as the caster chose.
     """
 
@@ -185,10 +186,17 @@ class Bless(Concentration):
     def start_spell(self) -> None:
         for unit in self.fight.initiative:
             self.listen(unit.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        self.listen(self.fight.board, base.lib.event_kinds.UnitJoin, self.unit_join)
         for target in self.targets:
             self.listen(
                 target.board, base.lib.event_kinds.SavingThrowModifiers, self.saving_throw_modifiers
             )
+
+    def unit_join(self, event: base.lib.event_kinds.UnitJoin) -> bool:
+        """Listen for attacks on the board of the unit that joined, so the targets' attacks on it
+        get the d4 too. Goes on listening."""
+        self.listen(event.unit.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        return True
 
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Add a d4 to a target's attack roll, and go on listening."""

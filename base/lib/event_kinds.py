@@ -31,6 +31,14 @@ class TurnStart(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
+class UnitJoin(base.lib.events.Event):
+    """A unit joins the fight after it has started, such as a summoned creature or
+    reinforcements. Published by the fight, on the fight's board."""
+
+    unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
 class AttackModifiers(base.lib.events.Event):
     """An attack's modifiers are gathered, before the die is rolled. On the target's board.
     roll starts with the weapon's attack bonus; armor_class is the target's own, and rules add

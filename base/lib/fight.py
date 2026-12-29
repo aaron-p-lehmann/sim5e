@@ -26,6 +26,18 @@ class Fight(base.lib.events.Publisher):
         for unit in self.initiative:
             unit.add_subscription(ReactionRecovery(unit))
 
+    def add_unit(self, unit: base.lib.unit.Unit, place: int) -> None:
+        """Add unit to the fight after it has started, and say so on the fight's board.
+
+        Arguments:
+            unit: the unit joining, such as a summoned creature or reinforcements.
+            place: where it goes in the initiative order, counted from 0, as the caller decides
+                (a summoned creature often acts right after its summoner).
+        """
+        self.initiative.insert(place, unit)
+        unit.add_subscription(ReactionRecovery(unit))
+        self.publish(self.board, base.lib.event_kinds.UnitJoin(unit))
+
     def start_turn(self, unit: base.lib.unit.Unit) -> None:
         """Start unit's turn: from now on its controller orders things that happen at once."""
         self.turn = unit

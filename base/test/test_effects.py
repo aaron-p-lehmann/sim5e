@@ -201,6 +201,20 @@ def test_bless_adds_a_d4_to_a_blessed_attackers_roll() -> None:
     assert target.hit_points.current == 20 - 9
 
 
+def test_bless_adds_a_d4_against_a_unit_that_joins_after_the_casting() -> None:
+    """A unit joins after Bless is cast; the blessed attacker's 9 + 5 = 14 misses its armor class
+    15 without Bless, and the d4 of 1 makes it 15, which hits."""
+    fight, log = new_fight([9, 1, 6], [])
+    attacker, _ = fight.initiative
+    attacker.add_subscription(base.lib.effects.Bless(attacker, fight, [attacker]))
+    newcomer = base.test.building.new_unit(fight.core, "newcomer", [])
+    fight.add_unit(newcomer, 1)
+    attacker.attack(fight, newcomer, base.test.building.LONGSWORD)
+    assert "UnitJoin" in log.kind_names(fight.board)
+    assert fight.initiative[1] is newcomer
+    assert newcomer.hit_points.current == 20 - 9
+
+
 def test_bless_adds_nothing_to_an_attacker_it_didnt_bless() -> None:
     """The target blessed only itself, so the attacker's 9 + 5 = 14 still misses."""
     fight, log = new_fight([9], [])
