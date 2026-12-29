@@ -20,6 +20,8 @@ import base.lib.damage
 import base.lib.dice
 import base.lib.events
 
+# unit.py imports this module to make its events, so importing unit here at run time would be a
+# cycle. The events only name units in type hints, so mypy alone needs the import.
 if typing.TYPE_CHECKING:
     import base.lib.unit
 
