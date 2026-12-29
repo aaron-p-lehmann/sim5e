@@ -66,6 +66,19 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     ]
 
 
+def test_shield_has_the_attacker_publish_a_missing_result_in_place_of_the_hit() -> None:
+    """The hit is published, then the attacker's replacement against armor class 20, which
+    misses and is the result the attack goes on with."""
+    fight, log = new_fight([12], [])
+    attacker, target = fight.initiative
+    target.add_subscription(base.lib.effects.ShieldReaction(target, True))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == ["AttackModifiers", "AttackRoll", "Attack", "Attack", "Miss"]
+    replacement = log.entries[3].event
+    assert isinstance(replacement, base.lib.event_kinds.Attack)
+    assert (replacement.hits, replacement.armor_class, replacement.reason) == (False, 20, "Shield")
+
+
 @pytest.mark.parametrize("attacker_rolls", [[20, 6, 2], [18, 6]])
 def test_shield_is_not_cast_when_it_would_not_turn_the_hit_into_a_miss(
     attacker_rolls: list[int],
@@ -126,10 +139,12 @@ def test_damage_calls_for_a_concentration_saving_throw(
     assert log.kind_names() == [
         "ConcentrationStart",
         "AttackModifiers",
+        "AttackRoll",
         "Attack",
         "DamageModifiers",
         "Damage",
         "SavingThrowModifiers",
+        "SavingThrowRoll",
         "SavingThrow",
     ] + ended
     assert (concentration in target.subscriptions) is kept
@@ -221,7 +236,7 @@ def test_bless_adds_a_d4_to_a_blessed_creatures_saving_throw() -> None:
     _, target = fight.initiative
     target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw is not None and saving_throw.succeeded()
+    assert saving_throw is not None and saving_throw.succeeded
 
 
 def test_starting_another_concentration_spell_ends_the_first_on_every_board() -> None:

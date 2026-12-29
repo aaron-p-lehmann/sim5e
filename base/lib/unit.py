@@ -62,8 +62,9 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
     def attack(
         self, fight: base.lib.fight.Fight, target: Unit, weapon: base.lib.attacks.Weapon
     ) -> None:
-        """Attack target with weapon: gather the modifiers, roll, let rules change the roll, then
-        deal the damage or miss.
+        """Attack target with weapon: gather the modifiers, roll, gather the changes made before the
+        outcome, settle the result (which rules on a hit can replace), then deal the damage or
+        miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
@@ -72,24 +73,54 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             weapon: what the attack is made with. Its attack bonus starts the gathering, and its
                 damage starts the damage's gathering, which rules (Sneak Attack) can add to.
         """
-        roll = base.lib.dice.RollModifiers(weapon.attack_bonus, [], [], [])
+        gathering = base.lib.dice.RollModifiers(weapon.attack_bonus, [], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, weapon, roll, target.stats.armor_class
+            self, target, weapon, fight.rules, gathering, target.stats.armor_class, []
         )
         if not self.may_go_on(target.board, modifiers):
             return
         self.publish(target.board, modifiers)
-        die = self.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
-        attack_bonus = roll.bonus + self.roll_bonus_dice(roll.bonus_dice)
-        attack = base.lib.event_kinds.Attack(
-            self, target, weapon, die, attack_bonus, modifiers.armor_class, fight.rules
+        die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
+        roll = base.lib.event_kinds.AttackRoll(
+            modifiers,
+            die,
+            gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice),
+            modifiers.armor_class + sum(modifiers.armor_class_bonuses),
+            [],
+            [],
         )
-        self.publish(target.board, attack)
-        if not attack.hits():
+        self.publish(target.board, roll)
+        total = die + roll.bonus + self.roll_bonus_dice(roll.added_dice)
+        first = base.lib.event_kinds.Attack(
+            roll, total, roll.armor_class, fight.rules.hits(die, total, roll.armor_class), ""
+        )
+        roll.results.append(first)
+        self.publish(target.board, first)
+        attack = roll.results[-1]
+        if attack.hits:
+            self.deal_damage(target, attack, weapon.damage, fight.rules.is_critical(die))
+        else:
             miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
             self.publish(target.board, miss)
-            return
-        self.deal_damage(target, attack, weapon.damage, fight.rules.is_critical(die))
+
+    def replace_attack(
+        self, attack: base.lib.event_kinds.Attack, armor_class_bonus: int, reason: str
+    ) -> None:
+        """Publish a replacement for one of this unit's attack results, settled against a raised
+        armor class (Shield). The replacement is the newest result, so it's the one the attack
+        goes on with.
+
+        Arguments:
+            attack: the result being replaced: the newest one for its roll.
+            armor_class_bonus: what the rule adds to the armor class the result was settled on.
+            reason: the rule making the replacement, so the log shows why the result changed.
+        """
+        armor_class = attack.armor_class + armor_class_bonus
+        replacement = base.lib.event_kinds.Attack(
+            attack.roll, attack.total, armor_class, attack.hits_against(armor_class), reason
+        )
+        attack.roll.results.append(replacement)
+        self.publish(attack.roll.modifiers.target.board, replacement)
 
     def deal_damage(
         self,
@@ -130,15 +161,41 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         return sum(self.dice.roll(sides) for sides in sizes)
 
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow | None:
-        """Make a saving throw: gather the modifiers, roll, let rules change the roll. Returns the
-        saving throw, or None if it didn't happen because the nesting limit stopped it."""
-        roll = base.lib.dice.RollModifiers(self.stats.saving_throw_bonuses[ability], [], [], [])
-        modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, roll)
+        """Make a saving throw: gather the modifiers, roll, gather the changes made before the
+        outcome, then settle the result, which rules on a failure can replace. Returns the newest
+        result, or None if the saving throw didn't happen because the nesting limit stopped it."""
+        gathering = base.lib.dice.RollModifiers(
+            self.stats.saving_throw_bonuses[ability], [], [], []
+        )
+        modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
         if not self.may_go_on(self.board, modifiers):
             return None
         self.publish(self.board, modifiers)
-        die = self.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
-        bonus = roll.bonus + self.roll_bonus_dice(roll.bonus_dice)
-        saving_throw = base.lib.event_kinds.SavingThrow(self, ability, dc, die, bonus)
-        self.publish(self.board, saving_throw)
-        return saving_throw
+        die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
+        roll = base.lib.event_kinds.SavingThrowRoll(
+            modifiers, die, gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice), [], []
+        )
+        self.publish(self.board, roll)
+        total = die + roll.bonus + self.roll_bonus_dice(roll.added_dice)
+        first = base.lib.event_kinds.SavingThrow(roll, total, total >= dc, "")
+        roll.results.append(first)
+        self.publish(self.board, first)
+        return roll.results[-1]
+
+    def replace_saving_throw(
+        self, saving_throw: base.lib.event_kinds.SavingThrow, succeeded: bool, reason: str
+    ) -> None:
+        """Publish a replacement for one of this unit's saving throw results, with the outcome a
+        rule sets (Legendary Resistance turns a failure into a success). The replacement is the
+        newest result, so it's the one the saving throw returns.
+
+        Arguments:
+            saving_throw: the result being replaced: the newest one for its roll.
+            succeeded: the outcome the rule sets.
+            reason: the rule making the replacement, so the log shows why the result changed.
+        """
+        replacement = base.lib.event_kinds.SavingThrow(
+            saving_throw.roll, saving_throw.total, succeeded, reason
+        )
+        saving_throw.roll.results.append(replacement)
+        self.publish(self.board, replacement)

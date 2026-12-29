@@ -47,13 +47,13 @@ class ShieldReaction(base.lib.events.Subscription):
         """Cast Shield if the caster is hit, has its reaction, and its setting says to. Goes on
         listening."""
         if (
-            event.hits()
+            event.hits
             and self.caster.reaction_available
             and self.should_cast(event)
         ):
             self.caster.reaction_available = False
-            event.armor_class += SHIELD_ARMOR_CLASS_BONUS
             self.caster.add_subscription(ShieldArmor(self.caster))
+            event.roll.modifiers.attacker.replace_attack(event, SHIELD_ARMOR_CLASS_BONUS, "Shield")
         return True
 
 
@@ -69,8 +69,8 @@ class ShieldArmor(base.lib.events.Subscription):
         self.listen(self.caster.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
-        """Raise the caster's armor class against this attack, and go on listening."""
-        event.armor_class += SHIELD_ARMOR_CLASS_BONUS
+        """Add the bonus to the caster's armor class for this attack, and go on listening."""
+        event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
         return True
 
     def turn_start(  # pylint: disable=unused-argument
@@ -148,7 +148,7 @@ class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
         goes_on = True
         if event.total() > 0:
             saving_throw = self.caster.saving_throw("constitution", max(10, event.total() // 2))
-            if saving_throw is not None and not saving_throw.succeeded():
+            if saving_throw is not None and not saving_throw.succeeded:
                 self.end("failed concentration check")
                 goes_on = False
         return goes_on
