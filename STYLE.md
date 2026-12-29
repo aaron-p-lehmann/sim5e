@@ -139,6 +139,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - Unless there's a good reason not to, a class is a dataclass: "It makes it easier to see what
   attributes to expect and give you a good place to make it so there's no attributes added,
   later." A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
+  Make it frozen wherever it can be, and slotted only where it has to change: "I want the event
+  stuff to be as constant as possible, as well. They can't ALL be, I'm sure, but we should make
+  every effort."
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
