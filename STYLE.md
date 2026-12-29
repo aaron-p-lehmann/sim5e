@@ -91,8 +91,8 @@ The first part holds for any language; the Python part adds what's specific to P
 
 ### Tests
 
-- Test each function on its own, and parametrize tests that differ only in their inputs and
-  expected results.
+- Test each function on its own, so a failing test points at one function, and parametrize tests
+  that differ only in their inputs and expected results, so one test body covers many cases.
 - Don't write automated tests of individual settings files. Test how settings files are built in
   general, and check a file when it's loaded for use, raising a clear error then. Tests of each
   file were what pushed the Echo House simulator past 1,000 tests, and a file is checked when it
