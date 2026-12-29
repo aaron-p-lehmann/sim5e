@@ -33,6 +33,11 @@ in `backticks` are proposed and can all change.
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
 its own units, fights and rules.
 
+A monster's capabilities and tactics belong in the campaign document (for the table) and in the
+data files and code (for the simulation): "monster tactics go in the docs, because they'll be in the
+campaign regardless of party composition." The party's tactics belong in the simulation only. A
+fight's data file notes only the fight's name and the document it comes from.
+
 ## 2. Schemas
 
 - Every kind of data file has a schema, a JSON Schema file in `datafiles/schemas`, and every file

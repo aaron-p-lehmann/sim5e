@@ -127,7 +127,7 @@ docstring-min-length = 10
 
 [tool.pylint.design]
 # A Protocol names the methods something must have, often one (typing.SupportsInt has one), so the
-# two-method minimum doesn't apply to Protocols or the classes that implement them (Joseph, PR 4)
+# two-method minimum doesn't apply to Protocols or the classes that implement them
 exclude-too-few-public-methods = ['typing[.]Protocol']
 
 [tool.mypy]
