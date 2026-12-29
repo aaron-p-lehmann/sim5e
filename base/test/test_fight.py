@@ -11,7 +11,7 @@ import base.lib.fight
 import base.lib.unit
 import base.test.building
 
-pytestmark = [pytest.mark.attacks]
+pytestmark = [pytest.mark.fight]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)

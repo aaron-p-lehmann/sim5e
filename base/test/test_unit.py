@@ -5,7 +5,7 @@ import pytest
 
 import base.lib.unit
 
-pytestmark = [pytest.mark.attacks]
+pytestmark = [pytest.mark.units]
 
 
 @pytest.mark.parametrize(
