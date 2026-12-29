@@ -105,8 +105,10 @@ The first part holds for any language; the Python part adds what's specific to P
   out and "used for assertions, which need to read something like documentation."
 - "Avoid test-specific functions in production code, if possible." Helpers for tests live in the
   test code, for example a test recorder built on the production one.
-- Test our own code, not what a library already guarantees, like a dataclass refusing a new
-  attribute: "That's something handled by dataclass, library code."
+- "Test your code, not someone else's code." Test our code and how it uses library code, not
+  that the library works, like a dataclass refusing a new attribute: "That's something handled by
+  dataclass, library code." The same goes for third-party utilities, and for another of our own
+  modules when testing a module that uses it.
 - Code for the general rules, and its tests, never names one campaign's house rules:
   "ECHO_HOUSE_RULES shouldn't be referred to in the base." A campaign's rules are tested in that
   campaign's own tests, and a check that both need goes in a test helper that both use.
