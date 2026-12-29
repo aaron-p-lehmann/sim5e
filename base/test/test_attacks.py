@@ -321,7 +321,7 @@ def event_values(event: base.lib.events.Event) -> str:
         case base.lib.event_kinds.AttackModifiers():
             result = (
                 f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
-                f"{event.to_hit_attack.name}: bonus {event.roll.bonus}, advantage "
+                f"{event.to_hit_attack.name}: bonus {event.roll.bonus()}, advantage "
                 f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
             )
         case base.lib.event_kinds.DefenseModifiers():

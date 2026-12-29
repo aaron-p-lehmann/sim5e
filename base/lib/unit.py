@@ -82,7 +82,7 @@ class Unit(base.lib.events.Subscriber):
             modifiers,
             defense,
             die,
-            modifiers.roll.bonus + self.roll_bonus_dice(modifiers.roll.bonus_dice),
+            modifiers.roll.bonus() + self.roll_bonus_dice(modifiers.roll.bonus_dice),
             target.stats.armor_class + sum(defense.armor_class_bonuses),
             [],
             [],
@@ -120,7 +120,7 @@ class Unit(base.lib.events.Subscriber):
             confirming: whether this is a second roll that confirms the first, as a campaign's
                 rules may call for, so rules that care can tell.
         """
-        gathering = base.lib.dice.RollModifiers(to_hit_attack.attack_bonus, [], [], [])
+        gathering = base.lib.dice.RollModifiers([to_hit_attack.attack_bonus], [], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, to_hit_attack, rules, gathering, confirming
         )
@@ -172,13 +172,13 @@ class Unit(base.lib.events.Subscriber):
         which rules on a failure can turn into a success. Returns the outcome; is_success() on it
         says whether the throw stands as a success."""
         gathering = base.lib.dice.RollModifiers(
-            self.stats.saving_throw_bonuses[ability], [], [], []
+            [self.stats.saving_throw_bonuses[ability]], [], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
         self.board.publish(modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         adjudication = base.lib.event_kinds.SavingThrowAdjudication(
-            modifiers, die, gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice), []
+            modifiers, die, gathering.bonus() + self.roll_bonus_dice(gathering.bonus_dice), []
         )
         self.board.publish(adjudication)
         saving_throw = base.lib.event_kinds.SavingThrow(

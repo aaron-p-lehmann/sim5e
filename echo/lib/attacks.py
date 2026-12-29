@@ -57,6 +57,6 @@ class ConfirmedAttackRules(base.lib.attacks.AttackRules):
         defense = attacker.gather_attack_modifiers(first.target, first.to_hit_attack, self, True)
         roll = defense.attack.roll
         die = attacker.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
-        total = die + roll.bonus + attacker.roll_bonus_dice(roll.bonus_dice)
+        total = die + roll.bonus() + attacker.roll_bonus_dice(roll.bonus_dice)
         armor_class = first.target.stats.armor_class + sum(defense.armor_class_bonuses)
         return self.hits(die, total - armor_class)

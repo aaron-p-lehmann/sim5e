@@ -7,19 +7,25 @@ import dataclasses
 import random
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class RollModifiers:
-    """What's gathered for a d20 roll (an attack roll or a saving throw) before it's made.
+    """What's gathered for a d20 roll (an attack roll or a saving throw) before it's made. Rules
+    append to the lists while the modifiers event is published; nothing changes them after.
 
-    bonus: added to the d20, such as a weapon's attack bonus or a saving throw bonus.
+    bonuses: added to the d20. The first is the roll's own, such as a weapon's attack bonus or a
+        saving throw bonus; rules append theirs after it.
     advantage, disadvantage: the reasons for each; any reason at all counts.
     bonus_dice: the sizes of dice rolled after the d20 and added to it, such as Bless's 4.
     """
 
-    bonus: int
+    bonuses: list[int]
     advantage: list[str]
     disadvantage: list[str]
     bonus_dice: list[int]
+
+    def bonus(self) -> int:
+        """Every bonus gathered, added up."""
+        return sum(self.bonuses)
 
 
 class Dice(abc.ABC):
