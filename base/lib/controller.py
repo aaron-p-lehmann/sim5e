@@ -33,10 +33,12 @@ class Controller:
                 A choice whose owner isn't in it goes last.
         """
         rules, choices = base.lib.events.rules_and_choices(listenings)
-        return rules + sorted(choices, key=lambda listening: place(listening, initiative))
+        return rules + sorted(
+            choices, key=lambda listening: initiative_order(listening, initiative)
+        )
 
 
-def place(
+def initiative_order(
     listening: base.lib.events.Listening,
     initiative: collections.abc.Sequence[base.lib.events.Subscriber],
 ) -> int:
