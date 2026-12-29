@@ -120,9 +120,12 @@ The first part holds for any language; the Python part adds what's specific to P
 
 ### Pull requests and issues
 
-- Open a draft pull request as soon as work starts on a branch, so Joseph can follow the changes.
+- Open a draft pull request as soon as work starts on a branch, so Joseph can follow the changes:
+  "I want the draft PR as soon as work starts so I can start reviewing quickly."
 - One concern per pull request ("New PR for the readability cleanup", "Yes make the package PR"),
-  and separate commits for separate changes in one pull request.
+  and separate commits for separate changes in one pull request: "I'd like to have feature
+  specific PRs that don't have merge conflicts so the reviews are small and so merge conflicts are
+  easier to resolve."
 - Ask design questions as replies on the pull request, so other people and agents working on it
   can follow the conversation. Ask each one as a review comment on the line of the diff it's
   about, so Joseph can reply in a thread and resolve it; a top-level comment is only for a question
