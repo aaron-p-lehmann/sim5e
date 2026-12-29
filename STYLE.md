@@ -92,6 +92,9 @@ The first part holds for any language; the Python part adds what's specific to P
   test code, for example a test recorder built on the production one.
 - Test our own code, not what a library already guarantees, like a dataclass refusing a new
   attribute: "That's something handled by dataclass, library code."
+- Code for the general rules, and its tests, never names one campaign's house rules:
+  "ECHO_HOUSE_RULES shouldn't be referred to in the base." A campaign's rules are tested in that
+  campaign's own tests, and a check that both need goes in a test helper that both use.
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
