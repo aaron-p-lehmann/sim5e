@@ -295,6 +295,12 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `miss`: attacker, target, the attack used, and whether it's a critical fumble. On the target's
   board. Riposte; a fumble result, where a campaign has critical fumbles, as an effect on the
   attacker.
+- Simple attack rules are settings in the rules data files: the lowest margin that hits, the
+  critical range, whether a 1 always misses. A rule that needs more is a subclass of the attack
+  rules, overriding how a critical hit or a fumble is decided, which a campaign's data file names.
+  A campaign that confirms criticals or fumbles (Echo House) rolls again there: it publishes a
+  fresh `attack_modifiers` and `defense_modifiers`, each marked as confirming, and settles that
+  roll on the same margin, with no adjudication. The book confirms neither.
 - A **critical hit** doubles all of the attack's damage dice, Sneak Attack's included, and none of
   the flat amounts, by the book.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),

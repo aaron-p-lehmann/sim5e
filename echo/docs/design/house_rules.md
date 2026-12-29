@@ -10,8 +10,12 @@ parts by mistake; those get sorted out later.
 
 - **Ties:** the defender wins. An attack roll that equals the target's armor class misses (book:
   it hits).
-- **Critical fumbles are on.** On a fumble the attacker drops the weapon or spell focus it attacked
-  with. That's an effect on the attacker that lasts until it picks the item up, which costs a
+- **Critical hits are confirmed.** A die in the critical range is a critical hit only if a second
+  attack roll against the same target also hits; otherwise it's a plain hit (book: the die alone
+  makes the critical hit).
+- **Critical fumbles are on, and confirmed.** A 1 on the die always misses, as in the book; the
+  attacker then rolls again, and only a miss on that roll is a fumble. On a fumble the attacker
+  drops the weapon or spell focus it attacked with. That's an effect on the attacker that lasts until it picks the item up, which costs a
   bonus action (book: picking an item up is usually the free object interaction). Until then its
   weapon reactions are likely useless. One fumble result for now; a fumble table may come later.
 - **Prone:** an attack against a prone unit has advantage when the attacker is within 5 feet or
