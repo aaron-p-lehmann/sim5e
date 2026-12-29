@@ -23,7 +23,7 @@ class DamagePart:
     flat: int
 
 
-class DamageChange(typing.Protocol):  # pylint: disable=too-few-public-methods
+class DamageChange(typing.Protocol):
     """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
 
     reason: str

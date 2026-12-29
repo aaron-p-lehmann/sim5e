@@ -7,7 +7,7 @@ import dataclasses
 import typing
 
 
-class NestingDecider(typing.Protocol):  # pylint: disable=too-few-public-methods
+class NestingDecider(typing.Protocol):
     """Whoever is asked whether an event may go on past the nesting limit: a unit's controller."""
 
     __slots__ = ()
@@ -16,13 +16,13 @@ class NestingDecider(typing.Protocol):  # pylint: disable=too-few-public-methods
         """True to let the event happen, False to stop it."""
 
 
-class Event(abc.ABC):  # pylint: disable=too-few-public-methods
+@dataclasses.dataclass(frozen=True, slots=True)
+class Event(abc.ABC):
     """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds.
 
-    No slots of its own, so a subclass dataclass with slots takes no attributes beyond its fields.
+    A frozen dataclass, so Python refuses any kind of event that isn't one too: no event changes
+    once it's made. It has no fields, so a slotted kind takes no attributes beyond its own.
     """
-
-    __slots__ = ()
 
     @abc.abstractmethod
     def decider(self) -> NestingDecider:
@@ -55,7 +55,7 @@ def rules_then_choices(  # pylint: disable=unused-argument
     return rules + choices
 
 
-class PublicationRecorder(typing.Protocol):  # pylint: disable=too-few-public-methods
+class PublicationRecorder(typing.Protocol):
     """Whatever the core tells of each publication, such as the event log."""
 
     __slots__ = ()
