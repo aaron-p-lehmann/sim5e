@@ -12,12 +12,12 @@ import base.lib.events
 import base.lib.unit
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
 class ReactionOption(typing.Protocol):
     """Something a unit can do with its reaction, such as Shield or Uncanny Dodge. Its Reaction
     asks it, in offer(), what to listen for; each of its methods returns whether it used the
-    reaction."""
-
-    __slots__ = ()
+    reaction. A frozen dataclass, so every option is too: what changes when one is used is the
+    event and the Reaction's listenings, never the option."""
 
     def offer(self, reaction: "Reaction") -> None:
         """Have the reaction listen for what could provoke this option, with reaction.offer()."""
