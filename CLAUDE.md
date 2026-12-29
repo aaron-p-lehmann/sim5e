@@ -31,7 +31,10 @@ rules, are in STYLE.md: read it before writing or reviewing code, and don't copy
 
 - Change only what the comment asks for, in a small commit. A large change in answer to a small
   comment is hard to review: "You changed so much I can't follow what you did."
-- Work that the comment doesn't ask for goes in a new issue or a new comment, not in the fix.
+- Work that the comment doesn't ask for stays out of the fix. If you think it needs doing, ask
+  Joseph about it in your first reply on that comment: "if you think something needs to be done,
+  ask me about it in the initial reply on the comment." Don't open an issue for it, since issues
+  that nobody goes back to are "just this side of useless".
 - When a later change makes a review thread moot ("overtaken by events"), resolve the thread
   yourself and name it in the reply that reports the change: "Can you auto resolve OBE comments?"
   Threads that still apply stay open.
