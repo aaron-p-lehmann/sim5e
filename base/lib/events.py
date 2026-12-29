@@ -36,9 +36,16 @@ def rules_then_choices(  # pylint: disable=unused-argument
 ) -> list[Listening]:
     """The order outside a fight: rules that need no choice first, then choices, each in the order
     they started listening."""
+    rules, choices = rules_and_choices(listenings)
+    return rules + choices
+
+
+def rules_and_choices(listenings: list[Listening]) -> tuple[list[Listening], list[Listening]]:
+    """The listenings split in two, rules that need no choice and choices (reactions), each in the
+    order given. Every order chooser starts from this split."""
     rules = [listening for listening in listenings if not listening.subscription.is_choice]
     choices = [listening for listening in listenings if listening.subscription.is_choice]
-    return rules + choices
+    return rules, choices
 
 
 class Recorder(typing.Protocol):

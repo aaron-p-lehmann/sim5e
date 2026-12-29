@@ -32,8 +32,7 @@ class Controller:
                 it is, so a choice's place in the result is its owner's place in this sequence.
                 A choice whose owner isn't in it goes last.
         """
-        rules = [listening for listening in listenings if not listening.subscription.is_choice]
-        choices = [listening for listening in listenings if listening.subscription.is_choice]
+        rules, choices = base.lib.events.rules_and_choices(listenings)
         return rules + sorted(choices, key=lambda listening: place(listening, initiative))
 
 
