@@ -15,9 +15,9 @@ The first part holds for any language; the Python part adds what's specific to P
   case you probably want to be iterating over the iterable directly."
 - Use English words in names, not abbreviations or acronyms: "Abbreviations and acronyms can also
   be difficult to read, and any sensible editor has tab complete." The exception is an
-  abbreviation that is itself the technical term, like the D&D books' DC, AC and HP (`dc`, `ac`,
-  `hp`): "I'm fine with you using abbreviations that are technical terms." Abbreviations made up
-  for the code, like `dmg` or `atk`, stay spelled out.
+  abbreviation that is itself the technical term, like HTTP, URL and SQL (`http`, `url`, `sql`):
+  "I'm fine with you using abbreviations that are technical terms." Abbreviations made up for the
+  code, like `cnt` or `usr`, stay spelled out.
 - One statement per line, so each line does one thing and a diff shows exactly what changed, and
   because more than one on a line is "hard for me to read". "Definitely disallow a; b." A one-line
   `if x: y` is a judgment call that "usually should be split", depending on how complex the
@@ -33,8 +33,8 @@ The first part holds for any language; the Python part adds what's specific to P
   heading, one indented entry each: the name, a colon and what it's for. That way every docstring
   looks the same.
 - Name a function that checks something like the question an `if` asks, "to make it clear that
-  this is a checker": `should_` for a choice (`if self.should_use_shield():`) and `is_` for a fact
-  (`is_critical`, `is_fumble`).
+  this is a checker": `should_` for a choice (`if self.should_retry():`) and `is_` for a fact
+  (`is_empty`, `is_expired`).
 - Be explicit rather than clever: for example, test labels written out on each test file, not
   looked up through a dict-based alias, so you can see a test's labels where the test is, without
   looking anything up.
@@ -86,8 +86,8 @@ The first part holds for any language; the Python part adds what's specific to P
 - A coordinate goes on one line, like `"at": [4.5, 6]`, because it is one value: splitting its x, y
   and z apart is like splitting a number's whole and decimal parts. A short array isn't kept on one
   line just for being short.
-- Don't bake in what should be passed in when the code runs (in this repo: a fight doesn't fix the
-  party's level or members), so one file serves every run, and a run can be changed without
+- Don't bake in what should be passed in when the code runs (for example, a report doesn't fix its
+  date range or its recipients), so one file serves every run, and a run can be changed without
   editing code.
 - A field that belongs to every object of a kind is required in that kind's schema, rather than
   being optional, and its default, even a sentinel meaning "not set", goes in the base data files.
@@ -104,8 +104,8 @@ The first part holds for any language; the Python part adds what's specific to P
   also what pushed an earlier project past 1,000 tests, and a file is checked when it loads
   anyway.
 - Name each test, and each helper class in the tests, for the behavior it checks, like
-  `HearsReaction` rather than `Choice`. A vague name gets misread: a test named for a flying monster
-  dropping read to Joseph as if it went prone at half its hit points. The names also get printed
+  `RetriesOnTimeout` rather than `Handler`. A vague name gets misread: Joseph has read a test's name
+  as checking something quite different from what the test did. The names also get printed
   out and "used for assertions, which need to read something like documentation."
 - "Avoid test-specific functions in production code, if possible." Helpers for tests live in the
   test code, for example a test recorder built on the production one.
@@ -113,8 +113,8 @@ The first part holds for any language; the Python part adds what's specific to P
   that the library works, like a dataclass refusing a new attribute: "That's something handled by
   dataclass, library code." The same goes for third-party utilities, and for another of our own
   modules when testing a module that uses it.
-- Shared code, and its tests, never names what one of its users adds, like one campaign's house
-  rules in a game, so the shared code works without any of them: users import the shared code,
+- Shared code, and its tests, never names what one of its users adds, like one customer's settings
+  in a shared library, so the shared code works without any of them: users import the shared code,
   never the reverse. A user's own rules are tested in its own tests, and a check that both need
   goes in a test helper that both use.
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
