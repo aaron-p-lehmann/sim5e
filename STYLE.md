@@ -51,11 +51,8 @@ The first part holds for any language; the Python part adds what's specific to P
 ### Don't repeat yourself
 
 - A fact lives in one place. Don't restate in a comment or a data file what the code or a document
-  already says: "Putting it here is a DRY violation and is asking for bitrot." A monster's
-  capabilities and tactics belong in the campaign document (for the table) and in the code (for the
-  simulation): "monster tactics go in the docs, because they'll be in the campaign regardless of
-  party composition." The party's tactics belong in the simulation only. A data file's note holds
-  only the fight's name and the document it comes from.
+  already says: "Putting it here is a DRY violation and is asking for bitrot." A data file's note
+  holds only what the file is and the document it comes from.
 
 ### Documents
 
