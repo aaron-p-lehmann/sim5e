@@ -3,13 +3,13 @@ events: modifiers, roll, result."""
 
 import collections.abc
 import dataclasses
-import fractions
 
 import pytest
 
 import base.lib.attacks
 import base.lib.damage
 import base.lib.effects
+import base.lib.event_log
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.fight
@@ -179,11 +179,11 @@ class AddsSneakAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
 def sneak_attack_with_flame_tongue_rapier(
     target_resists: frozenset[str],
     target_options: list[base.lib.effects.ReactionOption],
-) -> tuple[base.lib.event_kinds.Damage, base.lib.unit.Unit, base.lib.unit.Unit, list[Entry]]:
+) -> tuple[base.lib.unit.Unit, list[Entry], list[str]]:
     """A rogue hits a 40 hit point target with a flame tongue rapier and Sneak Attack. Its dice
     roll 12 to hit, then 5 for the rapier's d8, 4 and 3 for the fire, and 6, 2 and 1 for Sneak
-    Attack. Returns the Damage event the hit published, the rogue, the target, and the log's
-    entries for the attack, each as describe_entry gives it.
+    Attack. Returns the target, the log's entries for the attack as describe_entry gives them,
+    and the values of each event the attack published, as event_values gives them.
 
     Arguments:
         target_resists: the damage types the target resists.
@@ -198,10 +198,53 @@ def sneak_attack_with_flame_tongue_rapier(
     rogue.add_subscription(AddsSneakAttack(rogue, target))
     before_the_attack = len(log.entries)
     rogue.attack(fight, target, FLAME_TONGUE_RAPIER)
-    damage = log.publications()[-1].event
-    assert isinstance(damage, base.lib.event_kinds.Damage)
-    entries = [base.test.building.describe_entry(entry) for entry in log.entries]
-    return damage, rogue, target, entries[before_the_attack:]
+    attack_entries = log.entries[before_the_attack:]
+    values = [
+        event_values(entry.event)
+        for entry in attack_entries
+        if isinstance(entry, base.lib.event_log.Publication)
+    ]
+    return target, [base.test.building.describe_entry(entry) for entry in attack_entries], values
+
+
+def event_values(event: base.lib.events.Event) -> str:
+    """The values an attack's event carries, written out for a test to compare. The log keeps the
+    event itself, so a list the event carries shows what was gathered into it by the end of the
+    attack, not only what it held when it was published. Units are given by name."""
+    match event:
+        case base.lib.event_kinds.AttackModifiers():
+            result = (
+                f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
+                f"{event.weapon.name}: bonus {event.roll.bonus}, advantage "
+                f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
+            )
+        case base.lib.event_kinds.AttackAdjudication():
+            result = (
+                f"die {event.die}, bonus {event.bonus}, added {event.added}, armor class "
+                f"{event.armor_class}, armor class bonuses {event.armor_class_bonuses}"
+            )
+        case base.lib.event_kinds.Attack():
+            result = (
+                f"total {event.total} against armor class {event.armor_class}, hits {event.hits}"
+            )
+        case base.lib.event_kinds.DamageModifiers():
+            parts = ", ".join(
+                f"{part.dice_count}d{part.dice_sides} + {part.flat} {part.damage_type}"
+                for part in event.parts
+            )
+            whole_hit = [change.reason for change in event.changes.whole_hit]
+            result = f"critical {event.critical}: {parts}; whole hit changes {whole_hit}"
+        case base.lib.event_kinds.Damage():
+            by_type = ", ".join(
+                f"{amount} {damage_type}" for damage_type, amount in event.settled.by_type.items()
+            )
+            result = (
+                f"{event.source.stats.name} to {event.target.stats.name}, caused by "
+                f"{type(event.cause).__name__}: {by_type}; total {event.settled.total}"
+            )
+        case _:
+            result = type(event).__name__
+    return result
 
 
 # The log entries every flame tongue rapier hit starts with: the attack's events, then the
@@ -215,20 +258,27 @@ RAPIER_HIT_ENTRIES: list[Entry] = [
     ("Hearing", "unit:target-1", 1, "AddsSneakAttack", "DamageModifiers, goes on"),
 ]
 
+# The values of the events every flame tongue rapier hit starts with: a 12 on the die, plus 5,
+# against armor class 15
+RAPIER_HIT_VALUES = [
+    "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
+    "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
+    "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
+    "total 17 against armor class 15, hits True",
+]
+
 
 def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_total() -> None:
     """The rapier's 5 + 3 and Sneak Attack's 6 + 2 + 1 are one piercing amount, 17; the fire is
-    4 + 3 = 7; the total is 24. The event names the rogue, the target, and the Attack that
-    caused it, which carries the weapon."""
-    damage, rogue, target, entries = sneak_attack_with_flame_tongue_rapier(frozenset(), [])
-    assert (damage.source, damage.target) == (rogue, target)
-    assert isinstance(damage.cause, base.lib.event_kinds.Attack)
-    assert damage.cause.adjudication.modifiers.weapon is FLAME_TONGUE_RAPIER
-    assert damage.settled.by_type == {"piercing": 17, "fire": 7}
-    assert damage.total() == 24
+    4 + 3 = 7; the total is 24. The log shows each event on its board, and what each carried."""
+    target, entries, values = sneak_attack_with_flame_tongue_rapier(frozenset(), [])
     assert target.hit_points.current == 40 - 24
     assert entries == RAPIER_HIT_ENTRIES + [
         ("Publication", "unit:target-1", 1, "", "Damage"),
+    ]
+    assert values == RAPIER_HIT_VALUES + [
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "rogue to target, caused by Attack: 17 piercing, 7 fire; total 24",
     ]
 
 
@@ -236,17 +286,20 @@ def test_resistance_halves_one_type_and_uncanny_dodge_the_whole_hit() -> None:
     """The target resists fire and has Uncanny Dodge. Its fire 7 is halved on its own to 3 1/2,
     the piercing stays 17, and Uncanny Dodge halves the sum, 20 1/2, to 10 1/4, rounded down
     once at the end to 10."""
-    damage, _, target, entries = sneak_attack_with_flame_tongue_rapier(
+    target, entries, values = sneak_attack_with_flame_tongue_rapier(
         frozenset({"fire"}), [base.lib.effects.UncannyDodge(True)]
     )
-    assert damage.settled.by_type == {"piercing": 17, "fire": fractions.Fraction(7, 2)}
-    assert damage.total() == 10
     assert target.hit_points.current == 40 - 10
     # Using Uncanny Dodge spends the reaction, so its listening stops before the hearing ends
     assert entries == RAPIER_HIT_ENTRIES + [
         ("ListeningStop", "unit:target-1", 1, "Reaction", "DamageModifiers"),
         ("Hearing", "unit:target-1", 1, "Reaction", "DamageModifiers, stops"),
         ("Publication", "unit:target-1", 1, "", "Damage"),
+    ]
+    assert values == RAPIER_HIT_VALUES + [
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
+        "whole hit changes ['Uncanny Dodge']",
+        "rogue to target, caused by Attack: 17 piercing, 7/2 fire; total 10",
     ]
 
 
