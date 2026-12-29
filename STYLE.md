@@ -22,7 +22,8 @@ The first part holds for any language; the Python part adds what's specific to P
   because more than one on a line is "hard for me to read". "Definitely disallow a; b." A one-line
   `if x: y` is a judgment call that "usually should be split", depending on how complex the
   condition and the result are; one that stays is marked so the linters accept it.
-- Lines up to 100 characters.
+- Lines up to 100 characters, because names are full English words with no abbreviations, and
+  they need the room.
 - Clear function names. Whether a helper needs a docstring "depends on how complex they are": the
   more arguments it takes, the more branches it has and the more other functions it calls, the
   more likely it needs one. A tiny helper whose name says what it does needs none. When unsure,
