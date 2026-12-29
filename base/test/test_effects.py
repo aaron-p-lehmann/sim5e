@@ -100,6 +100,19 @@ def test_shield_raises_the_armor_class_in_the_adjudication_and_the_attack_is_set
     assert (attack.hits, attack.armor_class) == (False, 20)
 
 
+def test_shield_is_not_cast_against_an_attack_that_already_misses() -> None:
+    """3 + 5 = 8 misses armor class 15 without Shield, so the caster keeps its reaction and the
+    attack is settled against plain 15."""
+    fight, log = new_fight([3], [])
+    attacker, target = fight.initiative
+    reaction = give_reaction(target, base.lib.effects.ShieldReaction(True))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert reaction.is_ready()
+    attack = log.publications()[3].event
+    assert isinstance(attack, base.lib.event_kinds.Attack)
+    assert (attack.hits, attack.armor_class) == (False, 15)
+
+
 def test_shield_ignores_the_casters_own_attacks() -> None:
     """The caster's attack is adjudicated on its own board too, but Shield only guards the
     caster: 12 + 5 = 17 still hits armor class 15."""
