@@ -1,14 +1,20 @@
-"""The effects the prototype tries out: Shield, Uncanny Dodge and concentration. Each is a
-Subscription subclass with a method for each event it listens for (base/docs/design/events.md,
-section 2, "Effects"). In sim5e proper they'd be data-file rules; here they're code, to try out
-the core."""
+"""The effects the prototype tries out: Shield, Uncanny Dodge, and concentration with Bless as
+its one spell. Each is a Subscription subclass with a method for each event it listens for
+(base/docs/design/events.md, section 2, "Effects"). In sim5e proper they'd be data-file rules;
+here they're code, to try out the core."""
+
+import abc
+import typing
 
 import base.lib.damage
 import base.lib.event_kinds
 import base.lib.events
+import base.lib.fight
 import base.lib.unit
 
 SHIELD_ARMOR_CLASS_BONUS = 5
+# The size of the die a blessed creature adds to its attack rolls and saving throws
+BLESS_DIE = 4
 
 
 class ShieldReaction(base.lib.events.Subscription):
@@ -108,16 +114,33 @@ class UncannyDodge(base.lib.events.Subscription):
 
 
 class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
-    """A caster concentrating on a spell. Taking damage calls for a Constitution saving throw
-    (dc 10, or half the damage if that's more); failing it ends the spell."""
+    """A spell its caster concentrates on. Taking damage calls for a Constitution saving throw
+    (dc 10, or half the damage if that's more), and failing it ends the spell; so does the caster
+    starting to concentrate on another spell. Each concentration spell builds on this, starting
+    its own listenings in start_spell(); ending the spell stops them all, on every board."""
 
-    def __init__(self, caster: base.lib.unit.Unit, spell: str) -> None:
+    spell: typing.ClassVar[str]
+
+    def __init__(self, caster: base.lib.unit.Unit) -> None:
         super().__init__(caster)
         self.caster = caster
-        self.spell = spell
 
     def start(self) -> None:
+        """Say on the caster's board that it's concentrating on this spell, which ends any other
+        it was concentrating on, then listen for what ends this one and start the spell's own
+        listenings."""
+        self.publish(
+            self.caster.board, base.lib.event_kinds.ConcentrationStart(self.caster, self.spell)
+        )
         self.listen(self.caster.board, base.lib.event_kinds.Damage, self.damage)
+        self.listen(
+            self.caster.board, base.lib.event_kinds.ConcentrationStart, self.concentration_start
+        )
+        self.start_spell()
+
+    @abc.abstractmethod
+    def start_spell(self) -> None:
+        """Start the spell's own listenings, with listen()."""
 
     def damage(self, event: base.lib.event_kinds.Damage) -> bool:
         """Make the concentration saving throw, and end the spell if it fails. Goes on listening
@@ -130,10 +153,59 @@ class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
                 goes_on = False
         return goes_on
 
+    def concentration_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.ConcentrationStart
+    ) -> bool:
+        """End: the caster has started concentrating on another spell."""
+        self.end("concentrating on another spell")
+        return False
+
     def end(self, reason: str) -> None:
-        """End the spell: say so on the caster's board, then stop listening."""
+        """End the spell: say so on the caster's board, then stop every listening."""
         self.publish(
             self.caster.board,
             base.lib.event_kinds.ConcentrationEnd(self.caster, self.spell, reason),
         )
         self.stop()
+
+
+class Bless(Concentration):
+    """Bless: while the caster concentrates, up to three creatures add a d4 to their attack rolls
+    and saving throws."""
+
+    spell = "Bless"
+
+    def __init__(
+        self,
+        caster: base.lib.unit.Unit,
+        fight: base.lib.fight.Fight,
+        targets: list[base.lib.unit.Unit],
+    ) -> None:
+        """Arguments:
+        caster: who cast it and concentrates on it. It may be one of the targets.
+        fight: where the targets are. A target's attack is published on the board of whoever it
+            attacks, so Bless listens on every unit's board in the fight for the targets' attacks.
+        targets: the creatures blessed, up to three, as the caster chose.
+        """
+        super().__init__(caster)
+        self.fight = fight
+        self.targets = targets
+
+    def start_spell(self) -> None:
+        for unit in self.fight.initiative:
+            self.listen(unit.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        for target in self.targets:
+            self.listen(
+                target.board, base.lib.event_kinds.SavingThrowModifiers, self.saving_throw_modifiers
+            )
+
+    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
+        """Add a d4 to a target's attack roll, and go on listening."""
+        if event.attacker in self.targets:
+            event.bonus_dice.append(BLESS_DIE)
+        return True
+
+    def saving_throw_modifiers(self, event: base.lib.event_kinds.SavingThrowModifiers) -> bool:
+        """Add a d4 to the target's saving throw, and go on listening."""
+        event.bonus_dice.append(BLESS_DIE)
+        return True

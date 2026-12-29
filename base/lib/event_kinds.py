@@ -31,7 +31,8 @@ class TurnStart(base.lib.events.Event):
 
 @dataclasses.dataclass(slots=True)
 class AttackModifiers(base.lib.events.Event):
-    """An attack's modifiers are gathered, before the die is rolled. On the target's board."""
+    """An attack's modifiers are gathered, before the die is rolled. On the target's board.
+    bonus_dice are the sizes of dice rolled and added to the d20, such as Bless's 4."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
@@ -40,6 +41,7 @@ class AttackModifiers(base.lib.events.Event):
     armor_class: int
     advantage: list[str]
     disadvantage: list[str]
+    bonus_dice: list[int]
 
     def decider(self) -> base.lib.controller.Controller:
         return self.target.controller
@@ -124,7 +126,8 @@ class Damage(base.lib.events.Event):
 
 @dataclasses.dataclass(slots=True)
 class SavingThrowModifiers(base.lib.events.Event):
-    """A saving throw's modifiers are gathered, before the die is rolled. On the unit's board."""
+    """A saving throw's modifiers are gathered, before the die is rolled. On the unit's board.
+    bonus_dice are the sizes of dice rolled and added to the d20, such as Bless's 4."""
 
     unit: base.lib.unit.Unit
     ability: str
@@ -132,6 +135,7 @@ class SavingThrowModifiers(base.lib.events.Event):
     bonus: int
     advantage: list[str]
     disadvantage: list[str]
+    bonus_dice: list[int]
 
     def decider(self) -> base.lib.controller.Controller:
         return self.unit.controller
@@ -154,6 +158,18 @@ class SavingThrow(base.lib.events.Event):
     def succeeded(self) -> bool:
         """True if the die plus the bonus meets the dc."""
         return self.die + self.bonus >= self.dc
+
+
+@dataclasses.dataclass(frozen=True)
+class ConcentrationStart(base.lib.events.Event):
+    """A caster started concentrating on a spell, which ends any other spell it was concentrating
+    on. Published by the spell's effect, on the caster's board."""
+
+    caster: base.lib.unit.Unit
+    spell: str
+
+    def decider(self) -> base.lib.controller.Controller:
+        return self.caster.controller
 
 
 @dataclasses.dataclass(frozen=True)

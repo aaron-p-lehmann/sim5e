@@ -1,5 +1,5 @@
-"""Component tests of base/lib/effects.py: Shield, Uncanny Dodge and concentration on real
-attacks, with scripted dice and controller answers."""
+"""Component tests of base/lib/effects.py: Shield, Uncanny Dodge, concentration and Bless on
+real attacks and saving throws, with scripted dice and controller answers."""
 
 import pytest
 
@@ -12,6 +12,15 @@ import base.lib.unit
 import base.test.building
 
 pytestmark = [pytest.mark.effects]
+
+
+class HoldsConcentration(base.lib.effects.Concentration):
+    """A concentration spell with nothing of its own, so a test sees concentration alone."""
+
+    spell = "Hold Person"
+
+    def start_spell(self) -> None:
+        """Nothing to listen for beyond what ends it."""
 
 
 def new_fight(
@@ -110,11 +119,12 @@ def test_damage_calls_for_a_concentration_saving_throw(
     """9 damage makes the dc 10, against the target's +2: a roll of 8 keeps the spell, 7 ends it."""
     fight, log = new_fight([12, 6], target_rolls)
     attacker, target = fight.initiative
-    concentration = base.lib.effects.Concentration(target, "Hold Person")
+    concentration = HoldsConcentration(target)
     target.add_subscription(concentration)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     ended = [] if kept else ["ConcentrationEnd"]
     assert log.kind_names() == [
+        "ConcentrationStart",
         "AttackModifiers",
         "Attack",
         "DamageModifiers",
@@ -129,7 +139,7 @@ def test_a_saving_throw_stopped_at_the_nesting_limit_leaves_concentration_as_it_
     # The attack and its damage start at depth 0; the saving throw would be inside the damage
     fight, log = new_fight([12, 6], [], nesting_limit=1)
     attacker, target = fight.initiative
-    concentration = base.lib.effects.Concentration(target, "Hold Person")
+    concentration = HoldsConcentration(target)
     target.add_subscription(concentration)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Damage"
@@ -140,7 +150,7 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
     fight, log = new_fight([12, 6], [])
     attacker, target = fight.initiative
     target.stats.defenses.immunities.add("slashing")
-    target.add_subscription(base.lib.effects.Concentration(target, "Hold Person"))
+    target.add_subscription(HoldsConcentration(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Damage"
 
@@ -185,3 +195,48 @@ def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> 
     fight.start_turn(second)
     ordered = core.order_chooser(base.lib.event_kinds.TurnStart(second), listenings)
     assert [listening.subscription.owner for listening in ordered] == [second, third, first]
+
+
+def test_bless_adds_a_d4_to_a_blessed_attackers_roll() -> None:
+    """9 + 5 = 14 misses armor class 15; Bless's d4 of 1 makes it 15, which hits."""
+    fight, _ = new_fight([9, 1, 6], [])
+    attacker, target = fight.initiative
+    attacker.add_subscription(base.lib.effects.Bless(attacker, fight, [attacker]))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 9
+
+
+def test_bless_adds_nothing_to_an_attacker_it_didnt_bless() -> None:
+    """The target blessed only itself, so the attacker's 9 + 5 = 14 still misses."""
+    fight, log = new_fight([9], [])
+    attacker, target = fight.initiative
+    target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names()[-1] == "Miss"
+
+
+def test_bless_adds_a_d4_to_a_blessed_creatures_saving_throw() -> None:
+    """9 + 2 = 11 fails a dc 12 saving throw; Bless's d4 of 1 makes it 12, which succeeds."""
+    fight, _ = new_fight([], [9, 1])
+    _, target = fight.initiative
+    target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
+    saving_throw = target.saving_throw("dexterity", 12)
+    assert saving_throw is not None and saving_throw.succeeded()
+
+
+def test_starting_another_concentration_spell_ends_the_first_on_every_board() -> None:
+    """The target blesses the attacker, then concentrates on another spell: Bless ends, and its
+    listenings on both units' boards go with it."""
+    fight, log = new_fight([], [])
+    attacker, target = fight.initiative
+    bless = base.lib.effects.Bless(target, fight, [attacker])
+    target.add_subscription(bless)
+    target.add_subscription(HoldsConcentration(target))
+    assert log.kind_names() == ["ConcentrationStart", "ConcentrationStart", "ConcentrationEnd"]
+    assert bless not in target.subscriptions
+    assert not [
+        listening
+        for unit in (attacker, target)
+        for listening in unit.board.listenings
+        if listening.subscription is bless
+    ]
