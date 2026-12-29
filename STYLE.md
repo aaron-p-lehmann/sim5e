@@ -72,7 +72,8 @@ The first part holds for any language; the Python part adds what's specific to P
   usually points at code to fix: "if you think disabling the rule is a solution, you might have
   some bad code."
 - No autoformatter as a standing tool: "I don't like running autoformatters as a general thing."
-  One run to clean up existing code is fine.
+  An autoformatter can't make the judgment calls, like a one-line `if`, that are made by hand. One
+  run to clean up existing code is fine.
 
 ### Data files (JSON)
 
