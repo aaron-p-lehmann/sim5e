@@ -9,7 +9,7 @@ import dataclasses
 import base.lib.events
 
 
-@dataclasses.dataclass(slots=True, eq=False)
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class Controller:
     """The simulator's controller: it answers every choice itself, asking nobody."""
 
