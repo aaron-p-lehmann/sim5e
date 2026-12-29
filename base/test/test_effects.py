@@ -72,7 +72,7 @@ def test_shield_has_the_attacker_publish_a_missing_result_in_place_of_the_hit() 
         "Attack",
         "Miss",
     ]
-    replacement = log.entries[3].event
+    replacement = base.test.building.publications(log)[3].event
     assert isinstance(replacement, base.lib.event_kinds.Attack)
     assert (replacement.hits, replacement.armor_class, replacement.reason) == (False, 20, "Shield")
 

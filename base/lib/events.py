@@ -41,13 +41,54 @@ def rules_then_choices(  # pylint: disable=unused-argument
     return rules + choices
 
 
-class PublicationRecorder(typing.Protocol):
-    """Whatever the core tells of each publication, such as the event log."""
+class Recorder(typing.Protocol):
+    """Whatever the core tells of what happens on its boards, such as the event log: each
+    publication, each listening that starts or stops, and each time a listening hears an event.
+    Each method can read how deep events are nested from board.core.depth."""
 
     __slots__ = ()
 
-    def record(self, board: "Board", event: Event, depth: int) -> None:
-        """Note that event was published on board, depth events deep."""
+    def record_publication(self, board: "Board", event: Event) -> None:
+        """Note that event was published on board."""
+
+    def record_start(self, board: "Board", listening: Listening, is_held: bool) -> None:
+        """Note that listening started listening on board.
+
+        Arguments:
+            is_held: whether the board was delivering, so the listening waits until that delivery
+                ends before it hears anything.
+        """
+
+    def record_stop(self, board: "Board", listening: Listening) -> None:
+        """Note that listening stopped listening on board, whether or not it heard anything."""
+
+    def record_hearing(
+        self, board: "Board", listening: Listening, event: Event, goes_on: bool
+    ) -> None:
+        """Note that listening heard event on board.
+
+        Arguments:
+            goes_on: what the handler returned: whether the listening goes on listening.
+        """
+
+
+@dataclasses.dataclass(slots=True, eq=False)
+class NoRecorder(Recorder):
+    """The recorder of a core that keeps no log: it notes nothing."""
+
+    def record_publication(self, board: "Board", event: Event) -> None:
+        """Note nothing."""
+
+    def record_start(self, board: "Board", listening: Listening, is_held: bool) -> None:
+        """Note nothing."""
+
+    def record_stop(self, board: "Board", listening: Listening) -> None:
+        """Note nothing."""
+
+    def record_hearing(
+        self, board: "Board", listening: Listening, event: Event, goes_on: bool
+    ) -> None:
+        """Note nothing."""
 
 
 @dataclasses.dataclass(slots=True)
@@ -55,9 +96,9 @@ class EventCore:
     """What every board shares: who orders an event's listenings, how deep events are nested, and
     the boards themselves, by id.
 
-    depth is how many events are under way now, one inside another. recorder, when there is one,
-    is told of every publication on every board. boards holds each board by its id, and made
-    counts the boards made of each kind and name, so ids never repeat.
+    depth is how many events are under way now, one inside another. recorder is told of
+    everything that happens on every board; a NoRecorder notes nothing. boards holds each board
+    by its id, and made counts the boards made of each kind and name, so ids never repeat.
 
     There's no limit on nesting. A listening never hears an event while its own handler runs, and
     a listening added to a board mid-delivery waits until that delivery ends, so a chain of
@@ -65,7 +106,7 @@ class EventCore:
     """
 
     order_chooser: OrderChooser
-    recorder: PublicationRecorder | None = None
+    recorder: Recorder = dataclasses.field(default_factory=NoRecorder)
     depth: int = 0
     boards: dict[str, "Board"] = dataclasses.field(default_factory=dict, init=False)
     made: dict[str, int] = dataclasses.field(default_factory=dict, init=False)
@@ -121,6 +162,7 @@ class Board:
             self.held.append(listening)
         else:
             self.listenings.append(listening)
+        self.core.recorder.record_start(self, listening, bool(self.delivering))
 
     def stop_listening(self, listening: Listening) -> None:
         """Stop delivering events to the listening, or drop it if it's still held."""
@@ -128,6 +170,7 @@ class Board:
             self.held.remove(listening)
         else:
             self.listenings.remove(listening)
+        self.core.recorder.record_stop(self, listening)
 
     def deliver(self, event: Event) -> None:
         """Give the event to each listening for its kind, in the order the core's order chooser
@@ -163,6 +206,7 @@ class Board:
             goes_on = listening.handler(event)
         finally:
             self.handling.discard(listening)
+        self.core.recorder.record_hearing(self, listening, event, goes_on)
         if not goes_on and listening in self.listenings:
             listening.subscription.stop_hearing(self, listening)
 
@@ -177,8 +221,7 @@ class Publisher:
         """Deliver the event on the board, counting it as under way while it's delivered, so
         events its listeners publish count as nested inside it."""
         board.core.depth += 1
-        if board.core.recorder is not None:
-            board.core.recorder.record(board, event, board.core.depth)
+        board.core.recorder.record_publication(board, event)
         try:
             board.deliver(event)
         finally:

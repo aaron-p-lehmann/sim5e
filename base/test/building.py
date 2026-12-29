@@ -22,10 +22,12 @@ LONGSWORD = base.lib.attacks.Weapon(
 
 
 def new_core(
-    recorder: base.lib.events.PublicationRecorder | None = None,
+    recorder: base.lib.events.Recorder | None = None,
 ) -> base.lib.events.EventCore:
     """A core that orders listenings the way it does outside a fight, telling recorder, if
-    given, of every publication."""
+    given, of everything that happens on its boards."""
+    if recorder is None:
+        recorder = base.lib.events.NoRecorder()
     return base.lib.events.EventCore(base.lib.events.rules_then_choices, recorder)
 
 
@@ -51,13 +53,18 @@ def new_unit(
     )
 
 
+def publications(log: base.lib.event_log.EventLog) -> list[base.lib.event_log.Publication]:
+    """The log's publications, in order, leaving out listenings starting, stopping and hearing."""
+    return [entry for entry in log.entries if isinstance(entry, base.lib.event_log.Publication)]
+
+
 def kind_names(
     log: base.lib.event_log.EventLog, board: base.lib.events.Board | None = None
 ) -> list[str]:
-    """The name of each event's kind in log, in order: on one board, or on all of them, so a test
-    can compare the log with a list of names."""
+    """The name of each published event's kind in log, in order: on one board, or on all of them,
+    so a test can compare the log with a list of names."""
     return [
         type(entry.event).__name__
-        for entry in log.entries
+        for entry in publications(log)
         if board is None or entry.board_id == board.board_id
     ]

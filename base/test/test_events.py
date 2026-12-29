@@ -328,8 +328,44 @@ def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None
     owner = base.lib.events.Subscriber()
     owner.add_subscription(Bounce(owner, first, second, []))
     base.lib.events.Publisher().publish(first, Ping())
-    assert [(entry.board_id, entry.depth) for entry in log.entries] == [
+    assert [
+        (entry.board_id, entry.depth) for entry in base.test.building.publications(log)
+    ] == [
         ("test:first-1", 1),
         ("test:second-1", 2),
     ]
     assert base.test.building.kind_names(log, second) == ["Ping"]
+
+
+def test_the_log_records_listenings_starting_stopping_and_hearing() -> None:
+    """The log shows a subscription start, hear a Ping, start another that's held and stop it,
+    then stop itself, each with how deep events were."""
+    log = base.lib.event_log.EventLog()
+    board = base.test.building.new_core(log).new_board("test", "board")
+    owner = base.lib.events.Subscriber()
+    owner.add_subscription(AddsThenStops(owner, board, []))
+    base.lib.events.Publisher().publish(board, Ping())
+    assert [describe(entry) for entry in log.entries] == [
+        ("ListeningStart", 0, "AddsThenStops", "not held"),
+        ("Publication", 1, "", "Ping"),
+        ("ListeningStart", 1, "Hears", "held"),
+        ("ListeningStop", 1, "Hears", ""),
+        ("Hearing", 1, "AddsThenStops", "stops"),
+        ("ListeningStop", 1, "AddsThenStops", ""),
+    ]
+
+
+def describe(entry: base.lib.event_log.LogEntry) -> tuple[str, int, str, str]:
+    """The entry's kind, depth, subscription's class and what else it says, for comparing."""
+    match entry:
+        case base.lib.event_log.Publication():
+            description = ("", type(entry.event).__name__)
+        case base.lib.event_log.ListeningStart():
+            held = "held" if entry.is_held else "not held"
+            description = (type(entry.subscription).__name__, held)
+        case base.lib.event_log.ListeningStop():
+            description = (type(entry.subscription).__name__, "")
+        case base.lib.event_log.Hearing():
+            goes_on = "goes on" if entry.goes_on else "stops"
+            description = (type(entry.subscription).__name__, goes_on)
+    return (type(entry).__name__, entry.depth, *description)
