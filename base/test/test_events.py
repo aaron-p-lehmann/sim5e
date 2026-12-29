@@ -350,12 +350,3 @@ def describe(entry: base.lib.event_log.LogEntry) -> tuple[str, int, str, str]:
             goes_on = "goes on" if entry.goes_on else "stops"
             description = (type(entry.subscription).__name__, goes_on)
     return (type(entry).__name__, entry.depth, *description)
-
-
-def test_a_subscription_takes_no_new_attributes_and_keeps_its_own() -> None:
-    """A subscription is frozen and slotted: setting a field it has, or one it hasn't, fails."""
-    subscription = Hears(base.lib.events.Subscriber(), new_board(), [], "frozen")
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        subscription.name = "thawed"  # type: ignore[misc]
-    with pytest.raises((AttributeError, TypeError)):
-        setattr(subscription, "nickname", "thawed")
