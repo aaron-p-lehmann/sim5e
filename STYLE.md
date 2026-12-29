@@ -83,7 +83,8 @@ The first part holds for any language; the Python part adds what's specific to P
   and z apart is like splitting a number's whole and decimal parts. A short array isn't kept on one
   line just for being short.
 - Don't bake in what should be passed in when the code runs (in this repo: a fight doesn't fix the
-  party's level or members).
+  party's level or members), so one file serves every run, and a run can be changed without
+  editing code.
 - A field that belongs to every object of a kind is required in that kind's schema, rather than
   being optional, and its default, even a sentinel meaning "not set", goes in the base data files.
   All defaults live in one place.
