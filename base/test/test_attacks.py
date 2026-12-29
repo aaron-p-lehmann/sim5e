@@ -208,9 +208,8 @@ def sneak_attack_with_flame_tongue_rapier(
 
 
 def event_values(event: base.lib.events.Event) -> str:
-    """The values an attack's event carries, written out for a test to compare. The log keeps the
-    event itself, so a list the event carries shows what was gathered into it by the end of the
-    attack, not only what it held when it was published. Units are given by name."""
+    """The values an attack's event carries, written out for a test to compare. Units are given by
+    name."""
     match event:
         case base.lib.event_kinds.AttackModifiers():
             result = (
@@ -276,8 +275,9 @@ def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_tot
     assert entries == RAPIER_HIT_ENTRIES + [
         ("Publication", "unit:target-1", 1, "", "Damage"),
     ]
+    # The log copies each event as it's published, before Sneak Attack adds its dice
     assert values == RAPIER_HIT_VALUES + [
-        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
         "rogue to target, caused by Attack: 17 piercing, 7 fire; total 24",
     ]
 
@@ -296,9 +296,10 @@ def test_resistance_halves_one_type_and_uncanny_dodge_the_whole_hit() -> None:
         ("Hearing", "unit:target-1", 1, "Reaction", "DamageModifiers, stops"),
         ("Publication", "unit:target-1", 1, "", "Damage"),
     ]
+    # The log copies each event as it's published, before Sneak Attack adds its dice and
+    # Uncanny Dodge halves the hit
     assert values == RAPIER_HIT_VALUES + [
-        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
-        "whole hit changes ['Uncanny Dodge']",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
         "rogue to target, caused by Attack: 17 piercing, 7/2 fire; total 10",
     ]
 

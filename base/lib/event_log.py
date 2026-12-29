@@ -1,11 +1,42 @@
 """The event log: everything that happens on the boards of one core, in the order it happens
 (base/docs/design/events.md, section 5): each publication, each subscription that starts or stops
 listening, and each time one hears an event. The core tells the log; the log listens to
-nothing."""
+nothing. A publication's entry holds a copy of the event as it was published, because rules go
+on gathering into the event's lists after that."""
 
 import dataclasses
+import typing
 
 import base.lib.events
+
+
+def copy_values[Value](value: Value) -> Value:
+    """A copy of value as it is now, so later changes to the original don't show in it. Lists,
+    dictionaries, sets and dataclasses are copied all the way down; a subscriber, such as a unit,
+    is the same subscriber, because an event only names it. Anything else is kept as it is, since
+    the rest an event carries (numbers, strings, fractions, classes) doesn't change."""
+    result: object
+    match value:
+        case base.lib.events.Subscriber():
+            result = value
+        case list():
+            result = [copy_values(item) for item in value]
+        case dict():
+            result = {key: copy_values(item) for key, item in value.items()}
+        case set():
+            result = {copy_values(item) for item in value}
+        case _ if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            result = dataclasses.replace(
+                value,
+                **{
+                    field.name: copy_values(getattr(value, field.name))
+                    for field in dataclasses.fields(value)
+                    if field.init
+                },
+            )
+        case _:
+            result = value
+    return typing.cast(Value, result)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -63,8 +94,8 @@ class EventLog(base.lib.events.Recorder):
     def record_publication(
         self, board: base.lib.events.Board, event: base.lib.events.Event
     ) -> None:
-        """Add the publication to the log."""
-        self.entries.append(Publication(board.board_id, board.core.depth, event))
+        """Add the publication to the log, with a copy of the event as it is now."""
+        self.entries.append(Publication(board.board_id, board.core.depth, copy_values(event)))
 
     def record_start(
         self, board: base.lib.events.Board, listening: base.lib.events.Listening, is_held: bool
