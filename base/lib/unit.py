@@ -62,15 +62,15 @@ class Unit(base.lib.events.Subscriber):
         target: Unit,
         to_hit_attack: base.lib.attacks.ToHitAttack,
     ) -> None:
-        """Attack target with to_hit_attack: gather the modifiers on this unit's board, roll,
-        adjudicate on this unit's board and then the target's, publish the outcome once, then deal
-        the damage or miss.
+        """Attack target with to_hit_attack: gather the modifiers on this unit's board and then the
+        target's, roll, adjudicate on this unit's board and then the target's, publish the outcome
+        once, then deal the damage or miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
             target: who is attacked. Its armor class starts the adjudication, and its board
-                carries the adjudication, the outcome and the damage, so its own rules (Shield)
-                hear them.
+                carries the modifiers, the adjudication, the outcome and the damage, so its own
+                rules (Dodge, Shield) hear them.
             to_hit_attack: what the attack is made with. Its attack bonus starts the gathering,
                 and its damage starts the damage's gathering, which rules (Sneak Attack) can add
                 to.
@@ -80,6 +80,7 @@ class Unit(base.lib.events.Subscriber):
             self, target, to_hit_attack, fight.rules, gathering
         )
         self.board.publish(modifiers)
+        target.board.publish(modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         adjudication = base.lib.event_kinds.AttackAdjudication(
             modifiers,

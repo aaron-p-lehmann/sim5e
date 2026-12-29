@@ -99,6 +99,42 @@ def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> Non
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class GivesDisadvantageWhenAttacked(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like the Dodge action: attacks against its owner have disadvantage. The attack's
+    modifiers are gathered on the target's board too, before the die is rolled, so it listens on
+    its owner's board."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+
+    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
+        """Give an attack against the owner disadvantage, and go on listening."""
+        if event.target is self.owner:
+            event.roll.disadvantage.append("dodging")
+        return True
+
+
+def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
+    """With disadvantage the attacker rolls 12 and 3 and takes the 3: 3 + 5 = 8 misses armor
+    class 15."""
+    fight, log = new_fight([12, 3])
+    attacker, target = fight.initiative
+    target.add_subscription(GivesDisadvantageWhenAttacked(target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.MISS_EVENTS
+
+
+def test_a_rule_on_the_targets_side_ignores_its_owners_own_attacks() -> None:
+    """The owner's attack's modifiers are gathered on its own board too, but the rule only
+    guards its owner: the attacker's 12 + 5 = 17 hits armor class 15 for 6 + 3."""
+    fight, _ = new_fight([12, 6])
+    attacker, target = fight.initiative
+    attacker.add_subscription(GivesDisadvantageWhenAttacked(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 9
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class RaisesArmorClassAgainstAHit(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A rule like Shield: when an attack against its owner would hit as things stand, it adds
     5 to the owner's armor class. It keeps the 5 it added in added, so a test can see whether it
@@ -141,7 +177,7 @@ def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
     target.add_subscription(RaisesArmorClassAgainstAHit(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.MISS_EVENTS
-    attack = log.publications()[3].event
+    attack = log.publications()[4].event
     assert isinstance(attack, base.lib.event_kinds.Attack)
     assert (attack.hits, attack.armor_class) == (False, 20)
 
@@ -301,6 +337,7 @@ def event_values(event: base.lib.events.Event) -> str:
 # damage's modifiers, which Sneak Attack hears and goes on listening for
 RAPIER_HIT_ENTRIES: list[Entry] = [
     ("Publication", "unit:rogue-1", 1, "", "AttackModifiers"),
+    ("Publication", "unit:target-1", 1, "", "AttackModifiers"),
     ("Publication", "unit:rogue-1", 1, "", "AttackAdjudication"),
     ("Publication", "unit:target-1", 1, "", "AttackAdjudication"),
     ("Publication", "unit:target-1", 1, "", "Attack"),
@@ -311,6 +348,7 @@ RAPIER_HIT_ENTRIES: list[Entry] = [
 # The values of the events every flame tongue rapier hit starts with: a 12 on the die, plus 5,
 # against armor class 15
 RAPIER_HIT_VALUES = [
+    "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
     "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",

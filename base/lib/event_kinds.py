@@ -33,8 +33,10 @@ class TurnStart(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class AttackModifiers(base.lib.events.Event):
-    """An attack's modifiers are gathered, before the die is rolled. On the attacker's own
-    board, where its rules (Bless, Pack Tactics) add to roll."""
+    """An attack's modifiers are gathered, before the die is rolled. On the attacker's board,
+    where its rules (Bless, Pack Tactics) add to roll, then the target's (Dodge, prone). A rule on
+    the target's side checks that its owner is the target, since the attacker's board hears this
+    too."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit

@@ -267,12 +267,13 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 
 ### Attacks
 
-- `attack_modifiers`: attacker, target, the to-hit attack used (melee or ranged, weapon or spell), the
-  attack rules, and the roll's modifiers being gathered. On the attacker's board, then the
-  target's. Gathers the attack's bonus (ability, proficiency, a magic weapon), advantage and
-  disadvantage (prone, blinded, invisible, Dodge, Pack Tactics, a ranged attack with an enemy next
-  to you, long range), and dice rolled with the d20 (Bless). (The code so far publishes it on the
-  attacker's board only; the target's comes with the first rule that needs it.)
+- `attack_modifiers`: attacker, target, the to-hit attack used (melee or ranged, weapon or
+  spell), the attack rules, and the roll's modifiers being gathered. On the attacker's board, then
+  the target's, since advantage decides how many d20s are rolled. Gathers the attack's bonus
+  (ability, proficiency, a magic weapon), advantage and disadvantage (prone, blinded, invisible,
+  Dodge, Pack Tactics, a ranged attack with an enemy next to you, long range), and dice rolled
+  with the d20 (Bless). A rule on the target's side checks that its owner is the target, since
+  the attacker's board hears this too.
 - `attack_adjudication`: the d20 has been rolled, keeping the die itself as well as the total, and
   the outcome is being worked out. On the attacker's board, then the target's. Dice added after
   seeing the die (Bardic Inspiration, Lucky, Precision Attack); armor class bonuses (Shield, cast
