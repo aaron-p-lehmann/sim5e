@@ -166,6 +166,43 @@ lets no other key in.
 A character's file is then mostly stacks: Iver(Character) lists his species and his levels, each
 an object inheriting its file.
 
+### Fields of the mixins (proposed)
+
+What each mixin adds. Each field is required, and its default lives in the mixin that adds it
+(section 2). Field names can all change.
+
+- **Unit**: `name`; `species` (an array of species objects); `ability_scores` (the six);
+  `armor_class`; `speeds` (walking, flying, swimming, climbing, burrowing, in feet); `senses`;
+  `saving_throw_proficiencies`; `skill_proficiencies`; `resistances`, `vulnerabilities`,
+  `immunities`, `condition_immunities`; `languages`; `abilities` (an array of abilities);
+  `makes_death_saves`; `controller`.
+- **Character**: `levels` (an array of level objects, in the order taken).
+- **Level**: `class_name`; `choices` (what was chosen at this level); `abilities_by_level`.
+  ProficiencyBonus adds `proficiency_bonus_by_level`, by character level. ASI adds
+  `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8, 12, 16 and 19, and a
+  fighter's file adds 6 and 14.
+- **Hit dice**: `hit_die`, the die's size.
+- **FullCaster and HalfCaster**: `spell_slots_by_level` (the slots of each spell level, by class
+  level) and `caster_level_share` (1 for full casters, one half for half casters), which is how
+  multiclassing adds up spell slots. The class file gives its own `spellcasting_ability`.
+- **Armor and weapon proficiencies**: `armor_proficiencies` and `weapon_proficiencies`, each a list.
+  Lists join, so a Barbarian's list is everything its mixins give. Each armor and weapon is a data
+  file of its own (its armor class or damage, its properties), which these lists name.
+- **Classes**: `saving_throw_proficiencies` (the two the class gives at first level),
+  `skill_choices` (how many skills, picked from which list), and `abilities_by_level`.
+- **Subclasses**: nothing of their own beyond the class's fields. A subclass inherits its class, and
+  `abilities_by_level` merges level by level with its lists joined, so Berserker's level 3 holds
+  the barbarian's level 3 abilities and Frenzy. A level that picks the subclass inherits the
+  subclass's file, and it still counts as a barbarian level, because Berserker is a Barbarian.
+- **Sizes**: `size` and `space_feet` (how many feet across the unit takes up).
+- **Creature types**: `creature_type`, and what all of that type share, such as `speeds`.
+- **Species**: `ability_score_increases`, `languages` and `abilities_by_level`.
+- **Ability**: `name`, `improvements_by_level`, `uses` (how many, and whether they come back on a
+  short rest, a long rest or not at all) and `rules` (section 5). ReactionAbility adds `spends`
+  (the reaction). AttackAbility adds `attack_ability_score` (strength, dexterity or a spellcasting
+  ability) and `damage` (a list of damage parts). MeleeAbility adds `reach_feet`. RangedAbility
+  adds `normal_range_feet` and `long_range_feet`.
+
 ## 5. How a rule is written
 
 A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
