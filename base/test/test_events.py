@@ -280,8 +280,8 @@ def test_boards_get_ids_that_never_repeat_and_can_be_looked_up() -> None:
 
 
 def test_removing_a_board_stops_its_listenings_and_drops_it() -> None:
-    """A subscription listening on a removed board stops hearing it, and keeps its other
-    listenings."""
+    """Both subscriptions hear their boards until one board is removed; then the one listening on
+    it stops hearing it, and the other keeps its listening."""
     board = new_board()
     other_board = board.core.new_board("test", "other")
     owner = base.lib.events.Subscriber()
@@ -290,6 +290,11 @@ def test_removing_a_board_stops_its_listenings_and_drops_it() -> None:
     kept = Hears(owner, other_board, heard, "kept")
     owner.add_subscription(gone)
     owner.add_subscription(kept)
+    board.publish(Ping())
+    other_board.publish(Ping())
+    assert heard == ["gone", "kept"]
+    assert board.core.board(board.board_id) is board
+    heard.clear()
     board.core.remove_board(board)
     other_board.publish(Ping())
     assert heard == ["kept"]
