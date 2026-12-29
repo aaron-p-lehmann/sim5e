@@ -141,7 +141,8 @@ The first part holds for any language; the Python part adds what's specific to P
 
 ## Python
 
-- The code conforms to PEP 8.
+- The code conforms to PEP 8, so the code reads like other Python, and because PEP 8 leads to
+  well-thought-out code.
 - flake8 and pylint, both at 100 characters, run by tox (`tox -e lint`).
 - A method's first parameter is `self`: "self. Always self."
 - When a lookup usually succeeds, try it and handle the exception (`try`/`except`) rather than
