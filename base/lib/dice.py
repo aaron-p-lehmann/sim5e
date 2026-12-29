@@ -10,9 +10,10 @@ import base.lib.events
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class RollModifiers:
-    """What's gathered for a d20 roll (an attack roll or a saving throw) before it's made. Rules
-    append to the lists while the modifiers event is published; nothing changes them after.
+class RollGathering:
+    """The lists rules gather a d20 roll's modifiers into (an attack roll or a saving throw),
+    while its modifiers event is published. Once that's done, the roller makes RollModifiers from
+    them, and only that goes on.
 
     bonuses: added to the d20. The first is the roll's own, such as a weapon's attack bonus or a
         saving throw bonus; rules append theirs after it. A rule with a die of its own, like
@@ -25,9 +26,31 @@ class RollModifiers:
     advantage: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
     disadvantage: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
 
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class RollModifiers:
+    """A d20 roll's modifiers as gathered, fixed: what the die is rolled with and what the
+    adjudication adds to it. The fields are RollGathering's, as tuples."""
+
+    bonuses: tuple[int, ...]
+    advantage: tuple[base.lib.events.Subscription[base.lib.events.Subscriber], ...]
+    disadvantage: tuple[base.lib.events.Subscription[base.lib.events.Subscriber], ...]
+
+    @classmethod
+    def gathered(cls, gathering: RollGathering) -> RollModifiers:
+        """The modifiers rules gathered into these lists, copied so nothing changes them after."""
+        return cls(
+            tuple(gathering.bonuses), tuple(gathering.advantage), tuple(gathering.disadvantage)
+        )
+
     def bonus(self) -> int:
         """Every bonus gathered, added up."""
         return sum(self.bonuses)
+
+    def roll_d20(self, dice: Dice) -> int:
+        """The d20 rolled with these dice, with advantage if anything gave it and disadvantage if
+        anything gave that."""
+        return dice.roll_d20(bool(self.advantage), bool(self.disadvantage))
 
 
 class Dice(abc.ABC):

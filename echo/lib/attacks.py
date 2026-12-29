@@ -5,6 +5,7 @@ import dataclasses
 import typing
 
 import base.lib.attacks
+import base.lib.dice
 
 if typing.TYPE_CHECKING:
     import base.lib.event_kinds
@@ -55,8 +56,8 @@ class ConfirmedAttackRules(base.lib.attacks.AttackRules):
         """
         first = attack.adjudication.modifiers
         defense = attacker.gather_attack_modifiers(first.target, first.to_hit_attack, self, True)
-        roll = defense.attack.roll
-        die = attacker.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
+        roll = base.lib.dice.RollModifiers.gathered(defense.attack.roll)
+        die = roll.roll_d20(attacker.dice)
         total = die + roll.bonus()
         armor_class = first.target.stats.armor_class + sum(defense.armor_class_bonuses)
         return self.hits(die, total - armor_class)

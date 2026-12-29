@@ -43,7 +43,7 @@ class AttackModifiers(base.lib.events.Event):
     target: base.lib.unit.Unit
     to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
-    roll: base.lib.dice.RollModifiers
+    roll: base.lib.dice.RollGathering
     confirming: bool
 
 
@@ -69,14 +69,14 @@ class AttackAdjudication(base.lib.events.Event):
     modifiers: AttackModifiers
     defense: DefenseModifiers
     die: int
-    bonus: int
+    roll: base.lib.dice.RollModifiers
     armor_class: int
     added: list[int]
     armor_class_bonuses: list[int]
 
     def total(self) -> int:
-        """The die, the bonus gathered before the roll, and what was added after it."""
-        return self.die + self.bonus + sum(self.added)
+        """The die, the bonuses gathered before the roll, and what was added after it."""
+        return self.die + self.roll.bonus() + sum(self.added)
 
     def total_armor_class(self) -> int:
         """The target's armor class with every bonus added so far."""
@@ -151,7 +151,7 @@ class SavingThrowModifiers(base.lib.events.Event):
     unit: base.lib.unit.Unit
     ability: str
     dc: int
-    roll: base.lib.dice.RollModifiers
+    roll: base.lib.dice.RollGathering
 
 
 @dataclasses.dataclass(frozen=True)
@@ -162,12 +162,12 @@ class SavingThrowAdjudication(base.lib.events.Event):
 
     modifiers: SavingThrowModifiers
     die: int
-    bonus: int
+    roll: base.lib.dice.RollModifiers
     added: list[int]
 
     def total(self) -> int:
-        """The die, the bonus gathered before the roll, and what was added after it."""
-        return self.die + self.bonus + sum(self.added)
+        """The die, the bonuses gathered before the roll, and what was added after it."""
+        return self.die + self.roll.bonus() + sum(self.added)
 
 
 @dataclasses.dataclass(frozen=True)

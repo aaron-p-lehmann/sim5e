@@ -77,12 +77,13 @@ class Unit(base.lib.events.Subscriber):
         """
         defense = self.gather_attack_modifiers(target, to_hit_attack, fight.rules, False)
         modifiers = defense.attack
-        die = self.dice.roll_d20(bool(modifiers.roll.advantage), bool(modifiers.roll.disadvantage))
+        roll = base.lib.dice.RollModifiers.gathered(modifiers.roll)
+        die = roll.roll_d20(self.dice)
         adjudication = base.lib.event_kinds.AttackAdjudication(
             modifiers,
             defense,
             die,
-            modifiers.roll.bonus(),
+            roll,
             target.stats.armor_class + sum(defense.armor_class_bonuses),
             [],
             [],
@@ -120,7 +121,7 @@ class Unit(base.lib.events.Subscriber):
             confirming: whether this is a second roll that confirms the first, as a campaign's
                 rules may call for, so rules that care can tell.
         """
-        gathering = base.lib.dice.RollModifiers([to_hit_attack.attack_bonus], [], [])
+        gathering = base.lib.dice.RollGathering([to_hit_attack.attack_bonus], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, to_hit_attack, rules, gathering, confirming
         )
@@ -167,15 +168,14 @@ class Unit(base.lib.events.Subscriber):
         """Make a saving throw: gather the modifiers, roll, adjudicate, then publish the outcome,
         which rules on a failure can turn into a success. Returns the outcome; is_success() on it
         says whether the throw stands as a success."""
-        gathering = base.lib.dice.RollModifiers(
+        gathering = base.lib.dice.RollGathering(
             [self.stats.saving_throw_bonuses[ability]], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
         self.board.publish(modifiers)
-        die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
-        adjudication = base.lib.event_kinds.SavingThrowAdjudication(
-            modifiers, die, gathering.bonus(), []
-        )
+        roll = base.lib.dice.RollModifiers.gathered(gathering)
+        die = roll.roll_d20(self.dice)
+        adjudication = base.lib.event_kinds.SavingThrowAdjudication(modifiers, die, roll, [])
         self.board.publish(adjudication)
         saving_throw = base.lib.event_kinds.SavingThrow(
             adjudication, adjudication.total(), adjudication.total() >= dc, []

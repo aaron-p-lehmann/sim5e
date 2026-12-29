@@ -1,6 +1,7 @@
 """Tests of base/lib/attacks.py's rules, and of a unit's attacks and saving throws through their
 events: modifiers, adjudication, outcome."""
 
+import collections.abc
 import dataclasses
 
 import pytest
@@ -110,7 +111,7 @@ def test_a_rule_rolls_its_own_die_into_the_bonus_before_the_roll() -> None:
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     adjudication = log.publications()[2].event
     assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
-    assert (adjudication.die, adjudication.bonus) == (7, 8)
+    assert (adjudication.die, adjudication.roll.bonus()) == (7, 8)
     assert target.hit_points.current == 20 - 9
 
 
@@ -169,7 +170,7 @@ def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     adjudication = log.publications()[2].event
     assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
-    assert adjudication.modifiers.roll.disadvantage == [dodging]
+    assert adjudication.roll.disadvantage == (dodging,)
     assert log.kind_names() == base.test.building.MISS_EVENTS
 
 
@@ -345,7 +346,7 @@ def sneak_attack_with_flame_tongue_rapier(
 
 
 def source_names(
-    sources: list[base.lib.events.Subscription[base.lib.events.Subscriber]],
+    sources: collections.abc.Sequence[base.lib.events.Subscription[base.lib.events.Subscriber]],
 ) -> list[str]:
     """The kinds of subscription that gave a roll advantage or disadvantage, for a test to read."""
     return [type(source).__name__ for source in sources]
@@ -358,7 +359,7 @@ def event_values(event: base.lib.events.Event) -> str:
         case base.lib.event_kinds.AttackModifiers():
             result = (
                 f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
-                f"{event.to_hit_attack.name}: bonus {event.roll.bonus()}, advantage "
+                f"{event.to_hit_attack.name}: bonus {sum(event.roll.bonuses)}, advantage "
                 f"{source_names(event.roll.advantage)}, disadvantage "
                 f"{source_names(event.roll.disadvantage)}"
             )
@@ -366,7 +367,7 @@ def event_values(event: base.lib.events.Event) -> str:
             result = f"defense: armor class bonuses {event.armor_class_bonuses}"
         case base.lib.event_kinds.AttackAdjudication():
             result = (
-                f"die {event.die}, bonus {event.bonus}, added {event.added}, armor class "
+                f"die {event.die}, bonus {event.roll.bonus()}, added {event.added}, armor class "
                 f"{event.armor_class}, armor class bonuses {event.armor_class_bonuses}"
             )
         case base.lib.event_kinds.Attack():
