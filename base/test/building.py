@@ -91,8 +91,3 @@ class TestRecorder(base.lib.event_log.EventLog):
             for entry in self.publications()
             if board is None or entry.board_id == board.board_id
         ]
-
-
-@dataclasses.dataclass(slots=True, eq=False)
-class Publishes(base.lib.events.Publisher):
-    """A publisher and nothing else, for tests that publish events themselves."""

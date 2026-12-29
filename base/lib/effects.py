@@ -119,7 +119,7 @@ class UncannyDodge(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Concentration(base.lib.events.Subscription[base.lib.unit.Unit], base.lib.events.Publisher):
+class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A spell its caster (the owner) concentrates on. Taking damage calls for a Constitution
     saving throw (dc 10, or half the damage if that's more), and failing it ends the spell; so
     does the caster starting to concentrate on another spell. Each concentration spell builds on
@@ -132,9 +132,7 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit], base.lib.e
         """Say on the caster's board that it's concentrating on this spell, which ends any other
         it was concentrating on, then listen for what ends this one and start the spell's own
         listenings."""
-        self.publish(
-            self.owner.board, base.lib.event_kinds.ConcentrationStart(self.owner, self.spell)
-        )
+        self.owner.board.publish(base.lib.event_kinds.ConcentrationStart(self.owner, self.spell))
         self.listen(self.owner.board, base.lib.event_kinds.Damage, self.damage)
         self.listen(
             self.owner.board, base.lib.event_kinds.ConcentrationStart, self.concentration_start
@@ -165,10 +163,8 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit], base.lib.e
 
     def end(self, reason: str) -> None:
         """End the spell: say so on the caster's board, then stop every listening."""
-        self.publish(
-            self.owner.board,
-            base.lib.event_kinds.ConcentrationEnd(self.owner, self.spell, reason),
-        )
+        ended = base.lib.event_kinds.ConcentrationEnd(self.owner, self.spell, reason)
+        self.owner.board.publish(ended)
         self.stop()
 
 

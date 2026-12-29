@@ -41,7 +41,7 @@ class HitPoints:
 
 
 @dataclasses.dataclass(slots=True, eq=False)
-class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
+class Unit(base.lib.events.Subscriber):
     """A creature: its stats, its hit points and reaction now, its own board, and the controller
     and dice it answers and rolls with. core is only for making its board."""
 
@@ -76,7 +76,7 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, weapon, fight.rules, gathering
         )
-        self.publish(self.board, modifiers)
+        self.board.publish(modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         adjudication = base.lib.event_kinds.AttackAdjudication(
             modifiers,
@@ -86,20 +86,20 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             [],
             [],
         )
-        self.publish(self.board, adjudication)
-        self.publish(target.board, adjudication)
+        self.board.publish(adjudication)
+        target.board.publish(adjudication)
         attack = base.lib.event_kinds.Attack(
             adjudication,
             adjudication.total(),
             adjudication.total_armor_class(),
             adjudication.is_hit(),
         )
-        self.publish(target.board, attack)
+        target.board.publish(attack)
         if attack.hits:
             self.deal_damage(target, attack, weapon.damage, fight.rules.is_critical(die))
         else:
             miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
-            self.publish(target.board, miss)
+            target.board.publish(miss)
 
     def deal_damage(
         self,
@@ -125,13 +125,13 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         modifiers = base.lib.event_kinds.DamageModifiers(
             self, target, cause, critical, list(parts), changes
         )
-        self.publish(target.board, modifiers)
+        target.board.publish(modifiers)
         settled = base.lib.damage.settle(
             modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
         )
         damage = base.lib.event_kinds.Damage(self, target, cause, settled)
         target.hit_points.lose(damage.total())
-        self.publish(target.board, damage)
+        target.board.publish(damage)
 
     def roll_bonus_dice(self, sizes: list[int]) -> int:
         """The total of one die of each of these sizes, rolled after the d20 (Bless's d4)."""
@@ -145,14 +145,14 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             self.stats.saving_throw_bonuses[ability], [], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
-        self.publish(self.board, modifiers)
+        self.board.publish(modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         adjudication = base.lib.event_kinds.SavingThrowAdjudication(
             modifiers, die, gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice), []
         )
-        self.publish(self.board, adjudication)
+        self.board.publish(adjudication)
         saving_throw = base.lib.event_kinds.SavingThrow(
             adjudication, adjudication.total(), adjudication.total() >= dc, []
         )
-        self.publish(self.board, saving_throw)
+        self.board.publish(saving_throw)
         return saving_throw

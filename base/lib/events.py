@@ -179,6 +179,16 @@ class Board:
             self.listenings.remove(listening)
         self.core.recorder.record_stop(self, listening)
 
+    def publish(self, event: Event) -> None:
+        """Deliver the event here, counting it as under way while it's delivered, so events its
+        listeners publish count as nested inside it."""
+        self.core.depth += 1
+        self.core.recorder.record_publication(self, event)
+        try:
+            self.deliver(event)
+        finally:
+            self.core.depth -= 1
+
     def deliver(self, event: Event) -> None:
         """Give the event to each listening for its kind, in the order the core's order chooser
         picks.
@@ -216,24 +226,6 @@ class Board:
         self.core.recorder.record_hearing(self, listening, event, goes_on)
         if not goes_on and listening in self.listenings:
             listening.subscription.stop_hearing(self, listening)
-
-
-class Publisher(typing.Protocol):
-    """Something that publishes events: a unit, a fight, a room, the clock or an effect. A role
-    rather than a thing with state of its own, so a Protocol that each publisher names as a base,
-    frozen (an effect) or not (a unit)."""
-
-    __slots__ = ()
-
-    def publish(self, board: Board, event: Event) -> None:
-        """Deliver the event on the board, counting it as under way while it's delivered, so
-        events its listeners publish count as nested inside it."""
-        board.core.depth += 1
-        board.core.recorder.record_publication(board, event)
-        try:
-            board.deliver(event)
-        finally:
-            board.core.depth -= 1
 
 
 @dataclasses.dataclass(slots=True, eq=False)

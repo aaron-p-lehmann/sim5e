@@ -10,7 +10,7 @@ import base.lib.unit
 
 
 @dataclasses.dataclass(slots=True, eq=False)
-class Fight(base.lib.events.Publisher):
+class Fight:
     """A fight: its board, its attack rules and its units in initiative order. core is shared
     with every board in the fight; a turn's start makes the fight its order chooser."""
 
@@ -36,13 +36,13 @@ class Fight(base.lib.events.Publisher):
         """
         self.initiative.insert(place, unit)
         unit.add_subscription(ReactionRecovery(unit))
-        self.publish(self.board, base.lib.event_kinds.UnitJoin(unit))
+        self.board.publish(base.lib.event_kinds.UnitJoin(unit))
 
     def start_turn(self, unit: base.lib.unit.Unit) -> None:
         """Start unit's turn: from now on its controller orders things that happen at once."""
         self.turn = unit
         self.core.order_chooser = self.order_this_turn
-        self.publish(unit.board, base.lib.event_kinds.TurnStart(unit))
+        unit.board.publish(base.lib.event_kinds.TurnStart(unit))
 
     def order_this_turn(
         self, event: base.lib.events.Event, listenings: list[base.lib.events.Listening]
