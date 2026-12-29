@@ -14,8 +14,24 @@ BOOK_RULES = base.lib.attacks.AttackRules(
     ties_hit=True, critical_from=20, natural_one_misses=True, critical_fumbles=False
 )
 
-# What a hit publishes, in order: the attack's three events, then the damage's two
-HIT_EVENTS = ["AttackModifiers", "AttackRoll", "Attack", "DamageModifiers", "Damage"]
+# What a hit publishes, in order: the attack's modifiers, its adjudication on the attacker's
+# board and then the target's, its outcome, then the damage's two events
+HIT_EVENTS = [
+    "AttackModifiers",
+    "AttackAdjudication",
+    "AttackAdjudication",
+    "Attack",
+    "DamageModifiers",
+    "Damage",
+]
+# What a miss publishes, in order: the same attack events, then the Miss
+MISS_EVENTS = [
+    "AttackModifiers",
+    "AttackAdjudication",
+    "AttackAdjudication",
+    "Attack",
+    "Miss",
+]
 
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.Weapon(

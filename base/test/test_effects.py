@@ -59,23 +59,28 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     ]
 
 
-def test_shield_has_the_attacker_publish_a_missing_result_in_place_of_the_hit() -> None:
-    """The hit is published, then the attacker's replacement against armor class 20, which
-    misses and is the result the attack goes on with."""
+def test_shield_raises_the_armor_class_in_the_adjudication_and_the_attack_is_settled_once() -> None:
+    """Shield adds 5 during the adjudication, so the one Attack published is the miss against
+    armor class 20."""
     fight, log = new_fight([12], [])
     attacker, target = fight.initiative
     target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == [
-        "AttackModifiers",
-        "AttackRoll",
-        "Attack",
-        "Attack",
-        "Miss",
-    ]
-    replacement = log.publications()[3].event
-    assert isinstance(replacement, base.lib.event_kinds.Attack)
-    assert (replacement.hits, replacement.armor_class, replacement.reason) == (False, 20, "Shield")
+    assert log.kind_names() == base.test.building.MISS_EVENTS
+    attack = log.publications()[3].event
+    assert isinstance(attack, base.lib.event_kinds.Attack)
+    assert (attack.hits, attack.armor_class) == (False, 20)
+
+
+def test_shield_ignores_the_casters_own_attacks() -> None:
+    """The caster's attack is adjudicated on its own board too, but Shield only guards the
+    caster: 12 + 5 = 17 still hits armor class 15."""
+    fight, _ = new_fight([12, 6], [])
+    attacker, target = fight.initiative
+    attacker.add_subscription(base.lib.effects.ShieldReaction(attacker, True))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert attacker.reaction_available
+    assert target.hit_points.current == 20 - 9
 
 
 @pytest.mark.parametrize("attacker_rolls", [[20, 6, 2], [18, 6]])
@@ -135,7 +140,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
     target.add_subscription(concentration)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     ended = [] if kept else ["ConcentrationEnd"]
-    saving_throw = ["SavingThrowModifiers", "SavingThrowRoll", "SavingThrow"]
+    saving_throw = ["SavingThrowModifiers", "SavingThrowAdjudication", "SavingThrow"]
     assert log.kind_names() == (
         ["ConcentrationStart"] + base.test.building.HIT_EVENTS + saving_throw + ended
     )
@@ -196,7 +201,7 @@ def test_bless_adds_a_d4_to_a_blessed_attackers_roll() -> None:
     """9 + 5 = 14 misses armor class 15; Bless's d4 of 1 makes it 15, which hits."""
     fight, _ = new_fight([9, 1, 6], [])
     attacker, target = fight.initiative
-    attacker.add_subscription(base.lib.effects.Bless(attacker, fight, [attacker]))
+    attacker.add_subscription(base.lib.effects.Bless(attacker, [attacker]))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 9
 
@@ -206,7 +211,7 @@ def test_bless_adds_a_d4_against_a_unit_that_joins_after_the_casting() -> None:
     15 without Bless, and the d4 of 1 makes it 15, which hits."""
     fight, log = new_fight([9, 1, 6], [])
     attacker, _ = fight.initiative
-    attacker.add_subscription(base.lib.effects.Bless(attacker, fight, [attacker]))
+    attacker.add_subscription(base.lib.effects.Bless(attacker, [attacker]))
     newcomer = base.test.building.new_unit(fight.core, "newcomer", [])
     fight.add_unit(newcomer, 1)
     attacker.attack(fight, newcomer, base.test.building.LONGSWORD)
@@ -219,7 +224,7 @@ def test_bless_adds_nothing_to_an_attacker_it_didnt_bless() -> None:
     """The target blessed only itself, so the attacker's 9 + 5 = 14 still misses."""
     fight, log = new_fight([9], [])
     attacker, target = fight.initiative
-    target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
+    target.add_subscription(base.lib.effects.Bless(target, [target]))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Miss"
 
@@ -228,9 +233,9 @@ def test_bless_adds_a_d4_to_a_blessed_creatures_saving_throw() -> None:
     """9 + 2 = 11 fails a dc 12 saving throw; Bless's d4 of 1 makes it 12, which succeeds."""
     fight, _ = new_fight([], [9, 1])
     _, target = fight.initiative
-    target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
+    target.add_subscription(base.lib.effects.Bless(target, [target]))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw.succeeded
+    assert saving_throw.is_success()
 
 
 def test_starting_another_concentration_spell_ends_the_first_on_every_board() -> None:
@@ -238,7 +243,7 @@ def test_starting_another_concentration_spell_ends_the_first_on_every_board() ->
     listenings on both units' boards go with it."""
     fight, log = new_fight([], [])
     attacker, target = fight.initiative
-    bless = base.lib.effects.Bless(target, fight, [attacker])
+    bless = base.lib.effects.Bless(target, [attacker])
     target.add_subscription(bless)
     target.add_subscription(HoldsConcentration(target))
     assert log.kind_names() == [

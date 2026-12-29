@@ -69,10 +69,11 @@ def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() ->
 
 
 def test_a_miss_deals_no_damage() -> None:
+    """3 + 5 = 8 misses armor class 15, so the attack ends in a Miss and no damage."""
     fight, log = new_fight([3])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == ["AttackModifiers", "AttackRoll", "Attack", "Miss"]
+    assert log.kind_names() == base.test.building.MISS_EVENTS
     assert target.hit_points.current == 20
 
 
@@ -89,12 +90,18 @@ class AddsAfterSeeing(base.lib.events.Subscription[base.lib.unit.Unit]):
     d4 when the throw would otherwise fail."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.SavingThrowRoll, self.saving_throw_roll)
+        self.listen(
+            self.owner.board,
+            base.lib.event_kinds.SavingThrowAdjudication,
+            self.saving_throw_adjudication,
+        )
 
-    def saving_throw_roll(self, event: base.lib.event_kinds.SavingThrowRoll) -> bool:
-        """Add a d4 if the die and bonus fall short of the dc, and go on listening."""
-        if event.die + event.bonus < event.modifiers.dc:
-            event.added_dice.append(4)
+    def saving_throw_adjudication(
+        self, event: base.lib.event_kinds.SavingThrowAdjudication
+    ) -> bool:
+        """Roll a d4 and add it if the throw falls short of the dc, and go on listening."""
+        if event.total() < event.modifiers.dc:
+            event.added.append(self.owner.dice.roll(4))
         return True
 
 
@@ -106,23 +113,23 @@ class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
         self.listen(self.owner.board, base.lib.event_kinds.SavingThrow, self.saving_throw)
 
     def saving_throw(self, event: base.lib.event_kinds.SavingThrow) -> bool:
-        """Replace a failure with a success, and go on listening."""
-        if not event.succeeded:
-            self.owner.replace_saving_throw(event, True, "Legendary Resistance")
+        """Turn a failure into a success, and go on listening."""
+        if not event.roll_succeeded:
+            event.successes_instead.append("Legendary Resistance")
         return True
 
 
-def test_a_saving_throw_goes_through_modifiers_roll_and_result() -> None:
+def test_a_saving_throw_goes_through_modifiers_adjudication_and_outcome() -> None:
     """9 + 2 = 11 fails dc 12."""
     fight, log = new_fight([], [9])
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
     assert log.kind_names() == [
         "SavingThrowModifiers",
-        "SavingThrowRoll",
+        "SavingThrowAdjudication",
         "SavingThrow",
     ]
-    assert not saving_throw.succeeded
+    assert not saving_throw.is_success()
 
 
 def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
@@ -131,16 +138,18 @@ def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
     _, target = fight.initiative
     target.add_subscription(AddsAfterSeeing(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw.succeeded
+    assert saving_throw.is_success()
     assert saving_throw.total == 12
 
 
-def test_a_replaced_result_is_the_one_the_saving_throw_returns() -> None:
-    """The failure is published, then its replacement, and the replacement is what stands."""
+def test_a_rule_can_turn_a_failed_saving_throw_into_a_success() -> None:
+    """The failure is published once, Legendary Resistance adds its name, and the throw stands as
+    a success."""
     fight, log = new_fight([], [9])
     _, target = fight.initiative
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert log.kind_names()[-2:] == ["SavingThrow", "SavingThrow"]
-    assert saving_throw.succeeded
-    assert saving_throw.reason == "Legendary Resistance"
+    assert log.kind_names()[-1:] == ["SavingThrow"]
+    assert not saving_throw.roll_succeeded
+    assert saving_throw.is_success()
+    assert saving_throw.successes_instead == ["Legendary Resistance"]

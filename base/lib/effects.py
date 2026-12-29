@@ -10,7 +10,6 @@ import typing
 import base.lib.damage
 import base.lib.event_kinds
 import base.lib.events
-import base.lib.fight
 import base.lib.unit
 
 SHIELD_ARMOR_CLASS_BONUS = 5
@@ -35,26 +34,30 @@ class ShieldReaction(base.lib.events.Subscription[base.lib.unit.Unit]):
     use_when_hit: bool
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.Attack, self.attack)
-
-    def should_cast(self, event: base.lib.event_kinds.Attack) -> bool:
-        """Whether to cast Shield against this attack: only when the setting says to and the
-        armor class bonus turns the hit into a miss."""
-        return self.use_when_hit and not event.hits_against(
-            event.armor_class + SHIELD_ARMOR_CLASS_BONUS
+        self.listen(
+            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
         )
 
-    def attack(self, event: base.lib.event_kinds.Attack) -> bool:
-        """Cast Shield if the caster is hit, has its reaction, and its setting says to. Goes on
-        listening."""
+    def should_cast(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
+        """Whether to cast Shield against this attack: only when the setting says to and the
+        armor class bonus turns the hit into a miss."""
+        armor_class = event.total_armor_class() + SHIELD_ARMOR_CLASS_BONUS
+        return self.use_when_hit and not event.modifiers.rules.hits(
+            event.die, event.total(), armor_class
+        )
+
+    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
+        """Cast Shield if the attack is against the caster and hits as things stand, the caster
+        has its reaction, and its setting says to. Goes on listening."""
         if (
-            event.hits
+            event.modifiers.target is self.owner
+            and event.is_hit()
             and self.owner.reaction_available
             and self.should_cast(event)
         ):
             self.owner.reaction_available = False
             self.owner.add_subscription(ShieldArmor(self.owner))
-            event.roll.modifiers.attacker.replace_attack(event, SHIELD_ARMOR_CLASS_BONUS, "Shield")
+            event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
         return True
 
 
@@ -64,12 +67,16 @@ class ShieldArmor(base.lib.events.Subscription[base.lib.unit.Unit]):
     starts."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        self.listen(
+            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
+        )
         self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
-    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
-        """Add the bonus to the caster's armor class for this attack, and go on listening."""
-        event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
+    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
+        """Add the bonus to the caster's armor class if the attack is against the caster, and go
+        on listening."""
+        if event.modifiers.target is self.owner:
+            event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
         return True
 
     def turn_start(  # pylint: disable=unused-argument
@@ -144,7 +151,7 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit], base.lib.e
         goes_on = True
         if event.total() > 0:
             saving_throw = self.owner.saving_throw("constitution", max(10, event.total() // 2))
-            if not saving_throw.succeeded:
+            if not saving_throw.is_success():
                 self.end("failed concentration check")
                 goes_on = False
         return goes_on
@@ -172,36 +179,25 @@ class Bless(Concentration):
 
     Fields:
         owner: who cast it and concentrates on it. It may be one of the targets.
-        fight: where the targets are. A target's attack is published on the board of whoever it
-            attacks, so Bless listens on every unit's board in the fight for the targets' attacks,
-            and on the fight's board for units that join later.
-        targets: the creatures blessed, up to three, as the caster chose.
+        targets: the creatures blessed, up to three, as the caster chose. An attack's modifiers
+            and a saving throw's are gathered on the board of whoever makes it, so Bless listens on
+            each target's board.
     """
 
     spell = "Bless"
 
-    fight: base.lib.fight.Fight
     targets: list[base.lib.unit.Unit]
 
     def start_spell(self) -> None:
-        for unit in self.fight.initiative:
-            self.listen(unit.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
-        self.listen(self.fight.board, base.lib.event_kinds.UnitJoin, self.unit_join)
         for target in self.targets:
+            self.listen(target.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
             self.listen(
                 target.board, base.lib.event_kinds.SavingThrowModifiers, self.saving_throw_modifiers
             )
 
-    def unit_join(self, event: base.lib.event_kinds.UnitJoin) -> bool:
-        """Listen for attacks on the board of the unit that joined, so the targets' attacks on it
-        get the d4 too. Goes on listening."""
-        self.listen(event.unit.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
-        return True
-
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Add a d4 to a target's attack roll, and go on listening."""
-        if event.attacker in self.targets:
-            event.roll.bonus_dice.append(BLESS_DIE)
+        event.roll.bonus_dice.append(BLESS_DIE)
         return True
 
     def saving_throw_modifiers(self, event: base.lib.event_kinds.SavingThrowModifiers) -> bool:

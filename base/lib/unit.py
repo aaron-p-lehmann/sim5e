@@ -60,63 +60,46 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
     def attack(
         self, fight: base.lib.fight.Fight, target: Unit, weapon: base.lib.attacks.Weapon
     ) -> None:
-        """Attack target with weapon: gather the modifiers, roll, gather the changes made before the
-        outcome, settle the result (which rules on a hit can replace), then deal the damage or
-        miss.
+        """Attack target with weapon: gather the modifiers on this unit's board, roll, adjudicate
+        on this unit's board and then the target's, publish the outcome once, then deal the damage
+        or miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
-            target: who is attacked. Its armor class starts the gathering, and its board carries
-                the attack's events and the damage, so its own rules (Shield) hear them.
+            target: who is attacked. Its armor class starts the adjudication, and its board
+                carries the adjudication, the outcome and the damage, so its own rules (Shield)
+                hear them.
             weapon: what the attack is made with. Its attack bonus starts the gathering, and its
                 damage starts the damage's gathering, which rules (Sneak Attack) can add to.
         """
         gathering = base.lib.dice.RollModifiers(weapon.attack_bonus, [], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, weapon, fight.rules, gathering, target.stats.armor_class, []
+            self, target, weapon, fight.rules, gathering
         )
-        self.publish(target.board, modifiers)
+        self.publish(self.board, modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
-        roll = base.lib.event_kinds.AttackRoll(
+        adjudication = base.lib.event_kinds.AttackAdjudication(
             modifiers,
             die,
             gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice),
-            modifiers.armor_class + sum(modifiers.armor_class_bonuses),
+            target.stats.armor_class,
             [],
             [],
         )
-        self.publish(target.board, roll)
-        total = die + roll.bonus + self.roll_bonus_dice(roll.added_dice)
-        first = base.lib.event_kinds.Attack(
-            roll, total, roll.armor_class, fight.rules.hits(die, total, roll.armor_class), ""
+        self.publish(self.board, adjudication)
+        self.publish(target.board, adjudication)
+        attack = base.lib.event_kinds.Attack(
+            adjudication,
+            adjudication.total(),
+            adjudication.total_armor_class(),
+            adjudication.is_hit(),
         )
-        roll.results.append(first)
-        self.publish(target.board, first)
-        attack = roll.results[-1]
+        self.publish(target.board, attack)
         if attack.hits:
             self.deal_damage(target, attack, weapon.damage, fight.rules.is_critical(die))
         else:
             miss = base.lib.event_kinds.Miss(self, target, weapon, fight.rules.is_fumble(die))
             self.publish(target.board, miss)
-
-    def replace_attack(
-        self, attack: base.lib.event_kinds.Attack, armor_class_bonus: int, reason: str
-    ) -> None:
-        """Publish a replacement for one of this unit's attack results, settled against a raised
-        armor class (Shield). The replacement is the newest result, so it's the one the attack
-        goes on with.
-
-        Arguments:
-            attack: the result being replaced: the newest one for its roll.
-            armor_class_bonus: what the rule adds to the armor class the result was settled on.
-            reason: the rule making the replacement, so the log shows why the result changed.
-        """
-        armor_class = attack.armor_class + armor_class_bonus
-        replacement = base.lib.event_kinds.Attack(
-            attack.roll, attack.total, armor_class, attack.hits_against(armor_class), reason
-        )
-        attack.roll.results.append(replacement)
-        self.publish(attack.roll.modifiers.target.board, replacement)
 
     def deal_damage(
         self,
@@ -155,39 +138,21 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         return sum(self.dice.roll(sides) for sides in sizes)
 
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow:
-        """Make a saving throw: gather the modifiers, roll, gather the changes made before the
-        outcome, then settle the result, which rules on a failure can replace. Returns the newest
-        result."""
+        """Make a saving throw: gather the modifiers, roll, adjudicate, then publish the outcome,
+        which rules on a failure can turn into a success. Returns the outcome; is_success() on it
+        says whether the throw stands as a success."""
         gathering = base.lib.dice.RollModifiers(
             self.stats.saving_throw_bonuses[ability], [], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
         self.publish(self.board, modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
-        roll = base.lib.event_kinds.SavingThrowRoll(
-            modifiers, die, gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice), [], []
+        adjudication = base.lib.event_kinds.SavingThrowAdjudication(
+            modifiers, die, gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice), []
         )
-        self.publish(self.board, roll)
-        total = die + roll.bonus + self.roll_bonus_dice(roll.added_dice)
-        first = base.lib.event_kinds.SavingThrow(roll, total, total >= dc, "")
-        roll.results.append(first)
-        self.publish(self.board, first)
-        return roll.results[-1]
-
-    def replace_saving_throw(
-        self, saving_throw: base.lib.event_kinds.SavingThrow, succeeded: bool, reason: str
-    ) -> None:
-        """Publish a replacement for one of this unit's saving throw results, with the outcome a
-        rule sets (Legendary Resistance turns a failure into a success). The replacement is the
-        newest result, so it's the one the saving throw returns.
-
-        Arguments:
-            saving_throw: the result being replaced: the newest one for its roll.
-            succeeded: the outcome the rule sets.
-            reason: the rule making the replacement, so the log shows why the result changed.
-        """
-        replacement = base.lib.event_kinds.SavingThrow(
-            saving_throw.roll, saving_throw.total, succeeded, reason
+        self.publish(self.board, adjudication)
+        saving_throw = base.lib.event_kinds.SavingThrow(
+            adjudication, adjudication.total(), adjudication.total() >= dc, []
         )
-        saving_throw.roll.results.append(replacement)
-        self.publish(self.board, replacement)
+        self.publish(self.board, saving_throw)
+        return saving_throw
