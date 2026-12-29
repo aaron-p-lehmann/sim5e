@@ -28,7 +28,7 @@ with the same name, such as `test_unit.py`.
 
 ## Necessary tools
 
-Python 3.14 and [tox](https://tox.wiki/) (`pip install tox`). tox installs the project and its dev
+Python 3.15 and [tox](https://tox.wiki/) (`pip install tox`). tox installs the project and its dev
 tools (the `dev` group in `pyproject.toml`: pytest, pytest-cov, flake8, pylint, mypy) and runs the
 checks, as `[tool.tox]` in `pyproject.toml` says. The first run installs; later runs reuse the
 install. From this folder:
