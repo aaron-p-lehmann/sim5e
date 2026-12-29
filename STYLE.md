@@ -88,6 +88,8 @@ The first part holds for any language; the Python part adds what's specific to P
   loads anyway.
 - Name each test so it says what it checks, because a vague name gets misread: a test named for a
   flying monster dropping read to Joseph as if it went prone at half its hit points.
+- A production class has no methods that only the tests use: "that's a little smelly." Helpers for
+  tests live in the test code.
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
