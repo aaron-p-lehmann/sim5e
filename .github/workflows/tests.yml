@@ -23,7 +23,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       # tox (its settings are in pyproject.toml) installs the dev tools and runs the tests (with
       # the coverage floor), then the linters, the same way `tox` does on your own computer.
       - run: pip install tox==4.71.1

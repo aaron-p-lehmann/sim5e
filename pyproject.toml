@@ -9,7 +9,7 @@ name = "sim5e"
 version = "0.1.0"
 description = "Extensible D&D 5e character creator, encounter manager and fight simulator"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
@@ -118,9 +118,14 @@ const-rgx = '^(([A-Z_][A-Z0-9_]+)|(__.*__))$'
 # does; longer functions and classes need one
 docstring-min-length = 10
 
+[tool.pylint.design]
+# A Protocol names the methods something must have, often one (typing.SupportsInt has one), so the
+# two-method minimum doesn't apply to Protocols or the classes that implement them
+exclude-too-few-public-methods = ['typing[.]Protocol']
+
 [tool.mypy]
 # `tox -e lint` runs it. Strict mode (Joseph, PR 19): every function has type hints and the types
 # are checked. No check turned off; an exception goes on the line it applies to.
-python_version = "3.13"
+python_version = "3.15"
 strict = true
 exclude = '^(\.git|\.venv|\.tox|\.pytest_cache)/'
