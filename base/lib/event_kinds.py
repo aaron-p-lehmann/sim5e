@@ -1,0 +1,188 @@
+"""The kinds of event the prototype publishes, as listed in base/docs/design/events.md, section 3.
+
+Each is a frozen dataclass carrying what the design says the event carries: no event changes
+once it's made. Rules gather into an event's lists instead (Shield's armor class bonus goes in
+AttackModifiers.armor_class_bonuses, Uncanny Dodge's change in DamageModifiers.changes), and the
+next event is built from what was gathered.
+
+A d20 roll comes in three events: its modifiers, gathered before the roll; the roll, which
+gathers the changes made after the die is seen but before the outcome (a Bardic Inspiration
+die); and the result. A rule that acts on the outcome (Shield on a hit, Legendary Resistance on a
+failure) has the roller publish a replacement result, and the newest result stands.
+"""
+
+import dataclasses
+import typing
+
+import base.lib.attacks
+import base.lib.damage
+import base.lib.dice
+import base.lib.events
+
+if typing.TYPE_CHECKING:
+    import base.lib.unit
+
+
+@dataclasses.dataclass(frozen=True)
+class TurnStart(base.lib.events.Event):
+    """A unit's turn starts. Published by the fight, on the unit's board."""
+
+    unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
+class UnitJoin(base.lib.events.Event):
+    """A unit joins the fight after it has started, such as a summoned creature or
+    reinforcements. Published by the fight, on the fight's board."""
+
+    unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
+class AttackModifiers(base.lib.events.Event):
+    """An attack's modifiers are gathered, before the die is rolled. On the attacker's own
+    board, where its rules (Bless, Pack Tactics) add to roll."""
+
+    attacker: base.lib.unit.Unit
+    target: base.lib.unit.Unit
+    weapon: base.lib.attacks.Weapon
+    rules: base.lib.attacks.AttackRules
+    roll: base.lib.dice.RollModifiers
+
+
+@dataclasses.dataclass(frozen=True)
+class AttackAdjudication(base.lib.events.Event):
+    """The attack's d20 has been rolled and the outcome is being worked out. On the attacker's
+    board, then the target's, so a die the attacker adds is in before the target's rules decide.
+    Rules add to added (a die rolled after seeing the d20, like Bardic Inspiration) and to
+    armor_class_bonuses (Shield). A rule on the target's side checks that its owner is the
+    target, since the attacker's board hears this too."""
+
+    modifiers: AttackModifiers
+    die: int
+    bonus: int
+    armor_class: int
+    added: list[int]
+    armor_class_bonuses: list[int]
+
+    def total(self) -> int:
+        """The die, the bonus gathered before the roll, and what was added after it."""
+        return self.die + self.bonus + sum(self.added)
+
+    def total_armor_class(self) -> int:
+        """The target's armor class with every bonus added so far."""
+        return self.armor_class + sum(self.armor_class_bonuses)
+
+    def is_hit(self) -> bool:
+        """True if the attack hits as things stand now."""
+        return self.modifiers.rules.hits(self.die, self.total(), self.total_armor_class())
+
+
+@dataclasses.dataclass(frozen=True)
+class Attack(base.lib.events.Event):
+    """An attack's outcome, settled once from its adjudication. On the target's board. After it,
+    the attacker deals the damage or publishes Miss."""
+
+    adjudication: AttackAdjudication
+    total: int
+    armor_class: int
+    hits: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class Miss(base.lib.events.Event):
+    """An attack missed. On the target's board. A fumble result, where a campaign has them, and
+    Riposte respond here. A hit has no event of its own: rules that care hear its damage, whose
+    cause is the attack."""
+
+    attacker: base.lib.unit.Unit
+    target: base.lib.unit.Unit
+    weapon: base.lib.attacks.Weapon
+    fumble: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class DamageModifiers(base.lib.events.Event):
+    """Damage's modifiers are gathered, before any die is rolled. On the target's board."""
+
+    source: base.lib.unit.Unit
+    target: base.lib.unit.Unit
+    cause: base.lib.events.Event
+    critical: bool
+    parts: list[base.lib.damage.DamagePart]
+    changes: base.lib.damage.DamageChanges
+
+
+@dataclasses.dataclass(frozen=True)
+class Damage(base.lib.events.Event):
+    """Damage has been dealt and taken off the target. On the target's board."""
+
+    source: base.lib.unit.Unit
+    target: base.lib.unit.Unit
+    cause: base.lib.events.Event
+    settled: base.lib.damage.SettledDamage
+
+    def total(self) -> int:
+        """All the damage dealt, every type together, rounded down once."""
+        return self.settled.total
+
+
+@dataclasses.dataclass(frozen=True)
+class SavingThrowModifiers(base.lib.events.Event):
+    """A saving throw's modifiers are gathered, before the die is rolled. On the unit's board.
+    roll starts with the unit's saving throw bonus for the ability."""
+
+    unit: base.lib.unit.Unit
+    ability: str
+    dc: int
+    roll: base.lib.dice.RollModifiers
+
+
+@dataclasses.dataclass(frozen=True)
+class SavingThrowAdjudication(base.lib.events.Event):
+    """The saving throw's d20 has been rolled and the outcome is being worked out. On the unit's
+    board. Rules that act after seeing the die but before the outcome add a die they rolled to
+    added."""
+
+    modifiers: SavingThrowModifiers
+    die: int
+    bonus: int
+    added: list[int]
+
+    def total(self) -> int:
+        """The die, the bonus gathered before the roll, and what was added after it."""
+        return self.die + self.bonus + sum(self.added)
+
+
+@dataclasses.dataclass(frozen=True)
+class SavingThrow(base.lib.events.Event):
+    """A saving throw's outcome as rolled. On the unit's board. A rule that turns a failure into a
+    success (Legendary Resistance) adds its name to successes_instead, and is_success() gives the
+    outcome that stands."""
+
+    adjudication: SavingThrowAdjudication
+    total: int
+    roll_succeeded: bool
+    successes_instead: list[str]
+
+    def is_success(self) -> bool:
+        """True if the roll succeeded, or a rule made it a success."""
+        return self.roll_succeeded or bool(self.successes_instead)
+
+
+@dataclasses.dataclass(frozen=True)
+class ConcentrationStart(base.lib.events.Event):
+    """A caster started concentrating on a spell, which ends any other spell it was concentrating
+    on. Published by the spell's effect, on the caster's board."""
+
+    caster: base.lib.unit.Unit
+    spell: str
+
+
+@dataclasses.dataclass(frozen=True)
+class ConcentrationEnd(base.lib.events.Event):
+    """A caster's concentration ended. Published by the spell's effect, on the caster's board."""
+
+    caster: base.lib.unit.Unit
+    spell: str
+    reason: str

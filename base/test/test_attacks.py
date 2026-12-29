@@ -1,0 +1,380 @@
+"""Tests of base/lib/attacks.py's rules, and of a unit's attacks and saving throws through their
+events: modifiers, roll, result."""
+
+import collections.abc
+import dataclasses
+
+import pytest
+
+import base.lib.attacks
+import base.lib.damage
+import base.lib.effects
+import base.lib.event_log
+import base.lib.event_kinds
+import base.lib.events
+import base.lib.fight
+import base.lib.unit
+import base.test.building
+
+pytestmark = [pytest.mark.attacks]
+
+
+@pytest.mark.parametrize(
+    ("die", "total", "armor_class", "hits"),
+    [(10, 15, 15, True), (10, 14, 15, False), (20, 21, 30, True), (1, 30, 15, False)],
+)
+def test_the_book_rules_settle_a_hit(die: int, total: int, armor_class: int, hits: bool) -> None:
+    """A tie hits, a total short of the armor class misses, a natural 20 hits and a natural 1
+    misses."""
+    base.test.building.check_hit(base.test.building.BOOK_RULES, die, total, armor_class, hits)
+
+
+def test_the_book_rules_have_no_fumbles() -> None:
+    """A natural 1 is a plain miss in the book."""
+    base.test.building.check_fumble(base.test.building.BOOK_RULES, 1, False)
+
+
+def new_fight(
+    attacker_rolls: list[int],
+    target_rolls: collections.abc.Sequence[int] = (),
+) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
+    """A fight between an attacker and a target with these rolls, with a log of every
+    publication."""
+    log = base.test.building.TestRecorder()
+    core = base.test.building.new_core(log)
+    attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
+    target = base.test.building.new_unit(core, "target", list(target_rolls))
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
+    return fight, log
+
+
+def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() -> None:
+    fight, log = new_fight([12, 6])
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.HIT_EVENTS
+    assert target.hit_points.current == 20 - 9
+
+
+def test_a_miss_deals_no_damage() -> None:
+    """3 + 5 = 8 misses armor class 15, so the attack ends in a Miss and no damage."""
+    fight, log = new_fight([3])
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.MISS_EVENTS
+    assert target.hit_points.current == 20
+
+
+def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
+    fight, _ = new_fight([20, 6, 2])
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 11
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsToOwnAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Bardic Inspiration on an attack: the attacker sees its d20 before the outcome,
+    and rolls and adds a d4 when the attack would otherwise miss."""
+
+    def start(self) -> None:
+        self.listen(
+            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
+        )
+
+    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
+        """Add a d4 to the owner's own attack if it would miss as things stand, and go on
+        listening."""
+        if event.modifiers.attacker is self.owner and not event.is_hit():
+            event.added.append(self.owner.dice.roll(4))
+        return True
+
+
+def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> None:
+    """9 + 5 = 14 misses armor class 15; the d4 of 1 makes it 15, which hits for 6 + 3."""
+    fight, _ = new_fight([9, 1, 6])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsToOwnAttack(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 9
+
+
+def test_the_targets_shield_sees_the_attackers_added_die() -> None:
+    """The attacker's board hears the adjudication first, so its d4 makes 14 into 15, a hit, by
+    the time Shield decides. Shield is cast, and 15 misses armor class 20."""
+    fight, log = new_fight([9, 1])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsToOwnAttack(attacker))
+    reaction = base.lib.effects.Reaction(target, [base.lib.effects.ShieldReaction(True)])
+    target.add_subscription(reaction)
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert not reaction.is_ready()
+    assert log.kind_names()[-1] == "Miss"
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsFireToOwnDamage(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like a flame tongue: 1d6 fire added to the damage its owner deals. The damage's
+    modifiers are gathered on the target's board, so it listens there."""
+
+    target: base.lib.unit.Unit
+
+    def start(self) -> None:
+        self.listen(
+            self.target.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers
+        )
+
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Add the fire part to damage the owner deals, and go on listening."""
+        if event.source is self.owner:
+            event.parts.append(base.lib.damage.DamagePart("fire", 1, 6, 0))
+        return True
+
+
+def test_a_part_added_to_the_damage_is_rolled_and_counted() -> None:
+    """12 + 5 hits; the longsword's 6 + 3 slashing and the added 4 fire make 13."""
+    fight, _ = new_fight([12, 6, 4])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsFireToOwnDamage(attacker, target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 13
+
+
+# An event log entry as base.test.building.describe_entry gives it
+type Entry = tuple[str, str, int, str, str]
+
+# Piercing 1d8 + 3 and fire 2d6, with +5 to hit
+FLAME_TONGUE_RAPIER = base.lib.attacks.Weapon(
+    "flame tongue rapier",
+    True,
+    5,
+    [
+        base.lib.damage.DamagePart("piercing", 1, 8, 3),
+        base.lib.damage.DamagePart("fire", 2, 6, 0),
+    ],
+)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsSneakAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A stand-in for a level 5 rogue's Sneak Attack: 3d6 of the weapon's piercing added to the
+    damage its owner deals. The real one adds its dice in the attacker's code once a hit is
+    confirmed; this one adds them while the damage's modifiers are gathered on the target's
+    board."""
+
+    target: base.lib.unit.Unit
+
+    def start(self) -> None:
+        self.listen(
+            self.target.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers
+        )
+
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Add the Sneak Attack dice to damage the owner deals, and go on listening."""
+        if event.source is self.owner:
+            event.parts.append(base.lib.damage.DamagePart("piercing", 3, 6, 0))
+        return True
+
+
+def sneak_attack_with_flame_tongue_rapier(
+    target_resists: frozenset[str],
+    target_options: list[base.lib.effects.ReactionOption],
+) -> tuple[base.lib.unit.Unit, list[Entry], list[str]]:
+    """A rogue hits a 40 hit point target with a flame tongue rapier and Sneak Attack. Its dice
+    roll 12 to hit, then 5 for the rapier's d8, 4 and 3 for the fire, and 6, 2 and 1 for Sneak
+    Attack. Returns the target, the log's entries for the attack as describe_entry gives them,
+    and the values of each event the attack published or a listener heard, as event_values gives
+    them.
+
+    Arguments:
+        target_resists: the damage types the target resists.
+        target_options: what the target can do with its reaction, such as Uncanny Dodge.
+    """
+    log = base.test.building.TestRecorder()
+    core = base.test.building.new_core(log)
+    rogue = base.test.building.new_unit(core, "rogue", [12, 5, 4, 3, 6, 2, 1])
+    target = base.test.building.new_unit(core, "target", [], 40, target_resists)
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [rogue, target])
+    target.add_subscription(base.lib.effects.Reaction(target, target_options))
+    rogue.add_subscription(AddsSneakAttack(rogue, target))
+    before_the_attack = len(log.entries)
+    rogue.attack(fight, target, FLAME_TONGUE_RAPIER)
+    attack_entries = log.entries[before_the_attack:]
+    values = [
+        event_values(entry.event)
+        for entry in attack_entries
+        if isinstance(entry, (base.lib.event_log.Publication, base.lib.event_log.Hearing))
+    ]
+    return target, [base.test.building.describe_entry(entry) for entry in attack_entries], values
+
+
+def event_values(event: base.lib.events.Event) -> str:
+    """The values an attack's event carries, written out for a test to compare. Units are given by
+    name."""
+    match event:
+        case base.lib.event_kinds.AttackModifiers():
+            result = (
+                f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
+                f"{event.weapon.name}: bonus {event.roll.bonus}, advantage "
+                f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
+            )
+        case base.lib.event_kinds.AttackAdjudication():
+            result = (
+                f"die {event.die}, bonus {event.bonus}, added {event.added}, armor class "
+                f"{event.armor_class}, armor class bonuses {event.armor_class_bonuses}"
+            )
+        case base.lib.event_kinds.Attack():
+            result = (
+                f"total {event.total} against armor class {event.armor_class}, hits {event.hits}"
+            )
+        case base.lib.event_kinds.DamageModifiers():
+            parts = ", ".join(
+                f"{part.dice_count}d{part.dice_sides} + {part.flat} {part.damage_type}"
+                for part in event.parts
+            )
+            whole_hit = [change.reason for change in event.changes.whole_hit]
+            result = f"critical {event.critical}: {parts}; whole hit changes {whole_hit}"
+        case base.lib.event_kinds.Damage():
+            by_type = ", ".join(
+                f"{amount} {damage_type}" for damage_type, amount in event.settled.by_type.items()
+            )
+            result = (
+                f"{event.source.stats.name} to {event.target.stats.name}, caused by "
+                f"{type(event.cause).__name__}: {by_type}; total {event.settled.total}"
+            )
+        case _:
+            result = type(event).__name__
+    return result
+
+
+# The log entries every flame tongue rapier hit starts with: the attack's events, then the
+# damage's modifiers, which Sneak Attack hears and goes on listening for
+RAPIER_HIT_ENTRIES: list[Entry] = [
+    ("Publication", "unit:rogue-1", 1, "", "AttackModifiers"),
+    ("Publication", "unit:rogue-1", 1, "", "AttackAdjudication"),
+    ("Publication", "unit:target-1", 1, "", "AttackAdjudication"),
+    ("Publication", "unit:target-1", 1, "", "Attack"),
+    ("Publication", "unit:target-1", 1, "", "DamageModifiers"),
+    ("Hearing", "unit:target-1", 1, "AddsSneakAttack", "DamageModifiers, goes on"),
+]
+
+# The values of the events every flame tongue rapier hit starts with: a 12 on the die, plus 5,
+# against armor class 15
+RAPIER_HIT_VALUES = [
+    "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
+    "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
+    "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
+    "total 17 against armor class 15, hits True",
+]
+
+
+def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_total() -> None:
+    """The rapier's 5 + 3 and Sneak Attack's 6 + 2 + 1 are one piercing amount, 17; the fire is
+    4 + 3 = 7; the total is 24. The log shows each event on its board, and what each carried."""
+    target, entries, values = sneak_attack_with_flame_tongue_rapier(frozenset(), [])
+    assert target.hit_points.current == 40 - 24
+    assert entries == RAPIER_HIT_ENTRIES + [
+        ("Publication", "unit:target-1", 1, "", "Damage"),
+    ]
+    # The log copies each event as it's published, then as each listener leaves it
+    assert values == RAPIER_HIT_VALUES + [
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "rogue to target, caused by Attack: 17 piercing, 7 fire; total 24",
+    ]
+
+
+def test_resistance_halves_one_type_and_uncanny_dodge_the_whole_hit() -> None:
+    """The target resists fire and has Uncanny Dodge. Its fire 7 is halved on its own to 3 1/2,
+    the piercing stays 17, and Uncanny Dodge halves the sum, 20 1/2, to 10 1/4, rounded down
+    once at the end to 10."""
+    target, entries, values = sneak_attack_with_flame_tongue_rapier(
+        frozenset({"fire"}), [base.lib.effects.UncannyDodge(True)]
+    )
+    assert target.hit_points.current == 40 - 10
+    # Using Uncanny Dodge spends the reaction, so its listening stops before the hearing ends
+    assert entries == RAPIER_HIT_ENTRIES + [
+        ("ListeningStop", "unit:target-1", 1, "Reaction", "DamageModifiers"),
+        ("Hearing", "unit:target-1", 1, "Reaction", "DamageModifiers, stops"),
+        ("Publication", "unit:target-1", 1, "", "Damage"),
+    ]
+    # The log copies each event as it's published, then as each listener leaves it: Sneak
+    # Attack adds its dice, then the reaction adds Uncanny Dodge
+    assert values == RAPIER_HIT_VALUES + [
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
+        "whole hit changes ['Uncanny Dodge']",
+        "rogue to target, caused by Attack: 17 piercing, 7/2 fire; total 10",
+    ]
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsAfterSeeing(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Bardic Inspiration: it sees a saving throw's die before the outcome, and adds a
+    d4 when the throw would otherwise fail."""
+
+    def start(self) -> None:
+        self.listen(
+            self.owner.board,
+            base.lib.event_kinds.SavingThrowAdjudication,
+            self.saving_throw_adjudication,
+        )
+
+    def saving_throw_adjudication(
+        self, event: base.lib.event_kinds.SavingThrowAdjudication
+    ) -> bool:
+        """Roll a d4 and add it if the throw falls short of the dc, and go on listening."""
+        if event.total() < event.modifiers.dc:
+            event.added.append(self.owner.dice.roll(4))
+        return True
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Legendary Resistance: when a saving throw fails, the unit succeeds instead."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.SavingThrow, self.saving_throw)
+
+    def saving_throw(self, event: base.lib.event_kinds.SavingThrow) -> bool:
+        """Turn a failure into a success, and go on listening."""
+        if not event.roll_succeeded:
+            event.successes_instead.append("Legendary Resistance")
+        return True
+
+
+def test_a_saving_throw_goes_through_modifiers_adjudication_and_outcome() -> None:
+    """9 + 2 = 11 fails dc 12."""
+    fight, log = new_fight([], [9])
+    _, target = fight.initiative
+    saving_throw = target.saving_throw("dexterity", 12)
+    assert log.kind_names() == [
+        "SavingThrowModifiers",
+        "SavingThrowAdjudication",
+        "SavingThrow",
+    ]
+    assert not saving_throw.is_success()
+
+
+def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
+    """9 + 2 = 11 falls short of dc 12; the d4 of 1, added after seeing the die, makes it 12."""
+    fight, _ = new_fight([], [9, 1])
+    _, target = fight.initiative
+    target.add_subscription(AddsAfterSeeing(target))
+    saving_throw = target.saving_throw("dexterity", 12)
+    assert saving_throw.is_success()
+    assert saving_throw.total == 12
+
+
+def test_a_rule_can_turn_a_failed_saving_throw_into_a_success() -> None:
+    """The failure is published once, Legendary Resistance adds its name, and the throw stands as
+    a success."""
+    fight, log = new_fight([], [9])
+    _, target = fight.initiative
+    target.add_subscription(SucceedsInstead(target))
+    saving_throw = target.saving_throw("dexterity", 12)
+    assert log.kind_names()[-1:] == ["SavingThrow"]
+    assert not saving_throw.roll_succeeded
+    assert saving_throw.is_success()
+    assert saving_throw.successes_instead == ["Legendary Resistance"]
