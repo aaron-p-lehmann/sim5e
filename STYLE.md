@@ -43,6 +43,10 @@ The first part holds for any language; the Python part adds what's specific to P
   chain of cases is an `if`/`elif`/`else` that sets one value, returned once at the end.
   Guard clauses that return early are out too: "This should be a single positive case." Join the
   conditions with `and` in one `if` that does the work.
+- "Use exceptions to handle exceptional cases." When a lookup usually succeeds, try it and handle
+  the exception rather than checking first. Check first only when failing is expected to be
+  common: "Unless we expect the listener to not be in the initiative list regularly, you should be
+  using try/catch here."
 
 ### Don't repeat yourself
 
@@ -146,9 +150,7 @@ The first part holds for any language; the Python part adds what's specific to P
 - flake8 and pylint, both at 100 characters, run by tox (`tox -e lint`), because each catches
   problems the other misses.
 - A method's first parameter is `self`: "self. Always self."
-- When a lookup usually succeeds, try it and handle the exception (`try`/`except`) rather than
-  checking first. Check first only when failing is expected to be common: "Unless we expect the
-  listener to not be in the initiative list regularly, you should be using try/catch here."
+- Handling an exception (see "Any language") is `try`/`except` in Python.
 - A one-line `if x: y` that stays carries `# noqa: E701  # pylint: disable=multiple-statements`,
   so the check stays on everywhere else (see "Never turn a check off globally" above).
 - Import the modules you use directly, not a parent module imported only for what it does to the
