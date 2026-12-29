@@ -258,7 +258,7 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class TurnStartChoice(base.lib.events.Subscription[base.lib.unit.Unit]):
+class HearsTurnStartAsReaction(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A choice that hears every turn start on one unit's board and keeps it in heard, so a test
     can see the order choices on one board are put in."""
 
@@ -287,11 +287,11 @@ def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> 
     ]
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second, third])
     for unit in (third, first, second):
-        unit.add_subscription(TurnStartChoice(unit, second.board))
+        unit.add_subscription(HearsTurnStartAsReaction(unit, second.board))
     listenings = [
         listening
         for listening in second.board.listenings
-        if isinstance(listening.subscription, TurnStartChoice)
+        if isinstance(listening.subscription, HearsTurnStartAsReaction)
     ]
     fight.start_turn(second)
     ordered = core.order_chooser(base.lib.event_kinds.TurnStart(second), listenings)
