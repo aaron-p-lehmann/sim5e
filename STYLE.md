@@ -36,7 +36,8 @@ The first part holds for any language; the Python part adds what's specific to P
   this is a checker": `should_` for a choice (`if self.should_use_shield():`) and `is_` for a fact
   (`is_critical`, `is_fumble`).
 - Be explicit rather than clever: for example, test labels written out on each test file, not
-  looked up through a dict-based alias.
+  looked up through a dict-based alias, so you can see a test's labels where the test is, without
+  looking anything up.
 - "Dead code is bad code."
 - Give a function one return: "You should also try to only have one return in a function." A
   chain of cases is an `if`/`elif`/`else` that sets one value, returned once at the end.
