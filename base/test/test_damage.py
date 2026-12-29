@@ -6,20 +6,20 @@ import pytest
 
 import base.lib.damage
 import base.lib.dice
+import base.test.building
 
 pytestmark = [pytest.mark.damage]
 
 SLASHING = base.lib.damage.DamagePart("slashing", 1, 8, 3)
-NO_DEFENSES = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset())
 
 
 @pytest.mark.parametrize(
     ("rolls", "critical", "changes", "defenses", "expected"),
     [
         # 5 + 3
-        ([5], False, base.lib.damage.DamageChanges({}, []), NO_DEFENSES, 8),
+        ([5], False, base.lib.damage.DamageChanges({}, []), base.test.building.NO_DEFENSES, 8),
         # A critical hit doubles the dice, not the flat amount: 5 + 4 + 3
-        ([5, 4], True, base.lib.damage.DamageChanges({}, []), NO_DEFENSES, 12),
+        ([5, 4], True, base.lib.damage.DamageChanges({}, []), base.test.building.NO_DEFENSES, 12),
         # 8 + 3 = 11, less 3 = 8, resisted = 4, halved = 2
         (
             [8],
