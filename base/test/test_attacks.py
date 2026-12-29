@@ -2,6 +2,7 @@
 events: modifiers, roll, result."""
 
 import collections.abc
+import dataclasses
 
 import pytest
 
@@ -82,16 +83,13 @@ def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
     assert target.hit_points.current == 20 - 11
 
 
-class AddsAfterSeeing(base.lib.events.Subscription):
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsAfterSeeing(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A rule like Bardic Inspiration: it sees a saving throw's die before the outcome, and adds a
     d4 when the throw would otherwise fail."""
 
-    def __init__(self, unit: base.lib.unit.Unit) -> None:
-        super().__init__(unit)
-        self.unit = unit
-
     def start(self) -> None:
-        self.listen(self.unit.board, base.lib.event_kinds.SavingThrowRoll, self.saving_throw_roll)
+        self.listen(self.owner.board, base.lib.event_kinds.SavingThrowRoll, self.saving_throw_roll)
 
     def saving_throw_roll(self, event: base.lib.event_kinds.SavingThrowRoll) -> bool:
         """Add a d4 if the die and bonus fall short of the dc, and go on listening."""
@@ -100,20 +98,17 @@ class AddsAfterSeeing(base.lib.events.Subscription):
         return True
 
 
-class SucceedsInstead(base.lib.events.Subscription):
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A rule like Legendary Resistance: when a saving throw fails, the unit succeeds instead."""
 
-    def __init__(self, unit: base.lib.unit.Unit) -> None:
-        super().__init__(unit)
-        self.unit = unit
-
     def start(self) -> None:
-        self.listen(self.unit.board, base.lib.event_kinds.SavingThrow, self.saving_throw)
+        self.listen(self.owner.board, base.lib.event_kinds.SavingThrow, self.saving_throw)
 
     def saving_throw(self, event: base.lib.event_kinds.SavingThrow) -> bool:
         """Replace a failure with a success, and go on listening."""
         if not event.succeeded:
-            self.unit.replace_saving_throw(event, True, "Legendary Resistance")
+            self.owner.replace_saving_throw(event, True, "Legendary Resistance")
         return True
 
 

@@ -21,7 +21,7 @@ class Listening:
     """One subscription listening for one kind of event on one board. Its handler returns whether
     to go on listening after this event."""
 
-    subscription: "Subscription"
+    subscription: "Subscription[Subscriber]"
     kind: type[Event]
     handler: collections.abc.Callable[[typing.Any], bool]
 
@@ -211,11 +211,12 @@ class Board:
             listening.subscription.stop_hearing(self, listening)
 
 
-@dataclasses.dataclass(slots=True, eq=False)
-class Publisher:
-    """Something that publishes events: a unit, a fight, a room, the clock or an effect. A
-    dataclass with no fields, like the classes that build on it, and no __eq__ of its own, so
-    each publisher stays equal only to itself."""
+class Publisher(typing.Protocol):
+    """Something that publishes events: a unit, a fight, a room, the clock or an effect. A role
+    rather than a thing with state of its own, so a Protocol that each publisher names as a base,
+    frozen (an effect) or not (a unit)."""
+
+    __slots__ = ()
 
     def publish(self, board: Board, event: Event) -> None:
         """Deliver the event on the board, counting it as under way while it's delivered, so
@@ -232,32 +233,43 @@ class Publisher:
 class Subscriber:
     """Something that holds subscriptions: a unit's conditions and features, or an event log."""
 
-    subscriptions: list["Subscription"] = dataclasses.field(default_factory=list, init=False)
+    subscriptions: list["Subscription[Subscriber]"] = dataclasses.field(
+        default_factory=list, init=False
+    )
 
-    def add_subscription(self, subscription: "Subscription") -> None:
+    def add_subscription(self, subscription: "Subscription[Subscriber]") -> None:
         """Hold the subscription and start it listening."""
         self.subscriptions.append(subscription)
         subscription.start()
 
-    def remove_subscription(self, subscription: "Subscription") -> None:
+    def remove_subscription(self, subscription: "Subscription[Subscriber]") -> None:
         """Stop the subscription listening and let it go."""
         subscription.stop_listening()
         self.subscriptions.remove(subscription)
 
 
-class Subscription(abc.ABC):
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class Subscription[Owner: Subscriber](abc.ABC):
     """Something that listens for events: a condition, a spell's effect, a feature, a reaction.
 
     A subclass has a method for each kind of event it listens for, and says in start() which
     boards and kinds those are. is_choice marks a subscription whose response is its owner's
-    choice (a reaction); the order chooser can put choices after rules.
+    choice (a reaction); the order chooser can put choices after rules. Each subscription is
+    frozen, so nothing is set on it after it's made; listening_on, the boards and listenings it
+    has, changes in place as it starts and stops listening.
+
+    Fields:
+        owner: who holds the subscription, such as the caster of a spell or the rogue with
+            Uncanny Dodge. Each subclass names the kind of owner, so its methods can use the
+            owner's own attributes, like a unit's board.
     """
 
     is_choice: typing.ClassVar[bool] = False
 
-    def __init__(self, owner: Subscriber) -> None:
-        self.owner = owner
-        self.listening_on: list[tuple[Board, Listening]] = []
+    owner: Owner
+    listening_on: list[tuple[Board, Listening]] = dataclasses.field(
+        default_factory=list, init=False
+    )
 
     @abc.abstractmethod
     def start(self) -> None:

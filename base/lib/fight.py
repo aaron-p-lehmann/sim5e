@@ -43,19 +43,16 @@ class Fight(base.lib.events.Publisher):
         return self.turn.controller.order(event, listenings, from_this_turn)
 
 
-class ReactionRecovery(base.lib.events.Subscription):
-    """A unit gets its reaction back when its turn starts."""
-
-    def __init__(self, unit: base.lib.unit.Unit) -> None:
-        super().__init__(unit)
-        self.unit = unit
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class ReactionRecovery(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A unit (the owner) gets its reaction back when its turn starts."""
 
     def start(self) -> None:
-        self.listen(self.unit.board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
 
     def turn_start(  # pylint: disable=unused-argument
         self, event: base.lib.event_kinds.TurnStart
     ) -> bool:
         """Give the unit its reaction back, and go on listening."""
-        self.unit.reaction_available = True
+        self.owner.reaction_available = True
         return True

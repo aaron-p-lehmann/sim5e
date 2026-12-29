@@ -1,6 +1,8 @@
 """Component tests of base/lib/effects.py: Shield, Uncanny Dodge, concentration and Bless on
 real attacks and saving throws, with scripted dice and controller answers."""
 
+import dataclasses
+
 import pytest
 
 import base.lib.effects
@@ -149,16 +151,17 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
     assert log.kind_names()[-1] == "Damage"
 
 
-class TurnStartChoice(base.lib.events.Subscription):
-    """A choice that hears every turn start on one unit's board and keeps it, so a test can see
-    the order choices on one board are put in."""
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class TurnStartChoice(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A choice that hears every turn start on one unit's board and keeps it in heard, so a test
+    can see the order choices on one board are put in."""
 
     is_choice = True
 
-    def __init__(self, owner: base.lib.unit.Unit, board: base.lib.events.Board) -> None:
-        super().__init__(owner)
-        self.board = board
-        self.heard: list[base.lib.event_kinds.TurnStart] = []
+    board: base.lib.events.Board
+    heard: list[base.lib.event_kinds.TurnStart] = dataclasses.field(
+        default_factory=list, init=False
+    )
 
     def start(self) -> None:
         self.listen(self.board, base.lib.event_kinds.TurnStart, self.turn_start)

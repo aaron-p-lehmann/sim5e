@@ -24,7 +24,7 @@ class ListeningStart:
 
     board_id: str
     depth: int
-    subscription: base.lib.events.Subscription
+    subscription: base.lib.events.Subscription[base.lib.events.Subscriber]
     kind: type[base.lib.events.Event]
     is_held: bool
 
@@ -35,7 +35,7 @@ class ListeningStop:
 
     board_id: str
     depth: int
-    subscription: base.lib.events.Subscription
+    subscription: base.lib.events.Subscription[base.lib.events.Subscriber]
     kind: type[base.lib.events.Event]
 
 
@@ -46,7 +46,7 @@ class Hearing:
 
     board_id: str
     depth: int
-    subscription: base.lib.events.Subscription
+    subscription: base.lib.events.Subscription[base.lib.events.Subscriber]
     event: base.lib.events.Event
     goes_on: bool
 
