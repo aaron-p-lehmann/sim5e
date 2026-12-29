@@ -7,6 +7,21 @@ import dataclasses
 import random
 
 
+@dataclasses.dataclass(slots=True)
+class RollModifiers:
+    """What's gathered for a d20 roll (an attack roll or a saving throw) before it's made.
+
+    bonus: added to the d20, such as a weapon's attack bonus or a saving throw bonus.
+    advantage, disadvantage: the reasons for each; any reason at all counts.
+    bonus_dice: the sizes of dice rolled after the d20 and added to it, such as Bless's 4.
+    """
+
+    bonus: int
+    advantage: list[str]
+    disadvantage: list[str]
+    bonus_dice: list[int]
+
+
 class Dice(abc.ABC):
     """Rolls dice. A subclass says how one die is rolled."""
 

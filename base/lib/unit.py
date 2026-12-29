@@ -72,14 +72,15 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
             weapon: what the attack is made with. Its attack bonus starts the gathering, and its
                 damage starts the damage's gathering, which rules (Sneak Attack) can add to.
         """
+        roll = base.lib.dice.RollModifiers(weapon.attack_bonus, [], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, weapon, weapon.attack_bonus, target.stats.armor_class, [], [], []
+            self, target, weapon, roll, target.stats.armor_class
         )
         if not self.may_go_on(target.board, modifiers):
             return
         self.publish(target.board, modifiers)
-        die = self.dice.roll_d20(bool(modifiers.advantage), bool(modifiers.disadvantage))
-        attack_bonus = modifiers.attack_bonus + self.roll_bonus_dice(modifiers.bonus_dice)
+        die = self.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
+        attack_bonus = roll.bonus + self.roll_bonus_dice(roll.bonus_dice)
         attack = base.lib.event_kinds.Attack(
             self, target, weapon, die, attack_bonus, modifiers.armor_class, fight.rules
         )
@@ -131,14 +132,13 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow | None:
         """Make a saving throw: gather the modifiers, roll, let rules change the roll. Returns the
         saving throw, or None if it didn't happen because the nesting limit stopped it."""
-        modifiers = base.lib.event_kinds.SavingThrowModifiers(
-            self, ability, dc, self.stats.saving_throw_bonuses[ability], [], [], []
-        )
+        roll = base.lib.dice.RollModifiers(self.stats.saving_throw_bonuses[ability], [], [], [])
+        modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, roll)
         if not self.may_go_on(self.board, modifiers):
             return None
         self.publish(self.board, modifiers)
-        die = self.dice.roll_d20(bool(modifiers.advantage), bool(modifiers.disadvantage))
-        bonus = modifiers.bonus + self.roll_bonus_dice(modifiers.bonus_dice)
+        die = self.dice.roll_d20(bool(roll.advantage), bool(roll.disadvantage))
+        bonus = roll.bonus + self.roll_bonus_dice(roll.bonus_dice)
         saving_throw = base.lib.event_kinds.SavingThrow(self, ability, dc, die, bonus)
         self.publish(self.board, saving_throw)
         return saving_throw

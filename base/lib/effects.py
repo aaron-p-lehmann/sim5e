@@ -202,10 +202,10 @@ class Bless(Concentration):
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Add a d4 to a target's attack roll, and go on listening."""
         if event.attacker in self.targets:
-            event.bonus_dice.append(BLESS_DIE)
+            event.roll.bonus_dice.append(BLESS_DIE)
         return True
 
     def saving_throw_modifiers(self, event: base.lib.event_kinds.SavingThrowModifiers) -> bool:
         """Add a d4 to the target's saving throw, and go on listening."""
-        event.bonus_dice.append(BLESS_DIE)
+        event.roll.bonus_dice.append(BLESS_DIE)
         return True
