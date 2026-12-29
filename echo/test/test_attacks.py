@@ -28,14 +28,14 @@ def test_echo_house_rules_settle_a_hit(die: int, margin: int, hits: bool) -> Non
 
 
 def new_fight(
-    attacker_rolls: list[int],
+    attacker_rolls: tuple[int, ...],
 ) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
     """A fight under Echo House's rules between an attacker with these rolls and a target, with a
     log of every publication."""
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
-    target = base.test.building.new_unit(core, "target", [])
+    target = base.test.building.new_unit(core, "target", ())
     return base.lib.fight.Fight(core, ECHO_HOUSE_RULES, [attacker, target]), log
 
 
@@ -43,13 +43,13 @@ def new_fight(
     ("attacker_rolls", "damage"),
     [
         # The confirming 11 + 5 = 16 beats armor class 15, so the d8 is rolled twice: 6 + 2 + 3
-        ([20, 11, 6, 2], 11),
+        ((20, 11, 6, 2), 11),
         # The confirming 10 + 5 = 15 ties, and the defender wins, so it's a plain hit: 6 + 3
-        ([20, 10, 6], 9),
+        ((20, 10, 6), 9),
     ],
 )
 def test_a_natural_20_is_a_critical_hit_only_when_a_second_roll_hits(
-    attacker_rolls: list[int], damage: int
+    attacker_rolls: tuple[int, ...], damage: int
 ) -> None:
     """Either way the attack hits, and one confirming roll's modifiers are gathered."""
     fight, log = new_fight(attacker_rolls)
@@ -68,10 +68,10 @@ def test_a_natural_20_is_a_critical_hit_only_when_a_second_roll_hits(
 @pytest.mark.parametrize(
     ("attacker_rolls", "fumble"),
     # The confirming 3 + 5 = 8 misses, so it's a fumble; the confirming 15 + 5 = 20 hits, so not
-    [([1, 3], True), ([1, 15], False)],
+    [((1, 3), True), ((1, 15), False)],
 )
 def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
-    attacker_rolls: list[int], fumble: bool
+    attacker_rolls: tuple[int, ...], fumble: bool
 ) -> None:
     """The 1 misses either way; the confirming roll's attack and defense are gathered again
     before the Miss."""

@@ -18,12 +18,12 @@ NO_CHANGES = base.lib.damage.DamageChangeCollection.gathered({}, [])
     ("rolls", "critical", "changes", "defenses", "expected"),
     [
         # 5 + 3
-        ([5], False, NO_CHANGES, base.test.building.NO_DEFENSES, 8),
+        ((5,), False, NO_CHANGES, base.test.building.NO_DEFENSES, 8),
         # A critical hit doubles the dice, not the flat amount: 5 + 4 + 3
-        ([5, 4], True, NO_CHANGES, base.test.building.NO_DEFENSES, 12),
+        ((5, 4), True, NO_CHANGES, base.test.building.NO_DEFENSES, 12),
         # 8 + 3 = 11, less 3 = 8, resisted = 4, halved = 2
         (
-            [8],
+            (8,),
             False,
             base.lib.damage.DamageChangeCollection.gathered(
                 {"slashing": [base.lib.damage.Add("Heavy Armor Master", -3)]},
@@ -34,7 +34,7 @@ NO_CHANGES = base.lib.damage.DamageChangeCollection.gathered({}, [])
         ),
         # A change to another type leaves slashing alone; vulnerability doubles: (2 + 3) * 2
         (
-            [2],
+            (2,),
             False,
             base.lib.damage.DamageChangeCollection.gathered(
                 {"fire": [base.lib.damage.Add("other", -3)]}, []
@@ -44,7 +44,7 @@ NO_CHANGES = base.lib.damage.DamageChangeCollection.gathered({}, [])
         ),
         # Immunity takes all of it
         (
-            [8],
+            (8,),
             False,
             NO_CHANGES,
             base.lib.damage.Defenses(frozenset(), frozenset(), frozenset({"slashing"})),
@@ -53,14 +53,14 @@ NO_CHANGES = base.lib.damage.DamageChangeCollection.gathered({}, [])
     ],
 )
 def test_settle_works_damage_out_in_the_fixed_order(
-    rolls: list[int],
+    rolls: tuple[int, ...],
     critical: bool,
     changes: base.lib.damage.DamageChangeCollection,
     defenses: base.lib.damage.Defenses,
     expected: int,
 ) -> None:
     """Dice and flat amount, that type's changes, defenses, then the whole hit's changes."""
-    dice = base.lib.dice.ScriptedDice(rolls)
+    dice = base.test.building.ScriptedDice(rolls)
     settled = base.lib.damage.settle([SLASHING], changes, defenses, critical, dice)
     assert settled.total == expected
 
@@ -71,7 +71,7 @@ def test_settle_adds_up_parts_of_one_type_before_defenses() -> None:
     sneak_attack = base.lib.damage.DamagePart("piercing", 1, 6, 0)
     rapier = base.lib.damage.DamagePart("piercing", 1, 8, 3)
     defenses = base.lib.damage.Defenses(frozenset({"piercing"}), frozenset(), frozenset())
-    dice = base.lib.dice.ScriptedDice([6, 3])
+    dice = base.test.building.ScriptedDice((6, 3))
     settled = base.lib.damage.settle([rapier, sneak_attack], NO_CHANGES, defenses, False, dice)
     assert settled.by_type == {"piercing": 6}
 
@@ -104,7 +104,7 @@ def test_damage_is_rounded_once_at_the_end() -> None:
         {}, [base.lib.damage.Multiply("Uncanny Dodge", 0.5)]
     )
     defenses = base.lib.damage.Defenses(frozenset({"slashing"}), frozenset(), frozenset())
-    dice = base.lib.dice.ScriptedDice([7, 7])
+    dice = base.test.building.ScriptedDice((7, 7))
     settled = base.lib.damage.settle(parts, changes, defenses, False, dice)
     assert settled.by_type == {"slashing": fractions.Fraction(7, 2), "fire": fractions.Fraction(7)}
     assert settled.total == 5

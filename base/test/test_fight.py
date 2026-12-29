@@ -40,7 +40,7 @@ def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> 
     whose turn it is: that unit first, then the rest in initiative order."""
     core = base.test.building.new_core()
     first, second, third = [
-        base.test.building.new_unit(core, name, []) for name in ("first", "second", "third")
+        base.test.building.new_unit(core, name, ()) for name in ("first", "second", "third")
     ]
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second, third])
     for unit in (third, first, second):
@@ -59,8 +59,8 @@ def test_a_choice_whose_owner_is_not_in_the_fight_goes_last() -> None:
     """A unit outside the initiative order, such as one not yet in the fight, has its choice
     ordered after every unit in it."""
     core = base.test.building.new_core()
-    first, second = [base.test.building.new_unit(core, name, []) for name in ("first", "second")]
-    outsider = base.test.building.new_unit(core, "outsider", [])
+    first, second = [base.test.building.new_unit(core, name, ()) for name in ("first", "second")]
+    outsider = base.test.building.new_unit(core, "outsider", ())
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second])
     for unit in (outsider, second, first):
         unit.add_subscription(HearsTurnStartAsReaction(unit, first.board))

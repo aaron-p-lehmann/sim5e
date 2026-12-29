@@ -1,7 +1,6 @@
 """Tests of base/lib/attacks.py's rules, and of a unit's attacks and saving throws through their
 events: modifiers, adjudication, outcome."""
 
-import collections.abc
 import dataclasses
 
 import pytest
@@ -28,22 +27,8 @@ def test_the_book_rules_settle_a_hit(die: int, margin: int, hits: bool) -> None:
     base.test.building.check_hit(base.test.building.BOOK_RULES, die, margin, hits)
 
 
-def new_fight(
-    attacker_rolls: list[int],
-    target_rolls: collections.abc.Sequence[int] = (),
-) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
-    """A fight between an attacker and a target with these rolls, with a log of every
-    publication."""
-    log = base.test.building.TestRecorder()
-    core = base.test.building.new_core(log)
-    attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
-    target = base.test.building.new_unit(core, "target", list(target_rolls))
-    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
-    return fight, log
-
-
 def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() -> None:
-    fight, log = new_fight([12, 6])
+    fight, log = base.test.building.new_fight((12, 6))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.HIT_EVENTS
@@ -52,7 +37,7 @@ def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() ->
 
 def test_a_miss_deals_no_damage() -> None:
     """3 + 5 = 8 misses armor class 15, so the attack ends in a Miss and no damage."""
-    fight, log = new_fight([3])
+    fight, log = base.test.building.new_fight((3,))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.MISS_EVENTS
@@ -61,7 +46,7 @@ def test_a_miss_deals_no_damage() -> None:
 
 def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
     """A 1 misses whatever the margin, and the book has no critical fumbles."""
-    fight, log = new_fight([1])
+    fight, log = base.test.building.new_fight((1,))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     miss = log.publications()[-1].event
@@ -70,7 +55,7 @@ def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
 
 
 def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
-    fight, _ = new_fight([20, 6, 2])
+    fight, _ = base.test.building.new_fight((20, 6, 2))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 11
@@ -96,7 +81,7 @@ class AddsToOwnAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> None:
     """9 + 5 = 14 misses armor class 15; the d4 of 1 makes it 15, which hits for 6 + 3."""
-    fight, _ = new_fight([9, 1, 6])
+    fight, _ = base.test.building.new_fight((9, 1, 6))
     attacker, target = fight.initiative
     attacker.add_subscription(AddsToOwnAttack(attacker))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -138,7 +123,7 @@ class GivesCover(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 def test_the_defenses_bonus_before_the_roll_starts_the_adjudications_armor_class() -> None:
     """Cover makes armor class 15 into 17 before the die is rolled, so 11 + 5 = 16 misses."""
-    fight, log = new_fight([11])
+    fight, log = base.test.building.new_fight((11,))
     attacker, target = fight.initiative
     target.add_subscription(GivesCover(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -151,7 +136,7 @@ def test_the_defenses_bonus_before_the_roll_starts_the_adjudications_armor_class
 def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
     """With disadvantage the attacker rolls 12 and 3 and takes the 3: 3 + 5 = 8 misses armor
     class 15."""
-    fight, log = new_fight([12, 3])
+    fight, log = base.test.building.new_fight((12, 3))
     attacker, target = fight.initiative
     target.add_subscription(GivesDisadvantageWhenAttacked(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -161,7 +146,7 @@ def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
 def test_a_rule_on_the_targets_side_ignores_its_owners_own_attacks() -> None:
     """The defense of the owner's own attack is gathered on its target's board, not the owner's,
     so the rule doesn't hear it: the attacker's 12 + 5 = 17 hits armor class 15 for 6 + 3."""
-    fight, _ = new_fight([12, 6])
+    fight, _ = base.test.building.new_fight((12, 6))
     attacker, target = fight.initiative
     attacker.add_subscription(GivesDisadvantageWhenAttacked(attacker))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -193,7 +178,7 @@ class RaisesArmorClassAgainstAHit(base.lib.events.Subscription[base.lib.unit.Uni
 def test_the_targets_rules_see_the_die_the_attacker_added() -> None:
     """The attacker's board hears the adjudication first, so its d4 makes 14 into 15, a hit, by
     the time the target's rule decides. The rule raises the armor class to 20, and 15 misses."""
-    fight, log = new_fight([9, 1])
+    fight, log = base.test.building.new_fight((9, 1))
     attacker, target = fight.initiative
     attacker.add_subscription(AddsToOwnAttack(attacker))
     raises = RaisesArmorClassAgainstAHit(target)
@@ -206,7 +191,7 @@ def test_the_targets_rules_see_the_die_the_attacker_added() -> None:
 def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
     """The armor class is raised during the adjudication, so the one Attack published is the
     miss against armor class 20."""
-    fight, log = new_fight([12])
+    fight, log = base.test.building.new_fight((12,))
     attacker, target = fight.initiative
     target.add_subscription(RaisesArmorClassAgainstAHit(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -238,7 +223,7 @@ class AddsFireToOwnDamage(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 def test_a_part_added_to_the_damage_is_rolled_and_counted() -> None:
     """12 + 5 hits; the longsword's 6 + 3 slashing and the added 4 fire make 13."""
-    fight, _ = new_fight([12, 6, 4])
+    fight, _ = base.test.building.new_fight((12, 6, 4))
     attacker, target = fight.initiative
     attacker.add_subscription(AddsFireToOwnDamage(attacker, target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -312,8 +297,8 @@ def sneak_attack_with_flame_tongue_rapier(
     """
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
-    rogue = base.test.building.new_unit(core, "rogue", [12, 5, 4, 3, 6, 2, 1])
-    target = base.test.building.new_unit(core, "target", [], 40, target_defenses)
+    rogue = base.test.building.new_unit(core, "rogue", (12, 5, 4, 3, 6, 2, 1))
+    target = base.test.building.new_unit(core, "target", (), 40, target_defenses)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [rogue, target])
     rogue.add_subscription(AddsSneakAttack(rogue, target))
     if halved:
@@ -470,7 +455,7 @@ class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 def test_a_saving_throw_goes_through_modifiers_adjudication_and_outcome() -> None:
     """9 + 2 = 11 fails dc 12."""
-    fight, log = new_fight([], [9])
+    fight, log = base.test.building.new_fight((), (9,))
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
     assert log.kind_names() == [
@@ -483,7 +468,7 @@ def test_a_saving_throw_goes_through_modifiers_adjudication_and_outcome() -> Non
 
 def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
     """9 + 2 = 11 falls short of dc 12; the d4 of 1, added after seeing the die, makes it 12."""
-    fight, _ = new_fight([], [9, 1])
+    fight, _ = base.test.building.new_fight((), (9, 1))
     _, target = fight.initiative
     target.add_subscription(AddsAfterSeeing(target))
     saving_throw = target.saving_throw("dexterity", 12)
@@ -494,7 +479,7 @@ def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
 def test_a_rule_can_turn_a_failed_saving_throw_into_a_success() -> None:
     """The failure is published once, Legendary Resistance adds its name, and the throw stands as
     a success."""
-    fight, log = new_fight([], [9])
+    fight, log = base.test.building.new_fight((), (9,))
     _, target = fight.initiative
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)

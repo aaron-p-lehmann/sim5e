@@ -1,6 +1,7 @@
-"""Builders the tests share: a core, an event log tests can read, units with scripted dice, the
-book's attack rules and a sword."""
+"""Builders the tests share: a core, an event log tests can read, scripted dice and units that
+roll them, the book's attack rules and a sword."""
 
+import collections.abc
 import dataclasses
 
 import base.lib.attacks
@@ -9,6 +10,7 @@ import base.lib.damage
 import base.lib.dice
 import base.lib.event_log
 import base.lib.events
+import base.lib.fight
 import base.lib.unit
 
 BOOK_RULES = base.lib.attacks.AttackRules(
@@ -38,6 +40,38 @@ MISS_EVENTS = [
 ]
 
 NO_DEFENSES = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset())
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class ScriptedDice(base.lib.dice.Dice):
+    """Dice that give the rolls they were given, in order, so a test knows every roll.
+
+    Fields:
+        rolls: every roll the test needs, in the order they're rolled.
+        remaining: the rolls not yet given. Set once, when the dice are made; it moves on with
+            each roll, as RandomDice's generator does.
+    """
+
+    rolls: tuple[int, ...]
+    remaining: collections.abc.Iterator[int] = dataclasses.field(
+        init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        # The dataclasses documentation's way to set a field of a frozen class when it's made
+        object.__setattr__(self, "remaining", iter(self.rolls))
+
+    def roll(self, sides: int) -> int:
+        """The next scripted roll. Raises ValueError if there's none left, or if it can't come up
+        on a die with this many sides."""
+        try:
+            rolled = next(self.remaining)
+        except StopIteration as error:
+            raise ValueError(f"No scripted roll left for a d{sides}") from error
+        if not 1 <= rolled <= sides:
+            raise ValueError(f"A d{sides} can't roll {rolled}")
+        return rolled
+
 
 # Slashing 1d8 + 3, with +5 to hit
 LONGSWORD = base.lib.attacks.ToHitAttack(
@@ -83,7 +117,7 @@ def new_core(
 def new_unit(
     core: base.lib.events.EventCore,
     name: str,
-    rolls: list[int],
+    rolls: tuple[int, ...],
     hit_point_maximum: int = 20,
     defenses: base.lib.damage.Defenses = NO_DEFENSES,
 ) -> base.lib.unit.Unit:
@@ -102,7 +136,7 @@ def new_unit(
         core,
         stats,
         base.lib.controller.Controller(),
-        base.lib.dice.ScriptedDice(rolls),
+        ScriptedDice(rolls),
     )
 
 
@@ -126,3 +160,17 @@ class TestRecorder(base.lib.event_log.EventLog):
             for entry in self.publications()
             if board is None or entry.board_id == board.board_id
         ]
+
+
+def new_fight(
+    attacker_rolls: tuple[int, ...],
+    target_rolls: tuple[int, ...] = (),
+) -> tuple[base.lib.fight.Fight, TestRecorder]:
+    """A fight between an attacker and a target with these rolls, with a log of every
+    publication."""
+    log = TestRecorder()
+    core = new_core(log)
+    attacker = new_unit(core, "attacker", attacker_rolls)
+    target = new_unit(core, "target", target_rolls)
+    fight = base.lib.fight.Fight(core, BOOK_RULES, [attacker, target])
+    return fight, log
