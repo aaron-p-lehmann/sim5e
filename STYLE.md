@@ -129,10 +129,10 @@ The first part holds for any language; the Python part adds what's specific to P
   code, never `from a import b`, for modules too. A name pulled in with `from` reads as an undefined
   variable until you scroll to the top: "It's like C-style includes, which is the devil." The
   exception is a third-party library whose docs show another style.
-- When a module needs an import only for type checking (under `TYPE_CHECKING`), it starts with
-  `from __future__ import annotations` rather than quoting the type hints: "__future__ is good."
-  This `from` import is allowed despite the rule above, since it turns on a language feature and
-  brings no name into the module.
+- Don't use `from __future__ import annotations`. From Python 3.14, type hints are read only when
+  something asks for them, so a hint can name a class imported only for type checking (under
+  `TYPE_CHECKING`) without quotes: "Since we're using the newer version of Python, can we get rid
+  of "__future__"".
 - Organize code as packages, with imports handled through the packages' `__init__.py`, rather than
   adding folders to `sys.path`.
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
