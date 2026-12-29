@@ -23,8 +23,14 @@ class DamagePart:
     flat: int
 
 
+@dataclasses.dataclass(frozen=True)
 class DamageChange(typing.Protocol):
-    """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
+    """Something that changes an amount of damage, such as Uncanny Dodge's halving. A frozen
+    dataclass, so reason is declared once here for every kind of change.
+
+    Fields:
+        reason: what makes the change, such as "Uncanny Dodge", so the event log can show it.
+    """
 
     reason: str
 
@@ -36,7 +42,6 @@ class DamageChange(typing.Protocol):
 class Add(DamageChange):
     """Damage raised or lowered by a set amount, but not below 0. Heavy Armor Master is Add(-3)."""
 
-    reason: str
     amount: int
 
     def change(self, amount: fractions.Fraction) -> fractions.Fraction:
@@ -49,7 +54,6 @@ class Multiply(DamageChange):
     """Damage multiplied by a factor, unrounded: the total is rounded once, at the end. Uncanny
     Dodge and resistance are Multiply(0.5), vulnerability Multiply(2), immunity Multiply(0)."""
 
-    reason: str
     factor: float
 
     def change(self, amount: fractions.Fraction) -> fractions.Fraction:
