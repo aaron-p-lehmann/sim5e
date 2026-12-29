@@ -148,7 +148,7 @@ class Concentration(base.lib.events.Subscription, base.lib.events.Publisher):
         goes_on = True
         if event.total() > 0:
             saving_throw = self.caster.saving_throw("constitution", max(10, event.total() // 2))
-            if saving_throw is not None and not saving_throw.succeeded:
+            if not saving_throw.succeeded:
                 self.end("failed concentration check")
                 goes_on = False
         return goes_on

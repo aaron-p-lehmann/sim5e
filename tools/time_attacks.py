@@ -27,15 +27,14 @@ def new_unit(core: base.lib.events.EventCore, name: str, seed: int) -> base.lib.
         {"constitution": 2},
         base.lib.damage.Defenses(set(), set(), set()),
     )
-    settings = base.lib.controller.ControllerSettings(False)
-    controller = base.lib.controller.Controller(settings)
+    controller = base.lib.controller.Controller()
     return base.lib.unit.Unit(core, stats, controller, base.lib.dice.RandomDice(seed))
 
 
 def attacks_per_second(count: int) -> float:
     """Make count attacks against a target with Shield, Uncanny Dodge and concentration, starting
     the target's turn after each so it gets its reaction back. Returns attacks per second."""
-    core = base.test.building.new_core(10)
+    core = base.test.building.new_core()
     attacker = new_unit(core, "attacker", 1)
     target = new_unit(core, "target", 2)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])

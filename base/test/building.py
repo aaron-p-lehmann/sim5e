@@ -21,25 +21,17 @@ LONGSWORD = base.lib.attacks.Weapon(
 
 
 def new_core(
-    nesting_limit: int, recorder: base.lib.events.PublicationRecorder | None = None
+    recorder: base.lib.events.PublicationRecorder | None = None,
 ) -> base.lib.events.EventCore:
     """A core that orders listenings the way it does outside a fight, telling recorder, if
     given, of every publication."""
-    return base.lib.events.EventCore(
-        nesting_limit, base.lib.events.rules_then_choices, recorder
-    )
-
-
-def new_settings(go_on_past_nesting_limit: bool) -> base.lib.controller.ControllerSettings:
-    """Controller settings with this answer."""
-    return base.lib.controller.ControllerSettings(go_on_past_nesting_limit)
+    return base.lib.events.EventCore(base.lib.events.rules_then_choices, recorder)
 
 
 def new_unit(
     core: base.lib.events.EventCore,
     name: str,
     rolls: list[int],
-    settings: base.lib.controller.ControllerSettings,
 ) -> base.lib.unit.Unit:
     """A unit with 20 hit points, armor class 15, +2 on every saving throw, no defenses, and dice
     that roll these rolls."""
@@ -53,6 +45,6 @@ def new_unit(
     return base.lib.unit.Unit(
         core,
         stats,
-        base.lib.controller.Controller(settings),
+        base.lib.controller.Controller(),
         base.lib.dice.ScriptedDice(rolls),
     )

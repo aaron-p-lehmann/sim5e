@@ -49,15 +49,13 @@ def test_a_natural_one_fumbles_only_where_fumbles_are_on(
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: collections.abc.Sequence[int] = (),
-    nesting_limit: int = 10,
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
     """A fight between an attacker and a target with these rolls, with a log of every
-    publication. Both controllers say no past the nesting limit."""
+    publication."""
     log = base.lib.event_log.EventLog()
-    core = base.test.building.new_core(nesting_limit, log)
-    settings = base.test.building.new_settings(False)
-    attacker = base.test.building.new_unit(core, "attacker", attacker_rolls, settings)
-    target = base.test.building.new_unit(core, "target", list(target_rolls), settings)
+    core = base.test.building.new_core(log)
+    attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
+    target = base.test.building.new_unit(core, "target", list(target_rolls))
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
     return fight, log
 
@@ -85,21 +83,6 @@ def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
     assert target.hit_points.current == 20 - 11
 
 
-def test_an_attack_stopped_at_the_nesting_limit_does_nothing() -> None:
-    fight, log = new_fight([], nesting_limit=0)
-    attacker, target = fight.initiative
-    attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert not log.entries
-
-
-def test_damage_stopped_at_the_nesting_limit_takes_off_nothing() -> None:
-    fight, log = new_fight([], nesting_limit=0)
-    attacker, target = fight.initiative
-    # Any event will do as the cause: nothing here checks it
-    cause = base.lib.event_kinds.TurnStart(attacker)
-    attacker.deal_damage(target, cause, base.test.building.LONGSWORD.damage, False)
-    assert not log.entries
-    assert target.hit_points.current == 20
 
 
 class AddsAfterSeeing(base.lib.events.Subscription):
@@ -143,7 +126,7 @@ def test_a_saving_throw_goes_through_modifiers_roll_and_result() -> None:
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
     assert log.kind_names() == ["SavingThrowModifiers", "SavingThrowRoll", "SavingThrow"]
-    assert saving_throw is not None and not saving_throw.succeeded
+    assert not saving_throw.succeeded
 
 
 def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
@@ -152,7 +135,7 @@ def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
     _, target = fight.initiative
     target.add_subscription(AddsAfterSeeing(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw is not None and saving_throw.succeeded
+    assert saving_throw.succeeded
     assert saving_throw.total == 12
 
 
@@ -163,5 +146,5 @@ def test_a_replaced_result_is_the_one_the_saving_throw_returns() -> None:
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)
     assert log.kind_names()[-2:] == ["SavingThrow", "SavingThrow"]
-    assert saving_throw is not None and saving_throw.succeeded
+    assert saving_throw.succeeded
     assert saving_throw.reason == "Legendary Resistance"

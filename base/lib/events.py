@@ -7,27 +7,13 @@ import dataclasses
 import typing
 
 
-class NestingDecider(typing.Protocol):
-    """Whoever is asked whether an event may go on past the nesting limit: a unit's controller."""
-
-    __slots__ = ()
-
-    def should_go_on_past_nesting_limit(self, event: "Event") -> bool:
-        """True to let the event happen, False to stop it."""
-
-
 @dataclasses.dataclass(frozen=True, slots=True)
-class Event(abc.ABC):
+class Event:
     """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds.
 
     A frozen dataclass, so Python refuses any kind of event that isn't one too: no event changes
     once it's made. It has no fields, so a slotted kind takes no attributes beyond its own.
     """
-
-    @abc.abstractmethod
-    def decider(self) -> NestingDecider:
-        """Who is asked, past the nesting limit, whether this event goes on: the controller of
-        the unit it would affect."""
 
 
 @dataclasses.dataclass(frozen=True)
@@ -66,16 +52,18 @@ class PublicationRecorder(typing.Protocol):
 
 @dataclasses.dataclass(slots=True)
 class EventCore:
-    """What every board shares: who orders an event's listenings, how deep events may nest, and
+    """What every board shares: who orders an event's listenings, how deep events are nested, and
     the boards themselves, by id.
 
-    nesting_limit is how many events may be under way at once (one inside another) before a new
-    one has to ask its decider whether to go on. depth is how many are under way now. recorder,
-    when there is one, is told of every publication on every board. boards holds each board by
-    its id, and made counts the boards made of each kind and name, so ids never repeat.
+    depth is how many events are under way now, one inside another. recorder, when there is one,
+    is told of every publication on every board. boards holds each board by its id, and made
+    counts the boards made of each kind and name, so ids never repeat.
+
+    There's no limit on nesting. A listening never hears an event while its own handler runs, and
+    a listening added to a board mid-delivery waits until that delivery ends, so a chain of
+    events can't come back to a listening already in it.
     """
 
-    nesting_limit: int
     order_chooser: OrderChooser
     recorder: PublicationRecorder | None = None
     depth: int = 0
@@ -103,7 +91,7 @@ class EventCore:
     def remove_board(self, board: "Board") -> None:
         """Take the board out of the registry and stop every listening on it, as when its unit
         leaves the encounter."""
-        for listening in list(board.listenings):
+        for listening in board.listenings + board.held:
             listening.subscription.stop_hearing(board, listening)
         del self.boards[board.board_id]
 
@@ -114,21 +102,32 @@ class Board:
     with EventCore.new_board, which gives it its board_id.
 
     listenings are what hear its events, in the order they started; handling are those whose
-    handler is running now, which hear nothing more until it returns.
+    handler is running now, which hear nothing more until it returns. held are listenings added
+    while the board is delivering, which join listenings once delivering, the count of
+    deliveries under way here (one can be inside another), is back to 0.
     """
 
     core: EventCore
     board_id: str
     listenings: list[Listening] = dataclasses.field(default_factory=list, init=False)
     handling: set[Listening] = dataclasses.field(default_factory=set, init=False)
+    held: list[Listening] = dataclasses.field(default_factory=list, init=False)
+    delivering: int = dataclasses.field(default=0, init=False)
 
     def listen(self, listening: Listening) -> None:
-        """Start delivering events of the listening's kind to it."""
-        self.listenings.append(listening)
+        """Start delivering events of the listening's kind to it: now, or once the board's
+        deliveries under way have ended."""
+        if self.delivering:
+            self.held.append(listening)
+        else:
+            self.listenings.append(listening)
 
     def stop_listening(self, listening: Listening) -> None:
-        """Stop delivering events to the listening."""
-        self.listenings.remove(listening)
+        """Stop delivering events to the listening, or drop it if it's still held."""
+        if listening in self.held:
+            self.held.remove(listening)
+        else:
+            self.listenings.remove(listening)
 
     def deliver(self, event: Event) -> None:
         """Give the event to each listening for its kind, in the order the core's order chooser
@@ -137,39 +136,41 @@ class Board:
         While a listening's handler runs, the listening is out of this board's deliveries, so it
         doesn't hear what its own handling publishes here. Afterwards it goes on listening, in its
         old place, only if the handler returned True. A listening that stops while the event is
-        being delivered doesn't hear it.
+        being delivered doesn't hear it, and one added meanwhile is held until the board's last
+        delivery under way ends.
         """
         hearing = [
             listening
             for listening in self.listenings
             if listening.kind is type(event) and listening not in self.handling
         ]
-        for listening in self.core.order_chooser(event, hearing):
-            if listening in self.listenings:
-                self.handling.add(listening)
-                try:
-                    goes_on = listening.handler(event)
-                finally:
-                    self.handling.discard(listening)
-                if not goes_on and listening in self.listenings:
-                    listening.subscription.stop_hearing(self, listening)
+        self.delivering += 1
+        try:
+            for listening in self.core.order_chooser(event, hearing):
+                if listening in self.listenings:
+                    self.hear(listening, event)
+        finally:
+            self.delivering -= 1
+            if not self.delivering:
+                self.listenings.extend(self.held)
+                self.held.clear()
+
+    def hear(self, listening: Listening, event: Event) -> None:
+        """Call the listening's handler with the event, keeping it out of this board's deliveries
+        while it runs, and stop it if the handler returns False."""
+        self.handling.add(listening)
+        try:
+            goes_on = listening.handler(event)
+        finally:
+            self.handling.discard(listening)
+        if not goes_on and listening in self.listenings:
+            listening.subscription.stop_hearing(self, listening)
 
 
 class Publisher:
     """Something that publishes events: a unit, a fight, a room, the clock or an effect."""
 
     __slots__ = ()
-
-    def may_go_on(self, board: Board, event: Event) -> bool:
-        """Whether something that starts with this event may happen. Under the nesting limit it
-        always may; at the limit the event's decider is asked. An action asks once, with its first
-        event (a pair's modifiers event), so one bounce is one question."""
-        core = board.core
-        if core.depth < core.nesting_limit:
-            result = True
-        else:
-            result = event.decider().should_go_on_past_nesting_limit(event)
-        return result
 
     def publish(self, board: Board, event: Event) -> None:
         """Deliver the event on the board, counting it as under way while it's delivered, so

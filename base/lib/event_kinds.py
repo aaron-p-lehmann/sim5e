@@ -22,7 +22,6 @@ import base.lib.dice
 import base.lib.events
 
 if typing.TYPE_CHECKING:
-    import base.lib.controller
     import base.lib.unit
 
 
@@ -31,9 +30,6 @@ class TurnStart(base.lib.events.Event):
     """A unit's turn starts. Published by the fight, on the unit's board."""
 
     unit: base.lib.unit.Unit
-
-    def decider(self) -> base.lib.controller.Controller:
-        return self.unit.controller
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,9 +46,6 @@ class AttackModifiers(base.lib.events.Event):
     armor_class: int
     armor_class_bonuses: list[int]
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.target.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class AttackRoll(base.lib.events.Event):
@@ -67,9 +60,6 @@ class AttackRoll(base.lib.events.Event):
     added_dice: list[int]
     results: list[Attack]
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.modifiers.target.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class Attack(base.lib.events.Event):
@@ -83,9 +73,6 @@ class Attack(base.lib.events.Event):
     armor_class: int
     hits: bool
     reason: str
-
-    def decider(self) -> base.lib.controller.Controller:
-        return self.roll.modifiers.target.controller
 
     def hits_against(self, armor_class: int) -> bool:
         """True if this attack's die and total would hit this armor class."""
@@ -103,9 +90,6 @@ class Miss(base.lib.events.Event):
     weapon: base.lib.attacks.Weapon
     fumble: bool
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.target.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class DamageModifiers(base.lib.events.Event):
@@ -118,9 +102,6 @@ class DamageModifiers(base.lib.events.Event):
     parts: list[base.lib.damage.DamagePart]
     changes: base.lib.damage.DamageChanges
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.target.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class Damage(base.lib.events.Event):
@@ -130,9 +111,6 @@ class Damage(base.lib.events.Event):
     target: base.lib.unit.Unit
     cause: base.lib.events.Event
     settled: base.lib.damage.SettledDamage
-
-    def decider(self) -> base.lib.controller.Controller:
-        return self.target.controller
 
     def total(self) -> int:
         """All the damage dealt, every type together, rounded down once."""
@@ -149,9 +127,6 @@ class SavingThrowModifiers(base.lib.events.Event):
     dc: int
     roll: base.lib.dice.RollModifiers
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.unit.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class SavingThrowRoll(base.lib.events.Event):
@@ -165,9 +140,6 @@ class SavingThrowRoll(base.lib.events.Event):
     added_dice: list[int]
     results: list[SavingThrow]
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.modifiers.unit.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class SavingThrow(base.lib.events.Event):
@@ -180,9 +152,6 @@ class SavingThrow(base.lib.events.Event):
     succeeded: bool
     reason: str
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.roll.modifiers.unit.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class ConcentrationStart(base.lib.events.Event):
@@ -192,9 +161,6 @@ class ConcentrationStart(base.lib.events.Event):
     caster: base.lib.unit.Unit
     spell: str
 
-    def decider(self) -> base.lib.controller.Controller:
-        return self.caster.controller
-
 
 @dataclasses.dataclass(frozen=True)
 class ConcentrationEnd(base.lib.events.Event):
@@ -203,6 +169,3 @@ class ConcentrationEnd(base.lib.events.Event):
     caster: base.lib.unit.Unit
     spell: str
     reason: str
-
-    def decider(self) -> base.lib.controller.Controller:
-        return self.caster.controller

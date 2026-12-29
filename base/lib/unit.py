@@ -77,8 +77,6 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         modifiers = base.lib.event_kinds.AttackModifiers(
             self, target, weapon, fight.rules, gathering, target.stats.armor_class, []
         )
-        if not self.may_go_on(target.board, modifiers):
-            return
         self.publish(target.board, modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         roll = base.lib.event_kinds.AttackRoll(
@@ -146,8 +144,6 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         modifiers = base.lib.event_kinds.DamageModifiers(
             self, target, cause, critical, list(parts), changes
         )
-        if not self.may_go_on(target.board, modifiers):
-            return
         self.publish(target.board, modifiers)
         settled = base.lib.damage.settle(
             modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
@@ -160,16 +156,14 @@ class Unit(base.lib.events.Publisher, base.lib.events.Subscriber):
         """The total of one die of each of these sizes, rolled after the d20 (Bless's d4)."""
         return sum(self.dice.roll(sides) for sides in sizes)
 
-    def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow | None:
+    def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow:
         """Make a saving throw: gather the modifiers, roll, gather the changes made before the
         outcome, then settle the result, which rules on a failure can replace. Returns the newest
-        result, or None if the saving throw didn't happen because the nesting limit stopped it."""
+        result."""
         gathering = base.lib.dice.RollModifiers(
             self.stats.saving_throw_bonuses[ability], [], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
-        if not self.may_go_on(self.board, modifiers):
-            return None
         self.publish(self.board, modifiers)
         die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
         roll = base.lib.event_kinds.SavingThrowRoll(

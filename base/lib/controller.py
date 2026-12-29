@@ -1,5 +1,7 @@
 """Controllers: what answers a unit's choices (base/docs/design/events.md, section 1). The rules
-code asks; the controller answers from its settings, which data files would give it."""
+code asks; the controller answers. Choices that belong to one spell or feature, like when to cast
+Shield, are settings of that spell's or feature's own subscription, so the prototype's controller
+answers only the order of things that happen at once."""
 
 import collections.abc
 import dataclasses
@@ -7,26 +9,9 @@ import dataclasses
 import base.lib.events
 
 
-@dataclasses.dataclass(frozen=True)
-class ControllerSettings:
-    """A controller's answers to the choices every unit has. A small part of the list in
-    events.md, section 1. Choices that belong to one spell or feature, like when to cast Shield,
-    are settings of that spell's or feature's own subscription."""
-
-    go_on_past_nesting_limit: bool
-
-
 @dataclasses.dataclass(slots=True, eq=False)
-class Controller(base.lib.events.NestingDecider):
-    """The simulator's controller: it answers every choice from its settings, asking nobody."""
-
-    settings: ControllerSettings
-
-    def should_go_on_past_nesting_limit(  # pylint: disable=unused-argument
-        self, event: base.lib.events.Event
-    ) -> bool:
-        """Whether an event past the nesting limit goes on."""
-        return self.settings.go_on_past_nesting_limit
+class Controller:
+    """The simulator's controller: it answers every choice itself, asking nobody."""
 
     def order(  # pylint: disable=unused-argument
         self,

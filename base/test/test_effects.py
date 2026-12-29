@@ -26,21 +26,13 @@ class HoldsConcentration(base.lib.effects.Concentration):
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: list[int],
-    nesting_limit: int = 10,
 ) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
     """A fight between an attacker and a target with these rolls, with a log of every
-    publication. The target's controller says no past the nesting limit."""
+    publication."""
     log = base.lib.event_log.EventLog()
-    core = base.test.building.new_core(nesting_limit, log)
-    attacker = base.test.building.new_unit(
-        core, "attacker", attacker_rolls, base.test.building.new_settings(False)
-    )
-    target = base.test.building.new_unit(
-        core,
-        "target",
-        target_rolls,
-        base.test.building.new_settings(False),
-    )
+    core = base.test.building.new_core(log)
+    attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
+    target = base.test.building.new_unit(core, "target", target_rolls)
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
     return fight, log
 
@@ -143,16 +135,6 @@ def test_damage_calls_for_a_concentration_saving_throw(
     assert (concentration in target.subscriptions) is kept
 
 
-def test_a_saving_throw_stopped_at_the_nesting_limit_leaves_concentration_as_it_was() -> None:
-    # The attack and its damage start at depth 0; the saving throw would be inside the damage
-    fight, log = new_fight([12, 6], [], nesting_limit=1)
-    attacker, target = fight.initiative
-    concentration = HoldsConcentration(target)
-    target.add_subscription(concentration)
-    attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names()[-1] == "Damage"
-    assert concentration in target.subscriptions
-
 
 def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> None:
     fight, log = new_fight([12, 6], [])
@@ -186,11 +168,9 @@ class TurnStartChoice(base.lib.events.Subscription):
 def test_choices_in_one_event_go_in_initiative_order_from_whose_turn_it_is() -> None:
     """Three units' choices on one board, started out of order, are ordered by the controller of
     whose turn it is: that unit first, then the rest in initiative order."""
-    core = base.test.building.new_core(10)
-    settings = base.test.building.new_settings(False)
+    core = base.test.building.new_core()
     first, second, third = [
-        base.test.building.new_unit(core, name, [], settings)
-        for name in ("first", "second", "third")
+        base.test.building.new_unit(core, name, []) for name in ("first", "second", "third")
     ]
     fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [first, second, third])
     for unit in (third, first, second):
@@ -229,7 +209,7 @@ def test_bless_adds_a_d4_to_a_blessed_creatures_saving_throw() -> None:
     _, target = fight.initiative
     target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw is not None and saving_throw.succeeded
+    assert saving_throw.succeeded
 
 
 def test_starting_another_concentration_spell_ends_the_first_on_every_board() -> None:
