@@ -131,7 +131,8 @@ The first part holds for any language; the Python part adds what's specific to P
   about, so Joseph can reply in a thread and resolve it; a top-level comment is only for a question
   that touches no code.
 - When a review comment needs a code change: reply first with what will change, then push, then
-  reply again.
+  reply again, so Joseph knows at once that the comment was understood, and what's coming, before
+  the push lands.
 - Future work goes into the issue tracker, not TODO comments: "you should make issues, rather than
   TODOs."
 - In a public repo, commits carry a placeholder email, never Joseph's real address, so his address
