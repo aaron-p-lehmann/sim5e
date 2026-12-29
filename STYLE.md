@@ -1,7 +1,7 @@
 # Coding style
 
-How Joseph wants code written and reviewed, in this repo and in his other projects (the Echo
-House fight simulator and the Spanish flashcard app too). Every rule here is one he stated himself.
+How Joseph wants code written and reviewed, in this repo and in his other projects. Every rule
+here is one he stated himself.
 The first part holds for any language; the Python part adds what's specific to Python.
 
 ## Any language
@@ -97,7 +97,7 @@ The first part holds for any language; the Python part adds what's specific to P
   general, and check a file when it's loaded for use, raising a clear error then. "Data files
   aren't code, so we need to be very careful what parts of them we make tests for, if any. It's
   much better practice to test our code separately from the datafiles." Tests of each file were
-  also what pushed the Echo House simulator past 1,000 tests, and a file is checked when it loads
+  also what pushed an earlier project past 1,000 tests, and a file is checked when it loads
   anyway.
 - Name each test, and each helper class in the tests, for the behavior it checks, like
   `HearsReaction` rather than `Choice`. A vague name gets misread: a test named for a flying monster
@@ -109,9 +109,10 @@ The first part holds for any language; the Python part adds what's specific to P
   that the library works, like a dataclass refusing a new attribute: "That's something handled by
   dataclass, library code." The same goes for third-party utilities, and for another of our own
   modules when testing a module that uses it.
-- Code for the general rules, and its tests, never names one campaign's house rules:
-  "ECHO_HOUSE_RULES shouldn't be referred to in the base." A campaign's rules are tested in that
-  campaign's own tests, and a check that both need goes in a test helper that both use.
+- Shared code, and its tests, never names what one of its users adds, like one campaign's house
+  rules in a game, so the shared code works without any of them: users import the shared code,
+  never the reverse. A user's own rules are tested in its own tests, and a check that both need
+  goes in a test helper that both use.
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
