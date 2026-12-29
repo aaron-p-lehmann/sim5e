@@ -277,7 +277,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   the outcome is being worked out. On the attacker's board, then the target's. Dice added after
   seeing the die (Bardic Inspiration, Lucky, Precision Attack); armor class bonuses (Shield, cast
   "when you are hit", counts against this attack, so it can turn the hit into a miss); Cutting
-  Words. A rule on the target's side checks that its owner is the target, since the attacker's
+  Words; Sentinel's reaction to an attack on someone else. A rule on the target's side checks that its owner is the target, since the attacker's
   board hears this too.
 - `attack`: the outcome, settled once from the adjudication by the hit test in the attack rules
   (book: meeting armor class hits, a natural 20 always hits and is a critical hit, a natural 1
@@ -285,8 +285,8 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   attacker deals the damage, or publishes `miss`. There's no `hit` event: rules that care about a
   hit hear its damage, which carries the attack as its cause. Rules the attacker adds once a hit
   is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
-  attacker's code, with no listening. Riders (grapple, a poison save), Stunning Strike and
-  Sentinel follow the damage.
+  attacker's code, with no listening. Riders (grapple, a poison save) and Stunning Strike
+  follow the damage.
 - `miss`: attacker, target, the attack used, and whether it's a critical fumble. On the target's
   board. Riposte; a fumble result, where a campaign has critical fumbles, as an effect on the
   attacker.
