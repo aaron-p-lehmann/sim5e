@@ -178,7 +178,7 @@ def test_a_part_added_to_the_damage_is_rolled_and_counted() -> None:
 type Entry = tuple[str, str, int, str, str]
 
 # Piercing 1d8 + 3 and fire 2d6, with +5 to hit
-FLAME_TONGUE_RAPIER = base.lib.attacks.Weapon(
+FLAME_TONGUE_RAPIER = base.lib.attacks.ToHitAttack(
     "flame tongue rapier",
     True,
     5,
@@ -265,7 +265,7 @@ def event_values(event: base.lib.events.Event) -> str:
         case base.lib.event_kinds.AttackModifiers():
             result = (
                 f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
-                f"{event.weapon.name}: bonus {event.roll.bonus}, advantage "
+                f"{event.to_hit_attack.name}: bonus {event.roll.bonus}, advantage "
                 f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
             )
         case base.lib.event_kinds.AttackAdjudication():

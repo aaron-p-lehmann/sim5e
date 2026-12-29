@@ -38,7 +38,7 @@ class AttackModifiers(base.lib.events.Event):
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
-    weapon: base.lib.attacks.Weapon
+    to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
     roll: base.lib.dice.RollModifiers
 
@@ -90,7 +90,7 @@ class Miss(base.lib.events.Event):
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
-    weapon: base.lib.attacks.Weapon
+    to_hit_attack: base.lib.attacks.ToHitAttack
     fumble: bool
 
 

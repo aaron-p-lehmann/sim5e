@@ -171,7 +171,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
 
 
 # Bludgeoning 1d4 + 20, with +5 to hit: enough damage to raise the concentration dc above 10
-HEAVY_CLUB = base.lib.attacks.Weapon(
+HEAVY_CLUB = base.lib.attacks.ToHitAttack(
     "heavy club", True, 5, [base.lib.damage.DamagePart("bludgeoning", 1, 4, 20)]
 )
 

@@ -267,7 +267,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 
 ### Attacks
 
-- `attack_modifiers`: attacker, target, the attack used (melee or ranged, weapon or spell), the
+- `attack_modifiers`: attacker, target, the to-hit attack used (melee or ranged, weapon or spell), the
   attack rules, and the roll's modifiers being gathered. On the attacker's board, then the
   target's. Gathers the attack's bonus (ability, proficiency, a magic weapon), advantage and
   disadvantage (prone, blinded, invisible, Dodge, Pack Tactics, a ranged attack with an enemy next

@@ -37,7 +37,7 @@ MISS_EVENTS = [
 NO_DEFENSES = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset())
 
 # Slashing 1d8 + 3, with +5 to hit
-LONGSWORD = base.lib.attacks.Weapon(
+LONGSWORD = base.lib.attacks.ToHitAttack(
     "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]
 )
 

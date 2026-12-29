@@ -7,8 +7,9 @@ import base.lib.damage
 
 
 @dataclasses.dataclass(frozen=True)
-class Weapon:
-    """A weapon attack, or a spell attack, as a unit's data file would give it."""
+class ToHitAttack:
+    """An attack that rolls to hit, with a weapon or a spell, as a unit's data file will give it.
+    Spells that call for a saving throw instead are another kind."""
 
     name: str
     melee: bool
