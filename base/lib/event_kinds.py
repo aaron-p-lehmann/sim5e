@@ -11,8 +11,6 @@ die); and the result. A rule that acts on the outcome (Shield on a hit, Legendar
 failure) has the roller publish a replacement result, and the newest result stands.
 """
 
-from __future__ import annotations
-
 import dataclasses
 import typing
 

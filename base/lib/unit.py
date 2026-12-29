@@ -1,8 +1,6 @@
 """Units: the creatures in a fight. A unit publishes what it does: its attacks, the damage it
 deals, its saving throws (base/docs/design/events.md, section 2)."""
 
-from __future__ import annotations
-
 import dataclasses
 import typing
 
