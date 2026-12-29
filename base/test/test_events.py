@@ -51,14 +51,14 @@ class HearsOnce(Hears):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Choice(Hears):
+class HearsReaction(Hears):
     """A Hears that is a choice, like a reaction."""
 
     is_choice = True
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class StopsOther(Hears):
+class HearsAndStopsAnother(Hears):
     """A Hears that stops another subscription when it hears a Ping."""
 
     other: base.lib.events.Subscription[base.lib.events.Subscriber]
@@ -71,7 +71,7 @@ class StopsOther(Hears):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Bounce(base.lib.events.Subscription[base.lib.events.Subscriber]):
+class PassesAlongToNextBoard(base.lib.events.Subscription[base.lib.events.Subscriber]):
     """Hears a Ping on one board and publishes one on another, so a chain of them passes a Ping
     along, each one deeper. Records each Ping's depth in depths."""
 
@@ -90,7 +90,7 @@ class Bounce(base.lib.events.Subscription[base.lib.events.Subscriber]):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Echoes(base.lib.events.Subscription[base.lib.events.Subscriber]):
+class PublishesOnOwnBoard(base.lib.events.Subscription[base.lib.events.Subscriber]):
     """Publishes a Ping on its own board each time it hears one, and keeps each Ping it hears in
     heard."""
 
@@ -108,7 +108,7 @@ class Echoes(base.lib.events.Subscription[base.lib.events.Subscriber]):
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Breaks(base.lib.events.Subscription[base.lib.events.Subscriber]):
+class RaisesWhenHearing(base.lib.events.Subscription[base.lib.events.Subscriber]):
     """Raises an error when it hears a Ping on its board."""
 
     board: base.lib.events.Board
@@ -145,9 +145,9 @@ def test_rules_hear_before_choices_then_each_in_the_order_they_started() -> None
     board = new_board()
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
-    owner.add_subscription(Choice(owner, board, heard, "first choice"))
+    owner.add_subscription(HearsReaction(owner, board, heard, "first choice"))
     owner.add_subscription(Hears(owner, board, heard, "first rule"))
-    owner.add_subscription(Choice(owner, board, heard, "second choice"))
+    owner.add_subscription(HearsReaction(owner, board, heard, "second choice"))
     owner.add_subscription(Hears(owner, board, heard, "second rule"))
     board.publish(Ping())
     assert heard == ["first rule", "second rule", "first choice", "second choice"]
@@ -159,7 +159,7 @@ def test_a_subscription_stopped_during_delivery_does_not_hear_the_event() -> Non
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
     stopped = Hears(owner, board, heard, "stopped")
-    owner.add_subscription(StopsOther(owner, board, heard, "stopper", stopped))
+    owner.add_subscription(HearsAndStopsAnother(owner, board, heard, "stopper", stopped))
     owner.add_subscription(stopped)
     board.publish(Ping())
     assert heard == ["stopper"]
@@ -173,13 +173,13 @@ def test_a_chain_of_events_goes_as_far_as_its_boards_with_no_limit() -> None:
     owner = base.lib.events.Subscriber()
     depths: list[int] = []
     for board, to_board in zip(boards, boards[1:]):
-        owner.add_subscription(Bounce(owner, board, to_board, depths))
+        owner.add_subscription(PassesAlongToNextBoard(owner, board, to_board, depths))
     first.publish(Ping())
     assert depths == [1, 2, 3, 4, 5]
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class AddsAndEchoes(base.lib.events.Subscription[base.lib.events.Subscriber]):
+class StartsListenerMidDelivery(base.lib.events.Subscription[base.lib.events.Subscriber]):
     """When it hears a Ping, starts a new Hears on the same board, then publishes a Ping there,
     once. heard is the list the new Hears records into."""
 
@@ -202,7 +202,7 @@ def test_a_listening_added_mid_delivery_waits_until_the_delivery_ends() -> None:
     board = new_board()
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
-    owner.add_subscription(AddsAndEchoes(owner, board, heard))
+    owner.add_subscription(StartsListenerMidDelivery(owner, board, heard))
     board.publish(Ping())
     assert not heard
     board.publish(Ping())
@@ -210,7 +210,7 @@ def test_a_listening_added_mid_delivery_waits_until_the_delivery_ends() -> None:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class AddsThenStops(AddsAndEchoes):
+class StopsHeldListener(StartsListenerMidDelivery):
     """When it hears a Ping, starts a new Hears on the same board and stops it at once."""
 
     def ping(self, event: Ping) -> bool:  # pylint: disable=unused-argument
@@ -226,7 +226,7 @@ def test_a_held_listening_that_stops_never_joins_the_board() -> None:
     board = new_board()
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
-    owner.add_subscription(AddsThenStops(owner, board, heard))
+    owner.add_subscription(StopsHeldListener(owner, board, heard))
     board.publish(Ping())
     board.publish(Ping())
     assert not heard
@@ -253,18 +253,18 @@ def test_a_handler_does_not_hear_what_it_publishes_on_its_own_board() -> None:
     board = new_board()
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
-    echoes = Echoes(owner, board)
-    owner.add_subscription(echoes)
+    publishes = PublishesOnOwnBoard(owner, board)
+    owner.add_subscription(publishes)
     owner.add_subscription(Hears(owner, board, heard, "other"))
     board.publish(Ping())
-    assert len(echoes.heard) == 1
+    assert len(publishes.heard) == 1
     assert heard == ["other", "other"]
 
 
 def test_depth_goes_back_down_when_a_listener_raises() -> None:
     board = new_board()
     owner = base.lib.events.Subscriber()
-    owner.add_subscription(Breaks(owner, board))
+    owner.add_subscription(RaisesWhenHearing(owner, board))
     with pytest.raises(RuntimeError):
         board.publish(Ping())
     assert board.core.depth == 0
@@ -305,7 +305,7 @@ def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None
     first = core.new_board("test", "first")
     second = core.new_board("test", "second")
     owner = base.lib.events.Subscriber()
-    owner.add_subscription(Bounce(owner, first, second, []))
+    owner.add_subscription(PassesAlongToNextBoard(owner, first, second, []))
     first.publish(Ping())
     assert [
         (entry.board_id, entry.depth) for entry in log.publications()
@@ -322,15 +322,15 @@ def test_the_log_records_listenings_starting_stopping_and_hearing() -> None:
     log = base.test.building.TestRecorder()
     board = base.test.building.new_core(log).new_board("test", "board")
     owner = base.lib.events.Subscriber()
-    owner.add_subscription(AddsThenStops(owner, board, []))
+    owner.add_subscription(StopsHeldListener(owner, board, []))
     board.publish(Ping())
     assert [describe(entry) for entry in log.entries] == [
-        ("ListeningStart", 0, "AddsThenStops", "not held"),
+        ("ListeningStart", 0, "StopsHeldListener", "not held"),
         ("Publication", 1, "", "Ping"),
         ("ListeningStart", 1, "Hears", "held"),
         ("ListeningStop", 1, "Hears", ""),
-        ("Hearing", 1, "AddsThenStops", "stops"),
-        ("ListeningStop", 1, "AddsThenStops", ""),
+        ("Hearing", 1, "StopsHeldListener", "stops"),
+        ("ListeningStop", 1, "StopsHeldListener", ""),
     ]
 
 
