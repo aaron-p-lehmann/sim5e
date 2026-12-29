@@ -13,15 +13,14 @@ class RollModifiers:
     append to the lists while the modifiers event is published; nothing changes them after.
 
     bonuses: added to the d20. The first is the roll's own, such as a weapon's attack bonus or a
-        saving throw bonus; rules append theirs after it.
+        saving throw bonus; rules append theirs after it. A rule with a die of its own, like
+        Bless's d4, rolls it and appends the number.
     advantage, disadvantage: the reasons for each; any reason at all counts.
-    bonus_dice: the sizes of dice rolled after the d20 and added to it, such as Bless's 4.
     """
 
     bonuses: list[int]
     advantage: list[str]
     disadvantage: list[str]
-    bonus_dice: list[int]
 
     def bonus(self) -> int:
         """Every bonus gathered, added up."""

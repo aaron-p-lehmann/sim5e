@@ -89,6 +89,32 @@ def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> Non
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsARolledDieBeforeTheRoll(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Bless: its owner's attacks add a d4, which the rule rolls itself with its
+    owner's dice while the attack's modifiers are gathered."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+
+    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
+        """Roll a d4 and add it to the owner's attack, and go on listening."""
+        event.roll.bonuses.append(self.owner.dice.roll(4))
+        return True
+
+
+def test_a_rule_rolls_its_own_die_into_the_bonus_before_the_roll() -> None:
+    """The d4 of 3 is rolled before the d20: 3 + 7 + 5 = 15 hits armor class 15 for 6 + 3."""
+    fight, log = base.test.building.new_fight((3, 7, 6))
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsARolledDieBeforeTheRoll(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    adjudication = log.publications()[2].event
+    assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
+    assert (adjudication.die, adjudication.bonus) == (7, 8)
+    assert target.hit_points.current == 20 - 9
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class GivesDisadvantageWhenAttacked(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A rule like the Dodge action: attacks against its owner have disadvantage. The defense's
     modifiers are gathered on the target's board, before the die is rolled, so it listens on its
