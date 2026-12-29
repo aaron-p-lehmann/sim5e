@@ -163,11 +163,11 @@ def attacks_per_second(count: int) -> float:
 
 
 def squares_per_second(count: int) -> float:
-    """Make count moves of SQUARES_PER_MOVE squares each on a fight's board, with WATCHERS
+    """Make count moves of SQUARES_PER_MOVE squares each on a room's board, with WATCHERS
     watching every step for leaving their reach, AREAS watching for their edges, and difficult
     terrain on every other square. Returns squares moved per second."""
     core = base.test.building.new_core()
-    board = core.new_board("fight", "fight")
+    board = core.new_board("room", "room")
     owner = base.lib.events.Subscriber()
     mover = base.lib.events.Subscriber()
     path = tuple((column, 0) for column in range(SQUARES_PER_MOVE + 1))

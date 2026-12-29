@@ -106,9 +106,12 @@ configure, to be made exact later:
     its defense's on the target's (Dodge, prone, cover); its adjudication on the attacker's board and then the
     target's, so a die the attacker adds is in before the target's rules (Shield) decide; its
     outcome, a miss and the damage on the target's board.
-  - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
-    `step`, a spell cast, a unit joining, the fight and its rounds starting and ending.
-  - What the environment does goes on **the room's board**: the fire spreading, the tree falling.
+  - An event about the fight itself, involving more than one unit, goes on **the fight's board**: a
+    spell cast, a unit joining, the fight and its rounds starting and ending.
+  - An event about the place goes on **the room's board**: `move` and `step` and their attempts,
+    and what the environment does, like the fire spreading or the tree falling. "The room is the
+    place, the fight is the event, the units are the participants." Rules that care where any unit
+    goes (an opportunity attack, Sentinel, Wall of Fire) listen once, on the room's board.
   - A unit's own rests go on its own board. Time passing goes on **the clock's board**, which
     lasts from one fight to the next.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever

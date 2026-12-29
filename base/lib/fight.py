@@ -13,7 +13,8 @@ import base.lib.unit
 class Fight:
     """A fight: its board, its attack rules and its units in initiative order. core is shared
     with every board in the fight; a turn's start makes the fight its order chooser. The fight's
-    own board is for events about more than one unit, such as movement, which come later."""
+    own board is for events about the fight itself, such as a unit joining or a round starting,
+    which come later; moves go on the room's."""
 
     core: base.lib.events.EventCore
     rules: base.lib.attacks.AttackRules
