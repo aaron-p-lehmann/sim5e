@@ -1,8 +1,8 @@
 """The event log: everything that happens on the boards of one core, in the order it happens
 (base/docs/design/events.md, section 5): each publication, each subscription that starts or stops
 listening, and each time one hears an event. The core tells the log; the log listens to
-nothing. A publication's entry holds a copy of the event as it was published, because rules go
-on gathering into the event's lists after that."""
+nothing. A publication's entry holds a copy of the event as it was published, and each hearing's
+entry a copy as that listener left it, because rules go on gathering into the event's lists."""
 
 import dataclasses
 import typing
@@ -122,7 +122,14 @@ class EventLog(base.lib.events.Recorder):
         event: base.lib.events.Event,
         goes_on: bool,
     ) -> None:
-        """Add the hearing to the log."""
+        """Add the hearing to the log, with a copy of the event as the listener's handler left it,
+        so the log shows what each listener added."""
         self.entries.append(
-            Hearing(board.board_id, board.core.depth, listening.subscription, event, goes_on)
+            Hearing(
+                board.board_id,
+                board.core.depth,
+                listening.subscription,
+                copy_values(event),
+                goes_on,
+            )
         )

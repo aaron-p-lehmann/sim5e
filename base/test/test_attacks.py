@@ -183,7 +183,8 @@ def sneak_attack_with_flame_tongue_rapier(
     """A rogue hits a 40 hit point target with a flame tongue rapier and Sneak Attack. Its dice
     roll 12 to hit, then 5 for the rapier's d8, 4 and 3 for the fire, and 6, 2 and 1 for Sneak
     Attack. Returns the target, the log's entries for the attack as describe_entry gives them,
-    and the values of each event the attack published, as event_values gives them.
+    and the values of each event the attack published or a listener heard, as event_values gives
+    them.
 
     Arguments:
         target_resists: the damage types the target resists.
@@ -202,7 +203,7 @@ def sneak_attack_with_flame_tongue_rapier(
     values = [
         event_values(entry.event)
         for entry in attack_entries
-        if isinstance(entry, base.lib.event_log.Publication)
+        if isinstance(entry, (base.lib.event_log.Publication, base.lib.event_log.Hearing))
     ]
     return target, [base.test.building.describe_entry(entry) for entry in attack_entries], values
 
@@ -275,9 +276,10 @@ def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_tot
     assert entries == RAPIER_HIT_ENTRIES + [
         ("Publication", "unit:target-1", 1, "", "Damage"),
     ]
-    # The log copies each event as it's published, before Sneak Attack adds its dice
+    # The log copies each event as it's published, then as each listener leaves it
     assert values == RAPIER_HIT_VALUES + [
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
         "rogue to target, caused by Attack: 17 piercing, 7 fire; total 24",
     ]
 
@@ -296,10 +298,13 @@ def test_resistance_halves_one_type_and_uncanny_dodge_the_whole_hit() -> None:
         ("Hearing", "unit:target-1", 1, "Reaction", "DamageModifiers, stops"),
         ("Publication", "unit:target-1", 1, "", "Damage"),
     ]
-    # The log copies each event as it's published, before Sneak Attack adds its dice and
-    # Uncanny Dodge halves the hit
+    # The log copies each event as it's published, then as each listener leaves it: Sneak
+    # Attack adds its dice, then the reaction adds Uncanny Dodge
     assert values == RAPIER_HIT_VALUES + [
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
+        "whole hit changes ['Uncanny Dodge']",
         "rogue to target, caused by Attack: 17 piercing, 7/2 fire; total 10",
     ]
 
