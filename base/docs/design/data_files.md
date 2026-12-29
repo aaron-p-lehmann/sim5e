@@ -79,9 +79,10 @@ fight's data file notes only the fight's name and the document it comes from.
   inheriting it. The event core's Unit already works this way.
 - The classes are generated before the linters and mypy run: "If we have the generator generate all
   the classes before the linter and mypy work, they'll be able to check them."
-  datamodel-code-generator can make a dataclass from a schema, but not one whose bases are other
-  files' classes and whose defaults are a file's merged values, so part of the generator is likely
-  our own. They're never checked in. Both tox envs build them into a git-ignored folder first: the
+  datamodel-code-generator makes them. Our loader's only part is writing, for each data
+  file, a schema that names the parents' schemas in `allOf` and gives the file's merged values as
+  `default`s; the tool turns `allOf` into base classes, and with `--use-default` keeps the
+  defaults. They're never checked in. Both tox envs build them into a git-ignored folder first: the
   tests env so the tests can use them, and the lint env so strict mypy can check the code that uses
   them. Each build empties that folder first, so nothing runs against old classes, and a `clean` tox
   env empties it on its own. The program builds them as a step of its own before it runs, and at
