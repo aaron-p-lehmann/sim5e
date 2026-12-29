@@ -3,6 +3,10 @@
 Habits for coding agents on this repo. How the code itself is written, and the pull request
 rules, are in STYLE.md: read it before writing or reviewing code, and don't copy its rules here.
 
+Python code follows PEP 8 and PEP 20 (the Zen of Python). Before starting a task, read PEP 20 with
+`python -c "import this"`; it's short, and it guides the judgment calls a linter can't make.
+flake8 checks the mechanical parts of PEP 8.
+
 ## Joseph's role and yours
 
 - Joseph reviews every pull request closely and merges it himself, or says "merge PR N" in the
