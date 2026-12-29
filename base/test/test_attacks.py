@@ -7,6 +7,8 @@ import dataclasses
 import pytest
 
 import base.lib.attacks
+import base.lib.damage
+import base.lib.effects
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.fight
@@ -67,6 +69,74 @@ def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 11
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsToOwnAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Bardic Inspiration on an attack: the attacker sees its d20 before the outcome,
+    and rolls and adds a d4 when the attack would otherwise miss."""
+
+    def start(self) -> None:
+        self.listen(
+            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
+        )
+
+    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
+        """Add a d4 to the owner's own attack if it would miss as things stand, and go on
+        listening."""
+        if event.modifiers.attacker is self.owner and not event.is_hit():
+            event.added.append(self.owner.dice.roll(4))
+        return True
+
+
+def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> None:
+    """9 + 5 = 14 misses armor class 15; the d4 of 1 makes it 15, which hits for 6 + 3."""
+    fight, _ = new_fight([9, 1, 6])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsToOwnAttack(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 9
+
+
+def test_the_targets_shield_sees_the_attackers_added_die() -> None:
+    """The attacker's board hears the adjudication first, so its d4 makes 14 into 15, a hit, by
+    the time Shield decides. Shield is cast, and 15 misses armor class 20."""
+    fight, log = new_fight([9, 1])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsToOwnAttack(attacker))
+    reaction = base.lib.effects.Reaction(target, [base.lib.effects.ShieldReaction(True)])
+    target.add_subscription(reaction)
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert not reaction.is_ready()
+    assert log.kind_names()[-1] == "Miss"
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsFireToOwnDamage(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like a flame tongue: 1d6 fire added to the damage its owner deals. The damage's
+    modifiers are gathered on the target's board, so it listens there."""
+
+    target: base.lib.unit.Unit
+
+    def start(self) -> None:
+        self.listen(
+            self.target.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers
+        )
+
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Add the fire part to damage the owner deals, and go on listening."""
+        if event.source is self.owner:
+            event.parts.append(base.lib.damage.DamagePart("fire", 1, 6, 0))
+        return True
+
+
+def test_a_part_added_to_the_damage_is_rolled_and_counted() -> None:
+    """12 + 5 hits; the longsword's 6 + 3 slashing and the added 4 fire make 13."""
+    fight, _ = new_fight([12, 6, 4])
+    attacker, target = fight.initiative
+    attacker.add_subscription(AddsFireToOwnDamage(attacker, target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 13
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
