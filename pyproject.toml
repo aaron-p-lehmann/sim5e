@@ -75,6 +75,7 @@ markers = [
     "end_to_end: whole fights run and their results checked (seeded runs, win rates)",
     # The event core
     "events: base/lib/events.py and base/lib/event_log.py: boards, delivery, order and the log",
+    "dice: base/lib/dice.py: random and scripted dice, advantage and disadvantage",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
 ]
