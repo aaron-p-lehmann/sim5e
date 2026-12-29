@@ -43,15 +43,16 @@ class Dice(abc.ABC):
         return result
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class RandomDice(Dice):
-    """Dice rolled at random, from a seed, so a run can be repeated."""
+    """Dice rolled at random.
 
-    seed: int
-    generator: random.Random = dataclasses.field(init=False)
+    Fields:
+        generator: what rolls them. Made from a seed, as random.Random(seed), so a run can be
+            repeated.
+    """
 
-    def __post_init__(self) -> None:
-        self.generator = random.Random(self.seed)
+    generator: random.Random
 
     def roll(self, sides: int) -> int:
         """One die with this many sides, at random."""

@@ -12,6 +12,7 @@ heard by the kinds of rule that will listen for them.
 """
 
 import dataclasses
+import random
 import sys
 import time
 
@@ -136,7 +137,8 @@ def new_unit(core: base.lib.events.EventCore, name: str, seed: int) -> base.lib.
         name, 10**9, 15, {"constitution": 2}, base.test.building.NO_DEFENSES
     )
     controller = base.lib.controller.Controller()
-    return base.lib.unit.Unit(core, stats, controller, base.lib.dice.RandomDice(seed))
+    dice = base.lib.dice.RandomDice(random.Random(seed))
+    return base.lib.unit.Unit(core, stats, controller, dice)
 
 
 def attacks_per_second(count: int) -> float:

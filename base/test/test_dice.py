@@ -1,6 +1,7 @@
 """Tests of base/lib/dice.py."""
 
 import itertools
+import random
 
 import pytest
 
@@ -10,8 +11,8 @@ pytestmark = [pytest.mark.dice]
 
 
 def test_random_dice_with_one_seed_roll_the_same() -> None:
-    first = base.lib.dice.RandomDice(7)
-    second = base.lib.dice.RandomDice(7)
+    first = base.lib.dice.RandomDice(random.Random(7))
+    second = base.lib.dice.RandomDice(random.Random(7))
     assert [first.roll(20) for _ in range(10)] == [second.roll(20) for _ in range(10)]
 
 
