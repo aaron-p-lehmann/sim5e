@@ -99,10 +99,10 @@ The first part holds for any language; the Python part adds what's specific to P
   much better practice to test our code separately from the datafiles." Tests of each file were
   also what pushed the Echo House simulator past 1,000 tests, and a file is checked when it loads
   anyway.
-- Name each test so it says what it checks, because a vague name gets misread: a test named for a
-  flying monster dropping read to Joseph as if it went prone at half its hit points.
-- Name each helper class in the tests for the behavior it's there to test, like `HearsReaction`
-  rather than `Choice`: "Can you name these classes like what they are supposed to test?"
+- Name each test, and each helper class in the tests, for the behavior it checks, like
+  `HearsReaction` rather than `Choice`. A vague name gets misread: a test named for a flying monster
+  dropping read to Joseph as if it went prone at half its hit points. The names also get printed
+  out and "used for assertions, which need to read something like documentation."
 - "Avoid test-specific functions in production code, if possible." Helpers for tests live in the
   test code, for example a test recorder built on the production one.
 - Test our own code, not what a library already guarantees, like a dataclass refusing a new
