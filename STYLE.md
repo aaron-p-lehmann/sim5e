@@ -62,7 +62,10 @@ The first part holds for any language; the Python part adds what's specific to P
 ### Linters and formatters
 
 - Lint the code and the data files with linters, not with tests: "This should not be part of the
-  automated tests. We should run a linter on our json and python files."
+  automated tests. We should run a linter on our json and python files." A lint failure isn't a
+  broken feature, so the tests stay about behavior. Kept apart, either can run alone: "It also
+  makes it easy just to run the linter, if that's all I'm interested in, or to run the tests
+  without the linter." And "a linter is 3rd party software, there's no reason for me to test it."
 - Never turn a check off globally: "Somewhere or other there will almost always be a situation
   where the check would be useful." Allow an exception on the line or block where it applies, but
   think very carefully before you do, even for one line, because a complaint from a linter or mypy
