@@ -6,6 +6,7 @@ import pytest
 
 import base.lib.event_log
 import base.lib.events
+import base.test.building
 
 pytestmark = [pytest.mark.events]
 
@@ -331,4 +332,4 @@ def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None
         ("test:first-1", 1),
         ("test:second-1", 2),
     ]
-    assert log.kind_names(second) == ["Ping"]
+    assert base.test.building.kind_names(log, second) == ["Ping"]

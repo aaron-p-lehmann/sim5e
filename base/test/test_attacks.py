@@ -64,7 +64,7 @@ def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() ->
     fight, log = new_fight([12, 6])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == base.test.building.HIT_EVENTS
+    assert base.test.building.kind_names(log) == base.test.building.HIT_EVENTS
     assert target.hit_points.current == 20 - 9
 
 
@@ -72,7 +72,7 @@ def test_a_miss_deals_no_damage() -> None:
     fight, log = new_fight([3])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == ["AttackModifiers", "AttackRoll", "Attack", "Miss"]
+    assert base.test.building.kind_names(log) == ["AttackModifiers", "AttackRoll", "Attack", "Miss"]
     assert target.hit_points.current == 20
 
 
@@ -123,7 +123,11 @@ def test_a_saving_throw_goes_through_modifiers_roll_and_result() -> None:
     fight, log = new_fight([], [9])
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
-    assert log.kind_names() == ["SavingThrowModifiers", "SavingThrowRoll", "SavingThrow"]
+    assert base.test.building.kind_names(log) == [
+        "SavingThrowModifiers",
+        "SavingThrowRoll",
+        "SavingThrow",
+    ]
     assert not saving_throw.succeeded
 
 
@@ -143,6 +147,6 @@ def test_a_replaced_result_is_the_one_the_saving_throw_returns() -> None:
     _, target = fight.initiative
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert log.kind_names()[-2:] == ["SavingThrow", "SavingThrow"]
+    assert base.test.building.kind_names(log)[-2:] == ["SavingThrow", "SavingThrow"]
     assert saving_throw.succeeded
     assert saving_throw.reason == "Legendary Resistance"

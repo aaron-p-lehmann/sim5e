@@ -4,6 +4,7 @@ import base.lib.attacks
 import base.lib.controller
 import base.lib.damage
 import base.lib.dice
+import base.lib.event_log
 import base.lib.events
 import base.lib.unit
 
@@ -48,3 +49,15 @@ def new_unit(
         base.lib.controller.Controller(),
         base.lib.dice.ScriptedDice(rolls),
     )
+
+
+def kind_names(
+    log: base.lib.event_log.EventLog, board: base.lib.events.Board | None = None
+) -> list[str]:
+    """The name of each event's kind in log, in order: on one board, or on all of them, so a test
+    can compare the log with a list of names."""
+    return [
+        type(entry.event).__name__
+        for entry in log.entries
+        if board is None or entry.board_id == board.board_id
+    ]

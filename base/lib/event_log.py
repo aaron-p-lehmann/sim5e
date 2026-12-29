@@ -27,11 +27,3 @@ class EventLog(base.lib.events.PublicationRecorder):
     ) -> None:
         """Add the publication to the log."""
         self.entries.append(LogEntry(board.board_id, depth, event))
-
-    def kind_names(self, board: base.lib.events.Board | None = None) -> list[str]:
-        """The name of each recorded event's kind, in order: on one board, or on all of them."""
-        return [
-            type(entry.event).__name__
-            for entry in self.entries
-            if board is None or entry.board_id == board.board_id
-        ]
