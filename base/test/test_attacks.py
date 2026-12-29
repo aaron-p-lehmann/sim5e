@@ -100,18 +100,47 @@ def test_a_die_the_attacker_adds_after_the_roll_turns_a_miss_into_a_hit() -> Non
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class GivesDisadvantageWhenAttacked(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A rule like the Dodge action: attacks against its owner have disadvantage. The attack's
-    modifiers are gathered on the target's board too, before the die is rolled, so it listens on
-    its owner's board."""
+    """A rule like the Dodge action: attacks against its owner have disadvantage. The defense's
+    modifiers are gathered on the target's board, before the die is rolled, so it listens on its
+    owner's board."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+        self.listen(
+            self.owner.board, base.lib.event_kinds.DefenseModifiers, self.defense_modifiers
+        )
 
-    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
-        """Give an attack against the owner disadvantage, and go on listening."""
-        if event.target is self.owner:
-            event.roll.disadvantage.append("dodging")
+    def defense_modifiers(self, event: base.lib.event_kinds.DefenseModifiers) -> bool:
+        """Give the attack against the owner disadvantage, and go on listening."""
+        event.attack.roll.disadvantage.append("dodging")
         return True
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class GivesCover(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like half cover: attacks against its owner meet 2 more armor class, decided before
+    the die is rolled."""
+
+    def start(self) -> None:
+        self.listen(
+            self.owner.board, base.lib.event_kinds.DefenseModifiers, self.defense_modifiers
+        )
+
+    def defense_modifiers(self, event: base.lib.event_kinds.DefenseModifiers) -> bool:
+        """Add 2 to the owner's armor class, and go on listening."""
+        event.armor_class_bonuses.append(2)
+        return True
+
+
+def test_the_defenses_bonus_before_the_roll_starts_the_adjudications_armor_class() -> None:
+    """Cover makes armor class 15 into 17 before the die is rolled, so 11 + 5 = 16 misses."""
+    fight, log = new_fight([11])
+    attacker, target = fight.initiative
+    target.add_subscription(GivesCover(target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    adjudication = log.publications()[2].event
+    assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
+    assert (adjudication.armor_class, adjudication.margin()) == (17, -1)
+    assert log.kind_names() == base.test.building.MISS_EVENTS
 
 
 def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
@@ -125,8 +154,8 @@ def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
 
 
 def test_a_rule_on_the_targets_side_ignores_its_owners_own_attacks() -> None:
-    """The owner's attack's modifiers are gathered on its own board too, but the rule only
-    guards its owner: the attacker's 12 + 5 = 17 hits armor class 15 for 6 + 3."""
+    """The defense of the owner's own attack is gathered on its target's board, not the owner's,
+    so the rule doesn't hear it: the attacker's 12 + 5 = 17 hits armor class 15 for 6 + 3."""
     fight, _ = new_fight([12, 6])
     attacker, target = fight.initiative
     attacker.add_subscription(GivesDisadvantageWhenAttacked(attacker))
@@ -305,6 +334,8 @@ def event_values(event: base.lib.events.Event) -> str:
                 f"{event.to_hit_attack.name}: bonus {event.roll.bonus}, advantage "
                 f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
             )
+        case base.lib.event_kinds.DefenseModifiers():
+            result = f"defense: armor class bonuses {event.armor_class_bonuses}"
         case base.lib.event_kinds.AttackAdjudication():
             result = (
                 f"die {event.die}, bonus {event.bonus}, added {event.added}, armor class "
@@ -338,7 +369,7 @@ def event_values(event: base.lib.events.Event) -> str:
 # damage's modifiers, which Sneak Attack hears and goes on listening for
 RAPIER_HIT_ENTRIES: list[Entry] = [
     ("Publication", "unit:rogue-1", 1, "", "AttackModifiers"),
-    ("Publication", "unit:target-1", 1, "", "AttackModifiers"),
+    ("Publication", "unit:target-1", 1, "", "DefenseModifiers"),
     ("Publication", "unit:rogue-1", 1, "", "AttackAdjudication"),
     ("Publication", "unit:target-1", 1, "", "AttackAdjudication"),
     ("Publication", "unit:target-1", 1, "", "Attack"),
@@ -350,7 +381,7 @@ RAPIER_HIT_ENTRIES: list[Entry] = [
 # against armor class 15
 RAPIER_HIT_VALUES = [
     "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
-    "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
+    "defense: armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "margin 2, hits True",

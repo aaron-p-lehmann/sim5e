@@ -15,11 +15,12 @@ BOOK_RULES = base.lib.attacks.AttackRules(
     ties_hit=True, critical_from=20, natural_one_misses=True, critical_fumbles=False
 )
 
-# What a hit publishes, in order: the attack's modifiers and its adjudication, each on the
-# attacker's board and then the target's, its outcome, then the damage's two events
+# What a hit publishes, in order: the attack's modifiers on the attacker's board and the
+# defense's on the target's, its adjudication on the attacker's board and then the target's, its
+# outcome, then the damage's two events
 HIT_EVENTS = [
     "AttackModifiers",
-    "AttackModifiers",
+    "DefenseModifiers",
     "AttackAdjudication",
     "AttackAdjudication",
     "Attack",
@@ -29,7 +30,7 @@ HIT_EVENTS = [
 # What a miss publishes, in order: the same attack events, then the Miss
 MISS_EVENTS = [
     "AttackModifiers",
-    "AttackModifiers",
+    "DefenseModifiers",
     "AttackAdjudication",
     "AttackAdjudication",
     "Attack",

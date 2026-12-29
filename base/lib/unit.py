@@ -62,9 +62,9 @@ class Unit(base.lib.events.Subscriber):
         target: Unit,
         to_hit_attack: base.lib.attacks.ToHitAttack,
     ) -> None:
-        """Attack target with to_hit_attack: gather the modifiers on this unit's board and then the
-        target's, roll, adjudicate on this unit's board and then the target's, publish the outcome
-        once, then deal the damage or miss.
+        """Attack target with to_hit_attack: gather the attack's modifiers on this unit's board
+        and the defense's on the target's, roll, adjudicate on this unit's board and then the
+        target's, publish the outcome once, then deal the damage or miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
@@ -75,18 +75,15 @@ class Unit(base.lib.events.Subscriber):
                 and its damage starts the damage's gathering, which rules (Sneak Attack) can add
                 to.
         """
-        gathering = base.lib.dice.RollModifiers(to_hit_attack.attack_bonus, [], [], [])
-        modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, to_hit_attack, fight.rules, gathering
-        )
-        self.board.publish(modifiers)
-        target.board.publish(modifiers)
-        die = self.dice.roll_d20(bool(gathering.advantage), bool(gathering.disadvantage))
+        defense = self.gather_attack_modifiers(target, to_hit_attack, fight.rules, False)
+        modifiers = defense.attack
+        die = self.dice.roll_d20(bool(modifiers.roll.advantage), bool(modifiers.roll.disadvantage))
         adjudication = base.lib.event_kinds.AttackAdjudication(
             modifiers,
+            defense,
             die,
-            gathering.bonus + self.roll_bonus_dice(gathering.bonus_dice),
-            target.stats.armor_class,
+            modifiers.roll.bonus + self.roll_bonus_dice(modifiers.roll.bonus_dice),
+            target.stats.armor_class + sum(defense.armor_class_bonuses),
             [],
             [],
         )
@@ -103,6 +100,33 @@ class Unit(base.lib.events.Subscriber):
                 self, target, to_hit_attack, fight.rules.is_fumble(die)
             )
             target.board.publish(miss)
+
+    def gather_attack_modifiers(
+        self,
+        target: Unit,
+        to_hit_attack: base.lib.attacks.ToHitAttack,
+        rules: base.lib.attacks.AttackRules,
+        confirming: bool,
+    ) -> base.lib.event_kinds.DefenseModifiers:
+        """Gather an attack roll's modifiers before its die is rolled: the attack side's on this
+        unit's board, then the defense side's on the target's. Returns the defense's event, which
+        holds the attack's.
+
+        Arguments:
+            target: who is attacked. Its board carries the defense's modifiers.
+            to_hit_attack: what the attack is made with. Its attack bonus starts the gathering.
+            rules: the fight's attack rules, which the events carry so rules can read them.
+            confirming: whether this is a second roll that confirms the first, as a campaign's
+                rules may call for, so rules that care can tell.
+        """
+        gathering = base.lib.dice.RollModifiers(to_hit_attack.attack_bonus, [], [], [])
+        modifiers = base.lib.event_kinds.AttackModifiers(
+            self, target, to_hit_attack, rules, gathering, confirming
+        )
+        self.board.publish(modifiers)
+        defense = base.lib.event_kinds.DefenseModifiers(modifiers, [])
+        target.board.publish(defense)
+        return defense
 
     def deal_damage(
         self,

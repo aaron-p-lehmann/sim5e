@@ -33,27 +33,39 @@ class TurnStart(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class AttackModifiers(base.lib.events.Event):
-    """An attack's modifiers are gathered, before the die is rolled. On the attacker's board,
-    where its rules (Bless, Pack Tactics) add to roll, then the target's (Dodge, prone). A rule on
-    the target's side checks that its owner is the target, since the attacker's board hears this
-    too."""
+    """The attack side's modifiers are gathered, before the die is rolled. On the attacker's
+    board only, where its rules (Bless, Pack Tactics) add to roll. confirming is True for a second
+    roll that confirms the first, where a campaign's rules call for one; the book has none."""
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
     to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
     roll: base.lib.dice.RollModifiers
+    confirming: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class DefenseModifiers(base.lib.events.Event):
+    """The defense side's modifiers are gathered, after the attack side's and before the die is
+    rolled. On the target's board only. Rules add to armor_class_bonuses (cover) and to the
+    attack's roll (Dodge's disadvantage)."""
+
+    attack: AttackModifiers
+    armor_class_bonuses: list[int]
 
 
 @dataclasses.dataclass(frozen=True)
 class AttackAdjudication(base.lib.events.Event):
     """The attack's d20 has been rolled and the outcome is being worked out. On the attacker's
     board, then the target's, so a die the attacker adds is in before the target's rules decide.
-    Rules add to added (a die rolled after seeing the d20, like Bardic Inspiration) and to
+    armor_class starts as the target's with the defense's bonuses from before the roll. Rules add
+    to added (a die rolled after seeing the d20, like Bardic Inspiration) and to
     armor_class_bonuses (Shield). A rule on the target's side checks that its owner is the
     target, since the attacker's board hears this too."""
 
     modifiers: AttackModifiers
+    defense: DefenseModifiers
     die: int
     bonus: int
     armor_class: int

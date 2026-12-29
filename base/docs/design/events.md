@@ -103,7 +103,7 @@ configure, to be made exact later:
     saves, effects starting and ending on it, resources it spends, and the events of attacks it
     makes and attacks made on it. An attack's events go where the rules that change them listen:
     its modifiers on the attacker's board, where the attacker's own rules (Bless) add to it, and
-    on the target's (Dodge, prone); its adjudication on the attacker's board and then the
+    its defense's on the target's (Dodge, prone, cover); its adjudication on the attacker's board and then the
     target's, so a die the attacker adds is in before the target's rules (Shield) decide; its
     outcome, a miss and the damage on the target's board.
   - An event that involves more than one unit or a place goes on **the fight's board**: `move` and
@@ -268,12 +268,14 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 ### Attacks
 
 - `attack_modifiers`: attacker, target, the to-hit attack used (melee or ranged, weapon or
-  spell), the attack rules, and the roll's modifiers being gathered. On the attacker's board, then
-  the target's, since advantage decides how many d20s are rolled. Gathers the attack's bonus
-  (ability, proficiency, a magic weapon), advantage and disadvantage (prone, blinded, invisible,
-  Dodge, Pack Tactics, a ranged attack with an enemy next to you, long range), and dice rolled
-  with the d20 (Bless). A rule on the target's side checks that its owner is the target, since
-  the attacker's board hears this too.
+  spell), the attack rules, and the roll's modifiers being gathered. On the attacker's board.
+  Gathers the attack side before the die: the attack's bonus (ability, proficiency, a magic
+  weapon), the attacker's advantage and disadvantage (Pack Tactics, a ranged attack with an enemy
+  next to you, long range), and dice rolled with the d20 (Bless).
+- `defense_modifiers`: the attack's modifiers, and the armor class bonuses being gathered. On the
+  target's board, right after `attack_modifiers`, since advantage decides how many d20s are
+  rolled. Gathers the defense side before the die: armor class bonuses (cover) and advantage or
+  disadvantage that comes from the target (Dodge, prone, invisible).
 - `attack_adjudication`: the d20 has been rolled, keeping the die itself as well as the total, and
   the outcome is being worked out. On the attacker's board, then the target's. Dice added after
   seeing the die (Bardic Inspiration, Lucky, Precision Attack); armor class bonuses (Shield, cast
