@@ -1,0 +1,14 @@
+{
+  "inherits": [
+    "base/datafiles/units/unit.json"
+  ],
+  "name": "shield caster",
+  "hit_point_maximum": 20,
+  "armor_class": 15,
+  "reactions": [
+    {
+      "name": "Shield",
+      "use_when_hit": true
+    }
+  ]
+}

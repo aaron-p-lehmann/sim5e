@@ -1,0 +1,7 @@
+{
+  "inherits": [
+    "base/datafiles/rules/attack_rules.json"
+  ],
+  "ties_hit": false,
+  "critical_fumbles": true
+}

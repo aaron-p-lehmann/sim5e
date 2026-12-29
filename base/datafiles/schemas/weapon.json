@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "weapon.json",
+  "title": "Weapon",
+  "description": "A weapon attack, or a spell attack.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "melee",
+    "attack_bonus",
+    "damage"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "melee": {
+      "type": "boolean"
+    },
+    "attack_bonus": {
+      "type": "integer"
+    },
+    "damage": {
+      "type": "array",
+      "items": {
+        "$ref": "damage_part.json"
+      }
+    }
+  }
+}
