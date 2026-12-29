@@ -1,5 +1,7 @@
 """Builders the tests share: a core, units with scripted dice, the book's attack rules, a sword."""
 
+import dataclasses
+
 import base.lib.attacks
 import base.lib.controller
 import base.lib.damage
@@ -53,18 +55,23 @@ def new_unit(
     )
 
 
-def publications(log: base.lib.event_log.EventLog) -> list[base.lib.event_log.Publication]:
-    """The log's publications, in order, leaving out listenings starting, stopping and hearing."""
-    return [entry for entry in log.entries if isinstance(entry, base.lib.event_log.Publication)]
+@dataclasses.dataclass(slots=True, eq=False)
+class TestRecorder(base.lib.event_log.EventLog):
+    """An event log with ways for tests to read it, so the production log needs none."""
 
+    __test__ = False  # pytest would otherwise try to collect it as a test class
 
-def kind_names(
-    log: base.lib.event_log.EventLog, board: base.lib.events.Board | None = None
-) -> list[str]:
-    """The name of each published event's kind in log, in order: on one board, or on all of them,
-    so a test can compare the log with a list of names."""
-    return [
-        type(entry.event).__name__
-        for entry in publications(log)
-        if board is None or entry.board_id == board.board_id
-    ]
+    def publications(self) -> list[base.lib.event_log.Publication]:
+        """The publications, in order, leaving out listenings starting, stopping and hearing."""
+        return [
+            entry for entry in self.entries if isinstance(entry, base.lib.event_log.Publication)
+        ]
+
+    def kind_names(self, board: base.lib.events.Board | None = None) -> list[str]:
+        """The name of each published event's kind, in order: on one board, or on all of them, so
+        a test can compare the log with a list of names."""
+        return [
+            type(entry.event).__name__
+            for entry in self.publications()
+            if board is None or entry.board_id == board.board_id
+        ]

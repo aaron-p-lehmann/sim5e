@@ -5,7 +5,6 @@ import pytest
 
 import base.lib.effects
 import base.lib.event_kinds
-import base.lib.event_log
 import base.lib.events
 import base.lib.fight
 import base.lib.unit
@@ -26,10 +25,10 @@ class HoldsConcentration(base.lib.effects.Concentration):
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: list[int],
-) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
+) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
     """A fight between an attacker and a target with these rolls, with a log of every
     publication."""
-    log = base.lib.event_log.EventLog()
+    log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
     target = base.test.building.new_unit(core, "target", target_rolls)
@@ -45,10 +44,10 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     attacker, target = fight.initiative
     target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log)[-1] == "Miss"
+    assert log.kind_names()[-1] == "Miss"
     assert not target.reaction_available
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log)[-1] == "Miss"
+    assert log.kind_names()[-1] == "Miss"
     fight.start_turn(target)
     assert target.reaction_available
     assert not [
@@ -65,14 +64,14 @@ def test_shield_has_the_attacker_publish_a_missing_result_in_place_of_the_hit() 
     attacker, target = fight.initiative
     target.add_subscription(base.lib.effects.ShieldReaction(target, True))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log) == [
+    assert log.kind_names() == [
         "AttackModifiers",
         "AttackRoll",
         "Attack",
         "Attack",
         "Miss",
     ]
-    replacement = base.test.building.publications(log)[3].event
+    replacement = log.publications()[3].event
     assert isinstance(replacement, base.lib.event_kinds.Attack)
     assert (replacement.hits, replacement.armor_class, replacement.reason) == (False, 20, "Shield")
 
@@ -135,7 +134,7 @@ def test_damage_calls_for_a_concentration_saving_throw(
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     ended = [] if kept else ["ConcentrationEnd"]
     saving_throw = ["SavingThrowModifiers", "SavingThrowRoll", "SavingThrow"]
-    assert base.test.building.kind_names(log) == (
+    assert log.kind_names() == (
         ["ConcentrationStart"] + base.test.building.HIT_EVENTS + saving_throw + ended
     )
     assert (concentration in target.subscriptions) is kept
@@ -147,7 +146,7 @@ def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> 
     target.stats.defenses.immunities.add("slashing")
     target.add_subscription(HoldsConcentration(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log)[-1] == "Damage"
+    assert log.kind_names()[-1] == "Damage"
 
 
 class TurnStartChoice(base.lib.events.Subscription):
@@ -205,7 +204,7 @@ def test_bless_adds_nothing_to_an_attacker_it_didnt_bless() -> None:
     attacker, target = fight.initiative
     target.add_subscription(base.lib.effects.Bless(target, fight, [target]))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log)[-1] == "Miss"
+    assert log.kind_names()[-1] == "Miss"
 
 
 def test_bless_adds_a_d4_to_a_blessed_creatures_saving_throw() -> None:
@@ -225,7 +224,7 @@ def test_starting_another_concentration_spell_ends_the_first_on_every_board() ->
     bless = base.lib.effects.Bless(target, fight, [attacker])
     target.add_subscription(bless)
     target.add_subscription(HoldsConcentration(target))
-    assert base.test.building.kind_names(log) == [
+    assert log.kind_names() == [
         "ConcentrationStart",
         "ConcentrationStart",
         "ConcentrationEnd",

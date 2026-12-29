@@ -321,7 +321,7 @@ def test_removing_a_board_stops_its_listenings_and_drops_it() -> None:
 
 def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None:
     """A Ping that sets off another on the next board is logged twice, one level deeper."""
-    log = base.lib.event_log.EventLog()
+    log = base.test.building.TestRecorder()
     core = base.lib.events.EventCore(base.lib.events.rules_then_choices, log)
     first = core.new_board("test", "first")
     second = core.new_board("test", "second")
@@ -329,18 +329,18 @@ def test_the_recorder_hears_every_publication_with_its_board_and_depth() -> None
     owner.add_subscription(Bounce(owner, first, second, []))
     base.lib.events.Publisher().publish(first, Ping())
     assert [
-        (entry.board_id, entry.depth) for entry in base.test.building.publications(log)
+        (entry.board_id, entry.depth) for entry in log.publications()
     ] == [
         ("test:first-1", 1),
         ("test:second-1", 2),
     ]
-    assert base.test.building.kind_names(log, second) == ["Ping"]
+    assert log.kind_names(second) == ["Ping"]
 
 
 def test_the_log_records_listenings_starting_stopping_and_hearing() -> None:
     """The log shows a subscription start, hear a Ping, start another that's held and stop it,
     then stop itself, each with how deep events were."""
-    log = base.lib.event_log.EventLog()
+    log = base.test.building.TestRecorder()
     board = base.test.building.new_core(log).new_board("test", "board")
     owner = base.lib.events.Subscriber()
     owner.add_subscription(AddsThenStops(owner, board, []))

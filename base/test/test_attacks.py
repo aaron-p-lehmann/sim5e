@@ -7,7 +7,6 @@ import pytest
 
 import base.lib.attacks
 import base.lib.event_kinds
-import base.lib.event_log
 import base.lib.events
 import base.lib.fight
 import base.lib.unit
@@ -49,10 +48,10 @@ def test_a_natural_one_fumbles_only_where_fumbles_are_on(
 def new_fight(
     attacker_rolls: list[int],
     target_rolls: collections.abc.Sequence[int] = (),
-) -> tuple[base.lib.fight.Fight, base.lib.event_log.EventLog]:
+) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
     """A fight between an attacker and a target with these rolls, with a log of every
     publication."""
-    log = base.lib.event_log.EventLog()
+    log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
     attacker = base.test.building.new_unit(core, "attacker", attacker_rolls)
     target = base.test.building.new_unit(core, "target", list(target_rolls))
@@ -64,7 +63,7 @@ def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() ->
     fight, log = new_fight([12, 6])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log) == base.test.building.HIT_EVENTS
+    assert log.kind_names() == base.test.building.HIT_EVENTS
     assert target.hit_points.current == 20 - 9
 
 
@@ -72,7 +71,7 @@ def test_a_miss_deals_no_damage() -> None:
     fight, log = new_fight([3])
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert base.test.building.kind_names(log) == ["AttackModifiers", "AttackRoll", "Attack", "Miss"]
+    assert log.kind_names() == ["AttackModifiers", "AttackRoll", "Attack", "Miss"]
     assert target.hit_points.current == 20
 
 
@@ -123,7 +122,7 @@ def test_a_saving_throw_goes_through_modifiers_roll_and_result() -> None:
     fight, log = new_fight([], [9])
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
-    assert base.test.building.kind_names(log) == [
+    assert log.kind_names() == [
         "SavingThrowModifiers",
         "SavingThrowRoll",
         "SavingThrow",
@@ -147,6 +146,6 @@ def test_a_replaced_result_is_the_one_the_saving_throw_returns() -> None:
     _, target = fight.initiative
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert base.test.building.kind_names(log)[-2:] == ["SavingThrow", "SavingThrow"]
+    assert log.kind_names()[-2:] == ["SavingThrow", "SavingThrow"]
     assert saving_throw.succeeded
     assert saving_throw.reason == "Legendary Resistance"
