@@ -18,9 +18,10 @@ The first part holds for any language; the Python part adds what's specific to P
   abbreviation that is itself the technical term, like the D&D books' DC, AC and HP (`dc`, `ac`,
   `hp`): "I'm fine with you using abbreviations that are technical terms." Abbreviations made up
   for the code, like `dmg` or `atk`, stay spelled out.
-- One statement per line. "Definitely disallow a; b." A one-line `if x: y` is a judgment call that
-  "usually should be split", depending on how complex the condition and the result are; one that
-  stays is marked so the linters accept it.
+- One statement per line, so each line does one thing and a diff shows exactly what changed, and
+  because more than one on a line is "hard for me to read". "Definitely disallow a; b." A one-line
+  `if x: y` is a judgment call that "usually should be split", depending on how complex the
+  condition and the result are; one that stays is marked so the linters accept it.
 - Lines up to 100 characters.
 - Clear function names. Whether a helper needs a docstring "depends on how complex they are": the
   more arguments it takes, the more branches it has and the more other functions it calls, the
