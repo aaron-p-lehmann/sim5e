@@ -5,6 +5,8 @@ import dataclasses
 
 import pytest
 
+import base.lib.attacks
+import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.events
@@ -181,6 +183,22 @@ def test_shield_spends_the_reaction_uncanny_dodge_would_need() -> None:
     assert target.hit_points.current == 20 - 10
 
 
+def test_uncanny_dodge_spends_the_reaction_shield_would_need() -> None:
+    """18 + 5 = 23 hits, and Shield can't stop it (23 beats 20), so Uncanny Dodge halves its 7 + 3
+    to 5. The second attack's 12 + 5 = 17 is one Shield would turn into a miss, but the reaction
+    is spent, so its 10 lands whole."""
+    fight, _ = new_fight([18, 7, 12, 7], [])
+    attacker, target = fight.initiative
+    reaction = give_reaction(
+        target, base.lib.effects.ShieldReaction(True), base.lib.effects.UncannyDodge(True)
+    )
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 5
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert target.hit_points.current == 20 - 5 - 10
+    assert not reaction.is_ready()
+
+
 @pytest.mark.parametrize(
     ("target_rolls", "kept"),
     # dc 10 against +2: 8 + 2 meets it, 7 + 2 doesn't
@@ -200,6 +218,33 @@ def test_damage_calls_for_a_concentration_saving_throw(
     assert log.kind_names() == (
         ["ConcentrationStart"] + base.test.building.HIT_EVENTS + saving_throw + ended
     )
+    assert (concentration in target.subscriptions) is kept
+
+
+# Bludgeoning 1d4 + 20, with +5 to hit: enough damage to raise the concentration dc above 10
+HEAVY_CLUB = base.lib.attacks.Weapon(
+    "heavy club", True, 5, [base.lib.damage.DamagePart("bludgeoning", 1, 4, 20)]
+)
+
+
+@pytest.mark.parametrize(
+    ("target_rolls", "kept"),
+    # dc 12 against +2: 10 + 2 meets it, and 9 + 2, which would meet the minimum dc 10, doesn't
+    [([10], True), ([9], False)],
+)
+def test_damage_over_20_makes_the_concentration_saving_throw_harder(
+    target_rolls: list[int], kept: bool
+) -> None:
+    """4 + 20 = 24 damage makes the dc half of it, 12, not the minimum 10. The target has 40 hit
+    points, so it's still standing after the hit and only the saving throw decides."""
+    core = base.test.building.new_core()
+    attacker = base.test.building.new_unit(core, "attacker", [12, 4])
+    target = base.test.building.new_unit(core, "target", target_rolls, 40)
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
+    concentration = HoldsConcentration(target)
+    target.add_subscription(concentration)
+    attacker.attack(fight, target, HEAVY_CLUB)
+    assert target.hit_points.current == 40 - 24
     assert (concentration in target.subscriptions) is kept
 
 

@@ -67,12 +67,14 @@ def new_unit(
     core: base.lib.events.EventCore,
     name: str,
     rolls: list[int],
+    hit_point_maximum: int = 20,
 ) -> base.lib.unit.Unit:
-    """A unit with 20 hit points, armor class 15, +2 on every saving throw, no defenses, and dice
-    that roll these rolls."""
+    """A unit with armor class 15, +2 on every saving throw, no defenses, and dice that roll
+    these rolls. It has 20 hit points unless hit_point_maximum says otherwise, for a test whose
+    damage would otherwise drop it to 0."""
     stats = base.lib.unit.UnitStats(
         name,
-        20,
+        hit_point_maximum,
         15,
         {"constitution": 2, "dexterity": 2},
         base.lib.damage.Defenses(set(), set(), set()),
