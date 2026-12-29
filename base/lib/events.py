@@ -236,6 +236,11 @@ class Subscriber:
         default_factory=list, init=False
     )
 
+    def __deepcopy__(self, memo: dict[int, object]) -> typing.Self:
+        """Itself, not a copy: an event only names a subscriber, such as a unit, so a copy of the
+        event (as the event log keeps) names the very same one."""
+        return self
+
     def add_subscription(self, subscription: "Subscription[Subscriber]") -> None:
         """Hold the subscription and start it listening."""
         self.subscriptions.append(subscription)

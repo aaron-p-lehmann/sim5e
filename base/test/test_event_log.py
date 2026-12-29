@@ -1,10 +1,11 @@
-"""Tests of base/lib/event_log.py's copies of events."""
+"""Tests of how the event log copies events: a subscriber an event names isn't copied
+(base/lib/events.py, Subscriber.__deepcopy__)."""
 
+import copy
 import dataclasses
 
 import pytest
 
-import base.lib.event_log
 import base.lib.events
 
 pytestmark = [pytest.mark.events]
@@ -26,9 +27,9 @@ def test_a_copy_keeps_the_values_but_names_the_same_subscriber() -> None:
     names the very same subscriber."""
     subscriber = base.lib.events.Subscriber()
     original = Gathered(subscriber, [1], {"fire": [2]}, {"bless"})
-    copy = base.lib.event_log.copy_values(original)
+    copied = copy.deepcopy(original)
     original.amounts.append(3)
     original.by_name["fire"].append(4)
     original.reasons.add("shield")
-    assert copy == Gathered(subscriber, [1], {"fire": [2]}, {"bless"})
-    assert copy.subscriber is subscriber
+    assert copied == Gathered(subscriber, [1], {"fire": [2]}, {"bless"})
+    assert copied.subscriber is subscriber
