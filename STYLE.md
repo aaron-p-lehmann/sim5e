@@ -154,7 +154,8 @@ The first part holds for any language; the Python part adds what's specific to P
 - A one-line `if x: y` that stays carries `# noqa: E701  # pylint: disable=multiple-statements`,
   so the check stays on everywhere else (see "Never turn a check off globally" above).
 - Import the modules you use directly, not a parent module imported only for what it does to the
-  path.
+  path, so each file shows what it really depends on, and what it uses is easy to look up in the
+  code or in the documentation.
 - Import the module by its full path and name things through it: `import a.b`, then `a.b.c` in the
   code, never `from a import b`, for modules too. A name pulled in with `from` reads as an undefined
   variable until you scroll to the top: "It's like C-style includes, which is the devil." The
