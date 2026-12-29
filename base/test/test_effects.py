@@ -68,6 +68,25 @@ def test_shield_turns_a_hit_into_a_miss_and_lasts_until_the_casters_turn() -> No
     ]
 
 
+def test_a_second_attack_before_the_reaction_is_back_gets_no_shield() -> None:
+    """12 + 5 = 17 is Shielded into a miss against 20. The second attack's 17 + 5 = 22 hits that
+    20; a second Shield would make it 25, but the reaction is spent, so 6 + 3 lands. Once the
+    caster's turn starts, Shield's +5 is gone and the reaction is back: 13 + 5 = 18 against 15 is
+    Shielded into a miss again."""
+    fight, log = new_fight([12, 17, 6, 13], [])
+    attacker, target = fight.initiative
+    reaction = give_reaction(target, base.lib.effects.ShieldReaction(True))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names()[-1] == "Miss"
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names()[-1] == "Damage"
+    assert target.hit_points.current == 20 - 9
+    fight.start_turn(target)
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names()[-1] == "Miss"
+    assert not reaction.is_ready()
+
+
 def test_shield_raises_the_armor_class_in_the_adjudication_and_the_attack_is_settled_once() -> None:
     """Shield adds 5 during the adjudication, so the one Attack published is the miss against
     armor class 20."""
