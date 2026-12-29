@@ -14,7 +14,7 @@ import base.lib.fight
 import base.lib.unit
 
 BOOK_RULES = base.lib.attacks.AttackRules(
-    hit_margin=0, critical_from=20, natural_one_misses=True
+    hit_margin=0, critical_from=20
 )
 
 # What a hit publishes, in order: the attack's modifiers on the attacker's board and the

@@ -306,10 +306,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `miss`: the attack. On the attacker's board, then the target's, so the attacker's rules (a
   campaign's critical fumble) and the target's (Riposte) both hear it, each checking whose side
   its owner is on.
-- Simple attack rules are settings in the rules data files: the lowest margin that hits, the
-  critical range, whether a 1 always misses. A rule that needs more listens to the attack's
-  events, so base needs no hooks for it: "to leverage our pubsub to make the base as clean as
-  possible." A campaign that confirms criticals or fumbles (Echo House) gives each unit
+- Simple attack rules are settings in the rules data files: the lowest margin that hits and the
+  critical range. A 1 always misses, so that's no setting ("it's always true"). A rule that needs
+  more listens to the attack's events, so base needs no hooks for it: "to leverage our pubsub to
+  make the base as clean as possible." A campaign that confirms criticals or fumbles (Echo House) gives each unit
   subscriptions that roll again: one hears `critical_hit` and leaves it unconfirmed if the second
   roll misses; one hears its owner's `miss` on a natural 1 and publishes the campaign's own
   `fumble` if the second roll misses too. The second roll uses the first roll's bonuses, against

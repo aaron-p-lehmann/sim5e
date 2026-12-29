@@ -32,12 +32,10 @@ class AttackRules:
             bonuses) that hits. The book's 0 means a tie hits.
         critical_from: the lowest die that is a critical hit, 20 in the book. A feature that
             widens the range (Improved Critical) lowers it.
-        natural_one_misses: whether a 1 on the die misses whatever the margin, as in the book.
     """
 
     hit_margin: int
     critical_from: int
-    natural_one_misses: bool
 
     def is_critical_die(self, die: int) -> bool:
         """True when the die is in the critical range, which always hits."""
@@ -45,8 +43,8 @@ class AttackRules:
 
     def hits(self, die: int, margin: int) -> bool:
         """True when an attack with this die hits by this margin: the attack's total minus the
-        target's armor class with its bonuses."""
-        if die == 1 and self.natural_one_misses:
+        target's armor class with its bonuses. A 1 always misses, whatever the margin."""
+        if die == 1:
             result = False
         elif self.is_critical_die(die):
             result = True
