@@ -44,12 +44,11 @@ LONGSWORD = base.lib.attacks.ToHitAttack(
 )
 
 
-def check_hit(
-    rules: base.lib.attacks.AttackRules, die: int, total: int, armor_class: int, hits: bool
-) -> None:
-    """Check that rules settle an attack with this die and total against this armor class the
-    way the test expects. Base's tests and each campaign's use it on their own rules."""
-    assert rules.hits(die, total, armor_class) is hits
+def check_hit(rules: base.lib.attacks.AttackRules, die: int, margin: int, hits: bool) -> None:
+    """Check that rules settle an attack with this die and this margin (its total minus the armor
+    class) the way the test expects. Base's tests and each campaign's use it on their own
+    rules."""
+    assert rules.hits(die, margin) is hits
 
 
 def check_fumble(rules: base.lib.attacks.AttackRules, die: int, fumble: bool) -> None:

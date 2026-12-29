@@ -280,9 +280,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   "when you are hit", counts against this attack, so it can turn the hit into a miss); Cutting
   Words; Sentinel's reaction to an attack on someone else. A rule on the target's side checks that its owner is the target, since the attacker's
   board hears this too.
-- `attack`: the outcome, settled once from the adjudication by the hit test in the attack rules
-  (book: meeting armor class hits, a natural 20 always hits and is a critical hit, a natural 1
-  always misses; a campaign changes these in its data files). On the target's board. Then the
+- `attack`: the outcome, settled once from the adjudication's margin: everything on the attack
+  side (the die, the bonus, dice added) minus everything on the defense side (armor class and its
+  bonuses). The attack rules settle it (book: a margin of 0 or more hits, a natural 20 always
+  hits and is a critical hit, a natural 1 always misses; a campaign changes these in its data
+  files). On the target's board. Then the
   attacker deals the damage, or publishes `miss`. There's no `hit` event: rules that care about a
   hit hear its damage, which carries the attack as its cause. Rules the attacker adds once a hit
   is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the

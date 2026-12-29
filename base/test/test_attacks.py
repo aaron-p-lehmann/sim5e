@@ -19,13 +19,13 @@ pytestmark = [pytest.mark.attacks]
 
 
 @pytest.mark.parametrize(
-    ("die", "total", "armor_class", "hits"),
-    [(10, 15, 15, True), (10, 14, 15, False), (20, 21, 30, True), (1, 30, 15, False)],
+    ("die", "margin", "hits"),
+    [(10, 0, True), (10, -1, False), (20, -9, True), (1, 15, False)],
 )
-def test_the_book_rules_settle_a_hit(die: int, total: int, armor_class: int, hits: bool) -> None:
-    """A tie hits, a total short of the armor class misses, a natural 20 hits and a natural 1
+def test_the_book_rules_settle_a_hit(die: int, margin: int, hits: bool) -> None:
+    """A tie (a margin of 0) hits, a margin below 0 misses, a natural 20 hits and a natural 1
     misses."""
-    base.test.building.check_hit(base.test.building.BOOK_RULES, die, total, armor_class, hits)
+    base.test.building.check_hit(base.test.building.BOOK_RULES, die, margin, hits)
 
 
 def test_the_book_rules_have_no_fumbles() -> None:
@@ -179,7 +179,8 @@ def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
     assert log.kind_names() == base.test.building.MISS_EVENTS
     attack = log.publications()[4].event
     assert isinstance(attack, base.lib.event_kinds.Attack)
-    assert (attack.hits, attack.armor_class) == (False, 20)
+    # 12 + 5 = 17 against armor class 15 + 5 = 20
+    assert (attack.hits, attack.margin) == (False, -3)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -311,7 +312,7 @@ def event_values(event: base.lib.events.Event) -> str:
             )
         case base.lib.event_kinds.Attack():
             result = (
-                f"total {event.total} against armor class {event.armor_class}, hits {event.hits}"
+                f"margin {event.margin}, hits {event.hits}"
             )
         case base.lib.event_kinds.DamageModifiers():
             parts = ", ".join(
@@ -352,7 +353,7 @@ RAPIER_HIT_VALUES = [
     "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
-    "total 17 against armor class 15, hits True",
+    "margin 2, hits True",
 ]
 
 

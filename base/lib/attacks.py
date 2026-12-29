@@ -35,14 +35,15 @@ class AttackRules:
         """True when the die makes the attack a critical fumble."""
         return self.critical_fumbles and die == 1
 
-    def hits(self, die: int, total: int, armor_class: int) -> bool:
-        """True when an attack with this die and this total hits this armor class."""
+    def hits(self, die: int, margin: int) -> bool:
+        """True when an attack with this die hits by this margin: the attack's total minus the
+        target's armor class with its bonuses. A margin of 0 is a tie."""
         if die == 1 and self.natural_one_misses:
             result = False
         elif self.is_critical(die):
             result = True
-        elif total == armor_class:
+        elif margin == 0:
             result = self.ties_hit
         else:
-            result = total > armor_class
+            result = margin > 0
         return result

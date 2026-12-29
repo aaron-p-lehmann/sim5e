@@ -93,10 +93,7 @@ class Unit(base.lib.events.Subscriber):
         self.board.publish(adjudication)
         target.board.publish(adjudication)
         attack = base.lib.event_kinds.Attack(
-            adjudication,
-            adjudication.total(),
-            adjudication.total_armor_class(),
-            adjudication.is_hit(),
+            adjudication, adjudication.margin(), adjudication.is_hit()
         )
         target.board.publish(attack)
         if attack.hits:

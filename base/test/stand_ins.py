@@ -27,11 +27,11 @@ class RaisesArmorClassAsReaction(base.lib.effects.ReactionOption):
     ) -> bool:
         """Raise the armor class if the attack is against the owner, hits as things stand, and
         would miss with the raise. Returns whether the reaction was used."""
-        raised = event.total_armor_class() + ARMOR_CLASS_RAISE
+        raised_margin = event.margin() - ARMOR_CLASS_RAISE
         used = (
             event.modifiers.target is owner
             and event.is_hit()
-            and not event.modifiers.rules.hits(event.die, event.total(), raised)
+            and not event.modifiers.rules.hits(event.die, raised_margin)
         )
         if used:
             event.armor_class_bonuses.append(ARMOR_CLASS_RAISE)

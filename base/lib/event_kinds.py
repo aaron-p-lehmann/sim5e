@@ -68,9 +68,14 @@ class AttackAdjudication(base.lib.events.Event):
         """The target's armor class with every bonus added so far."""
         return self.armor_class + sum(self.armor_class_bonuses)
 
+    def margin(self) -> int:
+        """The attack side, the total, minus the defense side, the armor class with its bonuses.
+        Above 0 hits, below 0 misses, and 0 is a tie."""
+        return self.total() - self.total_armor_class()
+
     def is_hit(self) -> bool:
         """True if the attack hits as things stand now."""
-        return self.modifiers.rules.hits(self.die, self.total(), self.total_armor_class())
+        return self.modifiers.rules.hits(self.die, self.margin())
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,8 +84,7 @@ class Attack(base.lib.events.Event):
     the attacker deals the damage or publishes Miss."""
 
     adjudication: AttackAdjudication
-    total: int
-    armor_class: int
+    margin: int
     hits: bool
 
 
