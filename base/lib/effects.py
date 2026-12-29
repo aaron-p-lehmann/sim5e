@@ -104,7 +104,7 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
         it was concentrating on, then listen for what ends this one and start the spell's own
         listenings."""
         self.owner.board.publish(base.lib.event_kinds.ConcentrationStart(self.owner, self.spell))
-        self.listen(self.owner.board, base.lib.event_kinds.Damage, self.damage)
+        self.listen(self.owner.board, base.lib.event_kinds.Damage, self.saving_throw)
         self.listen(
             self.owner.board, base.lib.event_kinds.ConcentrationStart, self.concentration_start
         )
@@ -114,7 +114,7 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
     def start_spell(self) -> None:
         """Start the spell's own listenings, with listen()."""
 
-    def damage(self, event: base.lib.event_kinds.Damage) -> bool:
+    def saving_throw(self, event: base.lib.event_kinds.Damage) -> bool:
         """Make the concentration saving throw, and end the spell if it fails. Goes on listening
         while the spell lasts."""
         goes_on = True
