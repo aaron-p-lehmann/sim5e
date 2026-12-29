@@ -6,6 +6,8 @@ import abc
 import dataclasses
 import random
 
+import base.lib.events
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class RollModifiers:
@@ -15,12 +17,13 @@ class RollModifiers:
     bonuses: added to the d20. The first is the roll's own, such as a weapon's attack bonus or a
         saving throw bonus; rules append theirs after it. A rule with a die of its own, like
         Bless's d4, rolls it and appends the number.
-    advantage, disadvantage: the reasons for each; any reason at all counts.
+    advantage, disadvantage: the subscriptions that give each, such as Pack Tactics or the
+        target's Dodge, so a rule can see what gave it; any one at all counts.
     """
 
     bonuses: list[int]
-    advantage: list[str]
-    disadvantage: list[str]
+    advantage: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
+    disadvantage: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
 
     def bonus(self) -> int:
         """Every bonus gathered, added up."""

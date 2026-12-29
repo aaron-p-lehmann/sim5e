@@ -275,6 +275,11 @@ class Subscription[Owner: Subscriber](abc.ABC):
         default_factory=list, init=False
     )
 
+    def __deepcopy__(self, memo: dict[int, object]) -> typing.Self:
+        """Itself, not a copy, as for a Subscriber: an event can name the subscription that gave
+        it something, such as advantage, and a copy of the event names the very same one."""
+        return self
+
     @abc.abstractmethod
     def start(self) -> None:
         """Start listening, with listen() for each board and kind."""

@@ -127,7 +127,7 @@ class GivesDisadvantageWhenAttacked(base.lib.events.Subscription[base.lib.unit.U
 
     def defense_modifiers(self, event: base.lib.event_kinds.DefenseModifiers) -> bool:
         """Give the attack against the owner disadvantage, and go on listening."""
-        event.attack.roll.disadvantage.append("dodging")
+        event.attack.roll.disadvantage.append(self)
         return True
 
 
@@ -164,8 +164,12 @@ def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
     class 15."""
     fight, log = base.test.building.new_fight((12, 3))
     attacker, target = fight.initiative
-    target.add_subscription(GivesDisadvantageWhenAttacked(target))
+    dodging = GivesDisadvantageWhenAttacked(target)
+    target.add_subscription(dodging)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
+    adjudication = log.publications()[2].event
+    assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
+    assert adjudication.modifiers.roll.disadvantage == [dodging]
     assert log.kind_names() == base.test.building.MISS_EVENTS
 
 
@@ -340,6 +344,13 @@ def sneak_attack_with_flame_tongue_rapier(
     return target, [base.test.building.describe_entry(entry) for entry in attack_entries], values
 
 
+def source_names(
+    sources: list[base.lib.events.Subscription[base.lib.events.Subscriber]],
+) -> list[str]:
+    """The kinds of subscription that gave a roll advantage or disadvantage, for a test to read."""
+    return [type(source).__name__ for source in sources]
+
+
 def event_values(event: base.lib.events.Event) -> str:
     """The values an attack's event carries, written out for a test to compare. Units are given by
     name."""
@@ -348,7 +359,8 @@ def event_values(event: base.lib.events.Event) -> str:
             result = (
                 f"{event.attacker.stats.name} attacks {event.target.stats.name} with "
                 f"{event.to_hit_attack.name}: bonus {event.roll.bonus()}, advantage "
-                f"{event.roll.advantage}, disadvantage {event.roll.disadvantage}"
+                f"{source_names(event.roll.advantage)}, disadvantage "
+                f"{source_names(event.roll.disadvantage)}"
             )
         case base.lib.event_kinds.DefenseModifiers():
             result = f"defense: armor class bonuses {event.armor_class_bonuses}"
