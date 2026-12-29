@@ -292,7 +292,7 @@ class HalvesTheWholeHit(base.lib.events.Subscription[base.lib.unit.Unit]):
     def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
         """Halve an attack's damage to the owner, and go on listening."""
         if isinstance(event.cause, base.lib.event_kinds.Attack) and event.target is self.owner:
-            event.changes.whole_hit.append(base.lib.damage.Multiply("halved", 0.5))
+            event.whole_hit_changes.append(base.lib.damage.Multiply("halved", 0.5))
         return True
 
 
@@ -355,7 +355,7 @@ def event_values(event: base.lib.events.Event) -> str:
                 f"{part.dice_count}d{part.dice_sides} + {part.flat} {part.damage_type}"
                 for part in event.parts
             )
-            whole_hit = [change.reason for change in event.changes.whole_hit]
+            whole_hit = [change.reason for change in event.whole_hit_changes]
             result = f"critical {event.critical}: {parts}; whole hit changes {whole_hit}"
         case base.lib.event_kinds.Damage():
             by_type = ", ".join(

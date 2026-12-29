@@ -149,13 +149,15 @@ class Unit(base.lib.events.Subscriber):
                 from a copy, so rules can add to it without changing the weapon's own damage.
             critical: whether the damage's dice are rolled twice, as on a critical hit.
         """
-        changes = base.lib.damage.DamageChanges({}, [])
         modifiers = base.lib.event_kinds.DamageModifiers(
-            self, target, cause, critical, list(parts), changes
+            self, target, cause, critical, list(parts), {}, []
         )
         target.board.publish(modifiers)
+        changes = base.lib.damage.DamageChangeCollection.gathered(
+            modifiers.per_type_changes, modifiers.whole_hit_changes
+        )
         settled = base.lib.damage.settle(
-            modifiers.parts, modifiers.changes, target.stats.defenses, critical, self.dice
+            modifiers.parts, changes, target.stats.defenses, critical, self.dice
         )
         damage = base.lib.event_kinds.Damage(self, target, cause, settled)
         target.hit_points.lose(damage.total())

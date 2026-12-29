@@ -2,8 +2,8 @@
 
 Each is a frozen dataclass carrying what the design says the event carries: no event changes
 once it's made. Rules gather into an event's lists instead (Shield's armor class bonus goes in
-AttackAdjudication.armor_class_bonuses, Uncanny Dodge's change in DamageModifiers.changes), and
-the next event is built from what was gathered.
+AttackAdjudication.armor_class_bonuses, Uncanny Dodge's change in
+DamageModifiers.whole_hit_changes), and the next event is built from what was gathered.
 
 A d20 roll comes in three events: its modifiers, gathered before the roll; its adjudication,
 which gathers the changes made after the die is seen but before the outcome is settled (a Bardic
@@ -114,14 +114,17 @@ class Miss(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class DamageModifiers(base.lib.events.Event):
-    """Damage's modifiers are gathered, before any die is rolled. On the target's board."""
+    """Damage's modifiers are gathered, before any die is rolled. On the target's board. Rules add
+    parts (Sneak Attack's dice), changes to one type (Heavy Armor Master) and changes to the whole
+    hit (Uncanny Dodge); once it's published they're fixed in a DamageChangeCollection."""
 
     source: base.lib.unit.Unit
     target: base.lib.unit.Unit
     cause: base.lib.events.Event
     critical: bool
     parts: list[base.lib.damage.DamagePart]
-    changes: base.lib.damage.DamageChanges
+    per_type_changes: dict[str, list[base.lib.damage.DamageChange]]
+    whole_hit_changes: list[base.lib.damage.DamageChange]
 
 
 @dataclasses.dataclass(frozen=True)

@@ -62,7 +62,7 @@ class HalvesAttackAsReaction(base.lib.effects.ReactionOption):
             and self.should_use
         )
         if used:
-            event.changes.whole_hit.append(base.lib.damage.Multiply("halved", 0.5))
+            event.whole_hit_changes.append(base.lib.damage.Multiply("halved", 0.5))
         return used
 
 

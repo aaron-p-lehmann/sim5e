@@ -3,9 +3,11 @@
 the total is rounded down once, at the end (the book: "Whenever you divide a number in the game,
 round down", read as one rounding of the final number)."""
 
+import collections.abc
 import dataclasses
 import fractions
 import math
+import types
 import typing
 
 import base.lib.dice
@@ -86,12 +88,34 @@ class Defenses:
 
 
 @dataclasses.dataclass(frozen=True)
-class DamageChanges:
-    """What gathering a damage event's modifiers collects: changes to one type's damage, and
-    changes to the whole hit's damage."""
+class DamageChangeCollection:
+    """Every change a damage event's modifiers gathered, fixed once the gathering is done:
+    changes to one type's damage, and changes to the whole hit's damage. Tuples rather than sets,
+    because the order changes are applied in matters, and two equal changes both apply.
 
-    per_type: dict[str, list[DamageChange]]
-    whole_hit: list[DamageChange]
+    Fields:
+        per_type: each damage type's changes, in the order they were gathered. Read-only.
+        whole_hit: the changes to the sum of every type, in the order they were gathered.
+    """
+
+    per_type: collections.abc.Mapping[str, tuple[DamageChange, ...]]
+    whole_hit: tuple[DamageChange, ...]
+
+    @classmethod
+    def gathered(
+        cls,
+        per_type: dict[str, list[DamageChange]],
+        whole_hit: list[DamageChange],
+    ) -> DamageChangeCollection:
+        """The collection of what rules gathered into a damage event's lists, copied so that
+        nothing changes it afterwards.
+
+        Arguments:
+            per_type: each damage type's changes, as rules added them.
+            whole_hit: the whole hit's changes, as rules added them.
+        """
+        frozen_per_type = {damage_type: tuple(changes) for damage_type, changes in per_type.items()}
+        return cls(types.MappingProxyType(frozen_per_type), tuple(whole_hit))
 
 
 def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int:
@@ -111,7 +135,7 @@ class SettledDamage:
 
 def settle(
     parts: list[DamagePart],
-    changes: DamageChanges,
+    changes: DamageChangeCollection,
     defenses: Defenses,
     critical: bool,
     dice: base.lib.dice.Dice,
@@ -135,7 +159,7 @@ def settle(
     by_type = {}
     for damage_type, rolled_amount in rolled.items():
         amount = fractions.Fraction(rolled_amount)
-        for change in changes.per_type.get(damage_type, []):
+        for change in changes.per_type.get(damage_type, ()):
             amount = change.change(amount)
         by_type[damage_type] = defenses.change(damage_type, amount)
     whole = sum(by_type.values(), fractions.Fraction(0))
