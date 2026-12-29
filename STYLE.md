@@ -133,6 +133,10 @@ The first part holds for any language; the Python part adds what's specific to P
   something asks for them, so a hint can name a class imported only for type checking (under
   `TYPE_CHECKING`) without quotes: "Since we're using the newer version of Python, can we get rid
   of "__future__"".
+- When one side of an import cycle needs the other only for type hints, import it under
+  `if typing.TYPE_CHECKING:`, so the import exists only for mypy, rather than importing it plainly
+  and turning off pylint's cyclic-import check: "I'd rather have an if statement than a lint
+  disable on something that could end up being a confusing nasty import bug."
 - Organize code as packages, with imports handled through the packages' `__init__.py`, rather than
   adding folders to `sys.path`.
 - Use dataclasses and type hints, and check that the typing is correct as part of the tests: mypy
