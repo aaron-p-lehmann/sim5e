@@ -88,6 +88,8 @@ The first part holds for any language; the Python part adds what's specific to P
   loads anyway.
 - Name each test so it says what it checks, because a vague name gets misread: a test named for a
   flying monster dropping read to Joseph as if it went prone at half its hit points.
+- Name each helper class in the tests for the behavior it's there to test, like `HearsReaction`
+  rather than `Choice`: "Can you name these classes like what they are supposed to test?"
 - "Avoid test-specific functions in production code, if possible." Helpers for tests live in the
   test code, for example a test recorder built on the production one.
 - Test our own code, not what a library already guarantees, like a dataclass refusing a new
