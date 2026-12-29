@@ -3,11 +3,9 @@
 the total is rounded down once, at the end (the book: "Whenever you divide a number in the game,
 round down", read as one rounding of the final number)."""
 
-import collections.abc
 import dataclasses
 import fractions
 import math
-import types
 import typing
 
 import base.lib.dice
@@ -94,11 +92,11 @@ class DamageChangeCollection:
     because the order changes are applied in matters, and two equal changes both apply.
 
     Fields:
-        per_type: each damage type's changes, in the order they were gathered. Read-only.
+        per_type: each damage type's changes, in the order they were gathered.
         whole_hit: the changes to the sum of every type, in the order they were gathered.
     """
 
-    per_type: collections.abc.Mapping[str, tuple[DamageChange, ...]]
+    per_type: frozendict[str, tuple[DamageChange, ...]]
     whole_hit: tuple[DamageChange, ...]
 
     @classmethod
@@ -114,8 +112,10 @@ class DamageChangeCollection:
             per_type: each damage type's changes, as rules added them.
             whole_hit: the whole hit's changes, as rules added them.
         """
-        frozen_per_type = {damage_type: tuple(changes) for damage_type, changes in per_type.items()}
-        return cls(types.MappingProxyType(frozen_per_type), tuple(whole_hit))
+        frozen_per_type = frozendict(
+            (damage_type, tuple(changes)) for damage_type, changes in per_type.items()
+        )
+        return cls(frozen_per_type, tuple(whole_hit))
 
 
 def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int:
@@ -129,7 +129,7 @@ class SettledDamage:
     """Damage worked out: each type's amount after its own changes and the target's defenses,
     unrounded, and the total dealt after the whole hit's changes, rounded down once."""
 
-    by_type: dict[str, fractions.Fraction]
+    by_type: frozendict[str, fractions.Fraction]
     total: int
 
 
@@ -165,4 +165,4 @@ def settle(
     whole = sum(by_type.values(), fractions.Fraction(0))
     for change in changes.whole_hit:
         whole = change.change(whole)
-    return SettledDamage(by_type, math.floor(whole))
+    return SettledDamage(frozendict(by_type), math.floor(whole))
