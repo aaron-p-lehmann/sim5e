@@ -133,8 +133,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - When a review comment needs a code change: reply first with what will change, then push, then
   reply again, so Joseph knows at once that the comment was understood, and what's coming, before
   the push lands.
-- Future work goes into the issue tracker, not TODO comments: "you should make issues, rather than
-  TODOs."
+- Future work goes into a question on the pull request, not a TODO comment or an issue: "Put it
+  into questions on the PR. When we get ready to finish a task, I'll have you look through it to
+  see if you can find good issues/tasks."
 - In a public repo, commits carry a placeholder email, never Joseph's real address, so his address
   isn't published with the code.
 
