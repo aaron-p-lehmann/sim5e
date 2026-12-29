@@ -15,7 +15,9 @@ flake8 checks the mechanical parts of PEP 8.
   insight that I don't." When you ask a design question, give your own suggestion with it.
 - Repository settings and rulesets are his to change; GitHub refuses those changes from agents
   here. Say what to change and where.
-- Never work on the old repos aaron-p-lehmann/sim or aaron-p-lehmann/echo-house-sim.
+- Never work on the old repos aaron-p-lehmann/sim or aaron-p-lehmann/echo-house-sim. You may read
+  them for reference: "Just don't start writing to it. Don't copy stuff out of it without
+  permission, either."
 
 ## While working
 
