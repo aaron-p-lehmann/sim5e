@@ -68,16 +68,17 @@ def new_unit(
     name: str,
     rolls: list[int],
     hit_point_maximum: int = 20,
+    resistances: frozenset[str] = frozenset(),
 ) -> base.lib.unit.Unit:
-    """A unit with armor class 15, +2 on every saving throw, no defenses, and dice that roll
-    these rolls. It has 20 hit points unless hit_point_maximum says otherwise, for a test whose
-    damage would otherwise drop it to 0."""
+    """A unit with armor class 15, +2 on every saving throw, and dice that roll these rolls. It
+    has 20 hit points unless hit_point_maximum says otherwise, for a test whose damage would
+    otherwise drop it to 0, and resists only the damage types in resistances."""
     stats = base.lib.unit.UnitStats(
         name,
         hit_point_maximum,
         15,
         {"constitution": 2, "dexterity": 2},
-        base.lib.damage.Defenses(set(), set(), set()),
+        base.lib.damage.Defenses(set(resistances), set(), set()),
     )
     return base.lib.unit.Unit(
         core,

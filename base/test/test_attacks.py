@@ -3,6 +3,7 @@ events: modifiers, roll, result."""
 
 import collections.abc
 import dataclasses
+import fractions
 
 import pytest
 
@@ -137,6 +138,89 @@ def test_a_part_added_to_the_damage_is_rolled_and_counted() -> None:
     attacker.add_subscription(AddsFireToOwnDamage(attacker, target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert target.hit_points.current == 20 - 13
+
+
+# Piercing 1d8 + 3 and fire 2d6, with +5 to hit
+FLAME_TONGUE_RAPIER = base.lib.attacks.Weapon(
+    "flame tongue rapier",
+    True,
+    5,
+    [
+        base.lib.damage.DamagePart("piercing", 1, 8, 3),
+        base.lib.damage.DamagePart("fire", 2, 6, 0),
+    ],
+)
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AddsSneakAttack(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A stand-in for a level 5 rogue's Sneak Attack: 3d6 of the weapon's piercing added to the
+    damage its owner deals. The real one adds its dice in the attacker's code once a hit is
+    confirmed; this one adds them while the damage's modifiers are gathered on the target's
+    board."""
+
+    target: base.lib.unit.Unit
+
+    def start(self) -> None:
+        self.listen(
+            self.target.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers
+        )
+
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Add the Sneak Attack dice to damage the owner deals, and go on listening."""
+        if event.source is self.owner:
+            event.parts.append(base.lib.damage.DamagePart("piercing", 3, 6, 0))
+        return True
+
+
+def sneak_attack_with_flame_tongue_rapier(
+    target_resists: frozenset[str],
+    target_options: list[base.lib.effects.ReactionOption],
+) -> tuple[base.lib.event_kinds.Damage, base.lib.unit.Unit, base.lib.unit.Unit]:
+    """A rogue hits a 40 hit point target with a flame tongue rapier and Sneak Attack. Its dice
+    roll 12 to hit, then 5 for the rapier's d8, 4 and 3 for the fire, and 6, 2 and 1 for Sneak
+    Attack. Returns the Damage event the hit published, the rogue and the target.
+
+    Arguments:
+        target_resists: the damage types the target resists.
+        target_options: what the target can do with its reaction, such as Uncanny Dodge.
+    """
+    log = base.test.building.TestRecorder()
+    core = base.test.building.new_core(log)
+    rogue = base.test.building.new_unit(core, "rogue", [12, 5, 4, 3, 6, 2, 1])
+    target = base.test.building.new_unit(core, "target", [], 40, target_resists)
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [rogue, target])
+    target.add_subscription(base.lib.effects.Reaction(target, target_options))
+    rogue.add_subscription(AddsSneakAttack(rogue, target))
+    rogue.attack(fight, target, FLAME_TONGUE_RAPIER)
+    damage = log.publications()[-1].event
+    assert isinstance(damage, base.lib.event_kinds.Damage)
+    return damage, rogue, target
+
+
+def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_total() -> None:
+    """The rapier's 5 + 3 and Sneak Attack's 6 + 2 + 1 are one piercing amount, 17; the fire is
+    4 + 3 = 7; the total is 24. The event names the rogue, the target, and the Attack that
+    caused it, which carries the weapon."""
+    damage, rogue, target = sneak_attack_with_flame_tongue_rapier(frozenset(), [])
+    assert (damage.source, damage.target) == (rogue, target)
+    assert isinstance(damage.cause, base.lib.event_kinds.Attack)
+    assert damage.cause.adjudication.modifiers.weapon is FLAME_TONGUE_RAPIER
+    assert damage.settled.by_type == {"piercing": 17, "fire": 7}
+    assert damage.total() == 24
+    assert target.hit_points.current == 40 - 24
+
+
+def test_resistance_halves_one_type_and_uncanny_dodge_the_whole_hit() -> None:
+    """The target resists fire and has Uncanny Dodge. Its fire 7 is halved on its own to 3 1/2,
+    the piercing stays 17, and Uncanny Dodge halves the sum, 20 1/2, to 10 1/4, rounded down
+    once at the end to 10."""
+    damage, _, target = sneak_attack_with_flame_tongue_rapier(
+        frozenset({"fire"}), [base.lib.effects.UncannyDodge(True)]
+    )
+    assert damage.settled.by_type == {"piercing": 17, "fire": fractions.Fraction(7, 2)}
+    assert damage.total() == 10
+    assert target.hit_points.current == 40 - 10
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
