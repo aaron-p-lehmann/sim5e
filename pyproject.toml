@@ -78,6 +78,7 @@ markers = [
     "dice: base/lib/dice.py: random and scripted dice, advantage and disadvantage",
     "damage: base/lib/damage.py: the fixed order damage is worked out in",
     "attacks: base/lib/attacks.py and a unit's attacks and saving throws through their events",
+    "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
 ]

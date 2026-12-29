@@ -1,0 +1,139 @@
+"""Effects every unit can have: its reaction, with the options it could use it on, and
+concentration, which each concentration spell builds on. Each effect is a Subscription subclass
+with a method for each event it listens for (base/docs/design/events.md, section 2, "Effects").
+The options and the spells themselves come later, from data files and the rules they name."""
+
+import abc
+import dataclasses
+import typing
+
+import base.lib.event_kinds
+import base.lib.events
+import base.lib.unit
+
+
+class ReactionOption(typing.Protocol):
+    """Something a unit can do with its reaction, such as Shield or Uncanny Dodge. Its Reaction
+    asks it, in offer(), what to listen for; each of its methods returns whether it used the
+    reaction."""
+
+    __slots__ = ()
+
+    def offer(self, reaction: "Reaction") -> None:
+        """Have the reaction listen for what could provoke this option, with reaction.offer()."""
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A unit's one reaction a round, and the options it could use it on. It listens on its
+    owner's board for whatever could provoke any option. When an option uses it, it stops those
+    listenings, so no other option can spend a second reaction, and it puts them back when its
+    owner's turn starts.
+
+    Fields:
+        owner: the unit whose reaction it is. Its board carries what provokes the options, and
+            its turn starts.
+        options: what the unit can do with its reaction, from its data file: Shield, Uncanny
+            Dodge and so on. Only one of them is used each round.
+    """
+
+    is_choice = True
+
+    options: list[ReactionOption]
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
+        self.get_ready()
+
+    def get_ready(self) -> None:
+        """Listen for what could provoke each option."""
+        for option in self.options:
+            option.offer(self)
+
+    def is_ready(self) -> bool:
+        """True if the reaction hasn't been used since the owner's turn last started."""
+        return any(
+            listening.kind is not base.lib.event_kinds.TurnStart
+            for _, listening in self.listening_on
+        )
+
+    def offer[Kind: base.lib.events.Event](
+        self,
+        kind: type[Kind],
+        use: typing.Callable[[base.lib.unit.Unit, Kind], bool],
+    ) -> None:
+        """Listen on the owner's board for kind, and spend the reaction if use says it used it.
+
+        Arguments:
+            kind: what could provoke the option, such as an attack's adjudication for Shield.
+            use: the option's method for it. It gets the owner and the event, acts if it chooses
+                to, and returns whether it used the reaction.
+        """
+        self.listen(self.owner.board, kind, lambda event: self.spend_if(use(self.owner, event)))
+
+    def spend_if(self, used: bool) -> bool:
+        """Stop every option's listening if the reaction was used. Returns whether the listening
+        that heard the event goes on."""
+        if used:
+            for board, listening in list(self.listening_on):
+                if listening.kind is not base.lib.event_kinds.TurnStart:
+                    self.stop_hearing(board, listening)
+        return not used
+
+    def turn_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.TurnStart
+    ) -> bool:
+        """Get the reaction back if it was used, and go on listening."""
+        if not self.is_ready():
+            self.get_ready()
+        return True
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A spell its caster (the owner) concentrates on. Taking damage calls for a Constitution
+    saving throw (dc 10, or half the damage if that's more), and failing it ends the spell; so
+    does the caster starting to concentrate on another spell. Each concentration spell builds on
+    this, starting its own listenings in start_spell(); ending the spell stops them all, on every
+    board."""
+
+    spell: typing.ClassVar[str]
+
+    def start(self) -> None:
+        """Say on the caster's board that it's concentrating on this spell, which ends any other
+        it was concentrating on, then listen for what ends this one and start the spell's own
+        listenings."""
+        self.owner.board.publish(base.lib.event_kinds.ConcentrationStart(self.owner, self.spell))
+        self.listen(self.owner.board, base.lib.event_kinds.Damage, self.damage)
+        self.listen(
+            self.owner.board, base.lib.event_kinds.ConcentrationStart, self.concentration_start
+        )
+        self.start_spell()
+
+    @abc.abstractmethod
+    def start_spell(self) -> None:
+        """Start the spell's own listenings, with listen()."""
+
+    def damage(self, event: base.lib.event_kinds.Damage) -> bool:
+        """Make the concentration saving throw, and end the spell if it fails. Goes on listening
+        while the spell lasts."""
+        goes_on = True
+        if event.total() > 0:
+            saving_throw = self.owner.saving_throw("constitution", max(10, event.total() // 2))
+            if not saving_throw.is_success():
+                self.end("failed concentration check")
+                goes_on = False
+        return goes_on
+
+    def concentration_start(  # pylint: disable=unused-argument
+        self, event: base.lib.event_kinds.ConcentrationStart
+    ) -> bool:
+        """End: the caster has started concentrating on another spell."""
+        self.end("concentrating on another spell")
+        return False
+
+    def end(self, reason: str) -> None:
+        """End the spell: say so on the caster's board, then stop every listening."""
+        ended = base.lib.event_kinds.ConcentrationEnd(self.owner, self.spell, reason)
+        self.owner.board.publish(ended)
+        self.stop()
