@@ -62,57 +62,53 @@ class Unit(base.lib.events.Subscriber):
         target: Unit,
         to_hit_attack: base.lib.attacks.ToHitAttack,
     ) -> None:
-        """Attack target with to_hit_attack: gather the attack's modifiers on this unit's board
-        and the defense's on the target's, and roll. A die in the critical range publishes
-        CriticalHit on this unit's board and hits, critically unless a rule hearing it says
-        otherwise; a 1 publishes Fumble on this unit's board and misses. Neither is adjudicated:
-        nothing can change a hit or miss by the die. Any other die is adjudicated on this unit's
-        board and then the target's. Then publish the outcome once, and deal the damage or publish
-        the miss.
+        """Attack target with to_hit_attack, in these steps:
+
+        1. Gather the attack's modifiers on this unit's board, and the defense's on the
+           target's.
+        2. Roll the d20s the modifiers call for, give this unit's rules and then the target's a
+           chance at them, and take the die.
+        3. Settle the outcome from the die: a 1 misses, a die in the critical range is a critical
+           hit, and any other die is adjudicated.
+        4. Publish the outcome: a hit as a PotentialHit, a miss as a Miss (after a Fumble, on a
+           1). While a rule hearing the PotentialHit asks for a reroll, roll one d20, keep the
+           lower of it and the die, and settle and publish again.
+        5. Deal the damage if it hit, doubling its dice on a critical hit.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
             target: who is attacked. Its armor class starts the adjudication, and its board
-                carries the defense's modifiers, the adjudication, the outcome, the miss and the
-                damage, so its own rules (Dodge, Shield, Riposte) hear them.
+                carries the defense's modifiers, the outcome, the miss and the damage, so its own
+                rules (Dodge, Shield, Riposte) hear them.
             to_hit_attack: what the attack is made with. Its attack bonus starts the gathering,
                 and its damage starts the damage's gathering, which rules (Sneak Attack) can add
                 to.
         """
-        defense = self.gather_attack_modifiers(target, to_hit_attack, fight.rules)
-        modifiers = defense.attack
+        modifiers = self.gather_attack_modifiers(target, to_hit_attack, fight.rules)
+        defense = self.gather_defense_modifiers(modifiers)
         roll = base.lib.dice.RollModifiers.gathered(modifiers.roll)
-        die = roll.roll_d20(self.dice)
-        if fight.rules.is_critical_die(die):
-            critical_hit = base.lib.event_kinds.CriticalHit(modifiers, defense, roll, die, [])
-            self.board.publish(critical_hit)
-            critical, hits = critical_hit.is_confirmed(), True
-        elif die == 1:
-            self.board.publish(base.lib.event_kinds.Fumble(modifiers, defense, roll))
-            critical, hits = False, False
-        else:
-            critical, hits = False, self.adjudicate(defense, roll, die)
-        attack = base.lib.event_kinds.Attack(modifiers, defense, roll, die, hits, critical)
-        target.board.publish(attack)
-        if attack.hits:
-            self.deal_damage(target, attack, to_hit_attack.damage, critical)
-        else:
-            miss = base.lib.event_kinds.Miss(attack)
-            self.board.publish(miss)
-            target.board.publish(miss)
+        die = self.roll_attack_die(target, roll)
+        potential_hit = self.settle_attack(defense, roll, die)
+        self.publish_attack_outcome(potential_hit)
+        while potential_hit.is_rerolled():
+            die = min(potential_hit.die, self.dice.roll(20))
+            potential_hit = self.settle_attack(defense, roll, die)
+            self.publish_attack_outcome(potential_hit)
+        if potential_hit.is_hit():
+            critical = potential_hit.is_critical()
+            self.deal_damage(target, potential_hit, to_hit_attack.damage, critical)
 
     def gather_attack_modifiers(
         self,
         target: Unit,
         to_hit_attack: base.lib.attacks.ToHitAttack,
         rules: base.lib.attacks.AttackRules,
-    ) -> base.lib.event_kinds.DefenseModifiers:
-        """Gather an attack roll's modifiers before its die is rolled: the attack side's on this
-        unit's board, then the defense side's on the target's. Returns the defense's event, which
-        holds the attack's.
+    ) -> base.lib.event_kinds.AttackModifiers:
+        """Gather the attack side of an attack roll's modifiers on this unit's board, before its
+        die is rolled. Returns the event, whose lists hold what rules gathered.
 
         Arguments:
-            target: who is attacked. Its board carries the defense's modifiers.
+            target: who is attacked.
             to_hit_attack: what the attack is made with. Its attack bonus starts the gathering.
             rules: the fight's attack rules, which the events carry so rules can read them.
         """
@@ -121,9 +117,81 @@ class Unit(base.lib.events.Subscriber):
             self, target, to_hit_attack, rules, gathering
         )
         self.board.publish(modifiers)
+        return modifiers
+
+    def gather_defense_modifiers(
+        self, modifiers: base.lib.event_kinds.AttackModifiers
+    ) -> base.lib.event_kinds.DefenseModifiers:
+        """Gather the defense side of an attack roll's modifiers on the target's board, before
+        its die is rolled: its armor class bonuses (cover), and advantage or disadvantage it gives
+        the attack (Dodge). Returns the event, whose lists hold what rules gathered."""
         defense = base.lib.event_kinds.DefenseModifiers(modifiers, [])
-        target.board.publish(defense)
+        modifiers.target.board.publish(defense)
         return defense
+
+    def roll_attack_die(self, target: Unit, roll: base.lib.dice.RollModifiers) -> int:
+        """Roll an attack's d20s and return the die it's settled from. The dice go to this
+        unit's board, where its rules (Lucky) can change them, then this unit chooses one as
+        advantage and disadvantage say; the chosen die goes to the target's board, where its
+        rules (Lucky) can change it, and the lowest value there is the die.
+
+        Arguments:
+            target: who is attacked. Its board hears the chosen die.
+            roll: the roll's modifiers, fixed. They say how many d20s to roll and which to
+                choose.
+        """
+        attack_roll = base.lib.dice.D20RollKind.ATTACK_ROLL
+        rolled = base.lib.event_kinds.AttackCheckOrSave(
+            self, attack_roll, roll, roll.roll_d20s(self.dice)
+        )
+        self.board.publish(rolled)
+        chosen = base.lib.event_kinds.AttackCheckOrSave(
+            self, attack_roll, roll, [roll.chosen(rolled.dice)]
+        )
+        target.board.publish(chosen)
+        return min(chosen.dice)
+
+    def settle_attack(
+        self,
+        defense: base.lib.event_kinds.DefenseModifiers,
+        roll: base.lib.dice.RollModifiers,
+        die: int,
+    ) -> base.lib.event_kinds.PotentialHit:
+        """Settle an attack's outcome from its die: a 1 misses and a die in the critical range is
+        a critical hit, with no adjudication, and any other die is adjudicated. Returns the
+        outcome, not yet published.
+
+        Arguments:
+            defense: the defense's modifiers, which hold the attack's.
+            roll: the roll's modifiers, fixed.
+            die: the d20 to settle it from.
+        """
+        if die == 1:
+            outcome = base.lib.event_kinds.HitOutcome.MISS
+        elif defense.attack.rules.is_critical_die(die):
+            outcome = base.lib.event_kinds.HitOutcome.CRITICAL_HIT
+        elif self.adjudicate(defense, roll, die):
+            outcome = base.lib.event_kinds.HitOutcome.HIT
+        else:
+            outcome = base.lib.event_kinds.HitOutcome.MISS
+        return base.lib.event_kinds.PotentialHit(
+            defense.attack, defense, roll, die, outcome, [], []
+        )
+
+    def publish_attack_outcome(self, potential_hit: base.lib.event_kinds.PotentialHit) -> None:
+        """Publish an attack's outcome on this unit's board, then the target's: a hit as the
+        PotentialHit itself, a miss as a Miss, after a Fumble on this unit's board if the die
+        was a 1."""
+        target = potential_hit.modifiers.target
+        if potential_hit.is_hit():
+            self.board.publish(potential_hit)
+            target.board.publish(potential_hit)
+        else:
+            if potential_hit.die == 1:
+                self.board.publish(base.lib.event_kinds.Fumble(potential_hit))
+            miss = base.lib.event_kinds.Miss(potential_hit)
+            self.board.publish(miss)
+            target.board.publish(miss)
 
     def adjudicate(
         self,
@@ -167,9 +235,9 @@ class Unit(base.lib.events.Subscriber):
         Arguments:
             target: who takes the damage. Its board carries both damage events, so its own rules
                 (Uncanny Dodge, concentration) hear them, and its defenses come last in the order.
-            cause: the event that dealt it, such as the Attack. Rules check it: Uncanny Dodge
-                halves only an attack's damage, and later rules can tell melee from ranged by the
-                attack's to_hit_attack, or see who attacked.
+            cause: the event that dealt it, such as an attack's PotentialHit. Rules check it:
+                Uncanny Dodge halves only an attack's damage, and later rules can tell melee from
+                ranged by the attack's to_hit_attack, or see who attacked.
             parts: the damage's parts, each one type's dice and flat amount. The gathering starts
                 from a copy, so rules can add to it without changing the weapon's own damage.
             critical: whether the damage's dice are rolled twice, as on a critical hit.
@@ -189,16 +257,21 @@ class Unit(base.lib.events.Subscriber):
         target.board.publish(damage)
 
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow:
-        """Make a saving throw: gather the modifiers, roll, adjudicate, then publish the outcome,
-        which rules on a failure can turn into a success. Returns the outcome; is_success() on it
-        says whether the throw stands as a success."""
+        """Make a saving throw: gather the modifiers, roll and give this unit's rules (Lucky) a
+        chance at the dice, adjudicate, then publish the outcome, which rules on a failure can
+        turn into a success. Returns the outcome; is_success() on it says whether the throw
+        stands as a success."""
         gathering = base.lib.dice.RollGathering(
             [self.stats.saving_throw_bonuses[ability]], [], []
         )
         modifiers = base.lib.event_kinds.SavingThrowModifiers(self, ability, dc, gathering)
         self.board.publish(modifiers)
         roll = base.lib.dice.RollModifiers.gathered(gathering)
-        die = roll.roll_d20(self.dice)
+        rolled = base.lib.event_kinds.AttackCheckOrSave(
+            self, base.lib.dice.D20RollKind.SAVING_THROW, roll, roll.roll_d20s(self.dice)
+        )
+        self.board.publish(rolled)
+        die = roll.chosen(rolled.dice)
         adjudication = base.lib.event_kinds.SavingThrowAdjudication(modifiers, die, roll, [])
         self.board.publish(adjudication)
         saving_throw = base.lib.event_kinds.SavingThrow(

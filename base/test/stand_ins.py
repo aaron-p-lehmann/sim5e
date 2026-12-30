@@ -57,7 +57,7 @@ class HalvesAttackAsReaction(base.lib.effects.ReactionOption):
         """Halve an attack's damage to the owner if should_use says to. Returns whether the
         reaction was used."""
         used = (
-            isinstance(event.cause, base.lib.event_kinds.Attack)
+            isinstance(event.cause, base.lib.event_kinds.PotentialHit)
             and event.target is owner
             and self.should_use
         )

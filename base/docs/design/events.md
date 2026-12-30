@@ -194,19 +194,23 @@ Most things a unit does come as a pair of events:
    `spell_cast_attempt`), so rules can step in before they happen: an opportunity attack before
    the mover leaves reach, Counterspell stopping a spell.
 2. The **second** does the thing: rolls the dice where there are any, decides the result, and
-   applies it (`attack`, `damage`, `saving_throw`, `ability_check`, `move`, `spell_cast`).
+   applies it (`potential_hit`, `damage`, `saving_throw`, `ability_check`, `move`,
+   `spell_cast`).
 
-A d20 roll has a third event between them, since rules can act after seeing the die but before
-the outcome is settled: `..._adjudication` (`attack_adjudication`,
-`saving_throw_adjudication`). So a d20 roll goes:
+A d20 roll has two more events between them, since rules can change the dice before one is
+chosen, and act after seeing the die but before the outcome is settled. So a d20 roll goes:
 
 1. `..._modifiers`, before the die: the bonus, advantage and disadvantage, and dice rolled with
    it (Bless's d4, 2014 Inspiration's advantage).
-2. `..._adjudication`, after the die: dice added once it's seen (Bardic Inspiration, Lucky,
-   Cutting Words), and Shield's armor class, since it's cast "when you are hit".
-3. The outcome, settled once from the adjudication (`attack`, `saving_throw`). A rule that turns
-   a failed saving throw into a success (Legendary Resistance) adds itself to the outcome's list
-   of successes instead.
+2. `attack_check_or_save`, the dice as they came up, which rules can change before the roller
+   chooses one (Lucky).
+3. `..._adjudication`, after the die: dice added once it's seen (Bardic Inspiration, Cutting
+   Words), and Shield's armor class, since it's cast "when you are hit". An attack's die of 1 or
+   in the critical range skips it.
+4. The outcome (`potential_hit` or `miss`, `saving_throw`). A rule that turns a failed saving
+   throw into a success (Legendary Resistance) adds itself to the outcome's list of successes
+   instead; one that makes an attack roll again (Silvery Barbs) adds itself to the
+   `potential_hit`'s rerolls.
 
 ### Order, nesting
 
@@ -280,42 +284,52 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   target's board, right after `attack_modifiers`, since advantage decides how many d20s are
   rolled. Gathers the defense side before the die: armor class bonuses (cover) and advantage or
   disadvantage that comes from the target (Dodge, prone, invisible).
-- `attack_adjudication`: the d20 has been rolled, keeping the die itself as well as the total, and
-  the outcome is being worked out. On the attacker's board, then the target's. Dice added after
-  seeing the die (Bardic Inspiration, Lucky, Precision Attack); armor class bonuses (Shield, cast
-  "when you are hit", counts against this attack, so it can turn the hit into a miss); Cutting
-  Words; Sentinel's reaction to an attack on someone else. A rule on the target's side checks that its owner is the target, since the attacker's
-  board hears this too.
-- `critical_hit`: the die came up in the critical range, right after the roll. On the attacker's
-  board. The attack hits with no adjudication, since nothing there can undo a hit by the die, and
-  goes straight to `attack` and the damage. A rule that says it isn't a critical hit after all (a
-  campaign's confirming roll) puts itself in the event's list of rules that leave it unconfirmed,
-  and the damage is a plain hit's. Savage Attacks and Brutal Critical will listen here too.
-- `fumble`: the die came up 1, right after the roll. On the attacker's board. The attack misses
-  with no adjudication. By the book nothing more happens; a campaign with critical fumbles
-  listens here.
-- `attack`: the outcome, settled once: by the die (a critical hit or a 1), or from the
-  adjudication's margin: everything on the attack side (the die, the bonus, dice added) minus everything on the
-  defense side (armor class and its bonuses). The attack rules settle it (book: a margin of 0 or
-  more hits, a natural 20 always hits and is a critical hit, a natural 1 always misses; a campaign
-  changes these in its data files). It carries the modifiers, the defense, the roll's fixed
-  modifiers, the die, whether it hit and whether it was critical. On the target's board. Then the
-  attacker deals the damage, or publishes `miss`. There's no `hit` event: rules that care about a
-  hit hear its damage, which carries the attack as its cause. Rules the attacker adds once a hit
-  is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
-  attacker's code, with no listening. Riders (grapple, a poison save) and Stunning Strike
-  follow the damage.
-- `miss`: the attack. On the attacker's board, then the target's, so the attacker's rules and the
-  target's (Riposte) both hear it, each checking whose side its owner is on.
+- `attack_check_or_save`: the d20s have been rolled, before anything is settled from them. It
+  carries who rolls, what for (an attack roll, an ability check or a saving throw), the roll's
+  fixed modifiers, and the dice, which rules change in place. For an attack it's published twice:
+  on the attacker's board with every die rolled, so the attacker's rules (Lucky) can change them
+  before the attacker chooses one by advantage and disadvantage; then on the target's board with
+  the one die chosen, so the target's rules (Lucky, against an attack) can change it, and the
+  lowest value there is the die. A rule tells its owner's own rolls from attacks against its
+  owner by who rolls. A saving throw is published once, on the roller's board.
+- The die then settles the outcome, in this order: a 1 misses, and a die in the critical range is
+  a critical hit, both with no adjudication, since nothing there can undo a hit or miss by the
+  die; any other die is adjudicated.
+- `attack_adjudication`: the die and the total are being worked out against the armor class. On
+  the attacker's board, then the target's. Dice added after seeing the die (Bardic Inspiration,
+  Precision Attack); armor class bonuses (Shield, cast "when you are hit", counts against this
+  attack, so it can turn the hit into a miss); Cutting Words; Sentinel's reaction to an attack on
+  someone else. A rule on the target's side checks that its owner is the target, since the
+  attacker's board hears this too. The attack rules settle the margin: everything on the attack
+  side (the die, the bonus, dice added) minus everything on the defense side (armor class and its
+  bonuses); the book's margin of 0 or more hits, and a campaign changes it in its data files.
+- `potential_hit`: the attack hit, critically or not, before its damage. It carries the
+  modifiers, the defense, the roll's fixed modifiers, the die and the outcome. On the attacker's
+  board, then the target's, so the attacker's rules (a campaign's confirming roll, a vorpal
+  sword) act before the target's (Silvery Barbs, adamantine armor) see what they did. A rule that
+  makes a critical hit a plain one (adamantine armor, a confirming roll that misses) puts itself
+  in the event's downgrades. A rule that makes the attacker roll again and use the lower die
+  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20, settles a new
+  `potential_hit` from the lower die with the same modifiers, and publishes that, so another
+  reroll can follow; the reroll's die gets no `attack_check_or_save`. Savage Attacks and Brutal
+  Critical will listen here too. Then the attacker deals the damage, which carries the
+  `potential_hit` as its cause. There's no `hit` event beyond it. Rules the attacker adds once a
+  hit is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
+  attacker's code, with no listening. Riders (grapple, a poison save) and Stunning Strike follow
+  the damage.
+- `fumble`: the die came up 1. On the attacker's board, before the `miss`. By the book nothing
+  more happens; a campaign with critical fumbles listens here.
+- `miss`: the outcome, a miss. On the attacker's board, then the target's, so the attacker's
+  rules and the target's (Riposte) both hear it, each checking whose side its owner is on.
 - Simple attack rules are settings in the rules data files: the lowest margin that hits and the
   critical range. A 1 always misses, so that's no setting ("it's always true"). A rule that needs
   more listens to the attack's events, so base needs no hooks for it: "to leverage our pubsub to
   make the base as clean as possible." A campaign that confirms criticals or fumbles (Echo House)
-  gives each unit subscriptions that roll again: one hears `critical_hit` and leaves it
-  unconfirmed if the second roll misses; one hears `fumble` and publishes the campaign's own
-  `fumble_confirmed` if the second roll misses too. The second roll uses the first roll's bonuses, against
-  the armor class the first roll's defense gathered, and publishes nothing of its own. The book
-  confirms neither.
+  gives each unit subscriptions that roll again: one hears its own `potential_hit` when it's a
+  critical hit and puts itself in the downgrades if the second roll misses; one hears `fumble`
+  and publishes the campaign's own `fumble_confirmed` if the second roll misses too. The second
+  roll uses the first roll's bonuses, against the armor class the first roll's defense gathered,
+  and publishes nothing of its own. The book confirms neither.
 - A **critical hit** doubles all of the attack's damage dice, Sneak Attack's included, and none of
   the flat amounts, by the book.
 - `damage_modifiers`: source, target, what caused it (an attack, a failed or successful save),

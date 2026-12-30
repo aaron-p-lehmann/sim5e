@@ -2,11 +2,21 @@
 in tests (base/docs/design/events.md, section 1; the scripted ones are in base/test/building.py).
 The rules code only ever rolls through one."""
 
-import abc
 import dataclasses
+import enum
 import random
+import typing
 
 import base.lib.events
+
+
+class D20RollKind(enum.Enum):
+    """What a d20 is rolled for: the book's three d20 rolls. Rules that act on any d20 roll, like
+    Lucky, read it to see whether this one is theirs."""
+
+    ATTACK_ROLL = enum.auto()
+    ABILITY_CHECK = enum.auto()
+    SAVING_THROW = enum.auto()
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -47,31 +57,35 @@ class RollModifiers:
         """Every bonus gathered, added up."""
         return sum(self.bonuses)
 
+    def roll_d20s(self, dice: Dice) -> list[int]:
+        """The d20s these modifiers call for, rolled with these dice: two with advantage or with
+        disadvantage, and one when both or neither apply."""
+        count = 1 if bool(self.advantage) == bool(self.disadvantage) else 2
+        return [dice.roll(20) for _ in range(count)]
+
+    def chosen(self, d20s: list[int]) -> int:
+        """The die the roller uses from these d20s: the lowest with disadvantage alone, and the
+        highest otherwise. A rule like Lucky changes the values in the list before this
+        chooses."""
+        if self.disadvantage and not self.advantage:
+            result = min(d20s)
+        else:
+            result = max(d20s)
+        return result
+
     def roll_d20(self, dice: Dice) -> int:
-        """The d20 rolled with these dice, with advantage if anything gave it and disadvantage if
-        anything gave that."""
-        return dice.roll_d20(bool(self.advantage), bool(self.disadvantage))
+        """One die chosen from the d20s rolled with these dice, for a roll that gives no rule a
+        chance at its dice, like a campaign's confirming roll."""
+        return self.chosen(self.roll_d20s(dice))
 
 
-class Dice(abc.ABC):
-    """Rolls dice. A subclass says how one die is rolled."""
+class Dice(typing.Protocol):
+    """Rolls dice. A class that names this as its base says how one die is rolled."""
 
     __slots__ = ()
 
-    @abc.abstractmethod
     def roll(self, sides: int) -> int:
         """One die with this many sides: a number from 1 to sides."""
-
-    def roll_d20(self, advantage: bool, disadvantage: bool) -> int:
-        """A d20 roll: with advantage the higher of two, with disadvantage the lower, and one die
-        when both or neither apply."""
-        if advantage == disadvantage:
-            result = self.roll(20)
-        elif advantage:
-            result = max(self.roll(20), self.roll(20))
-        else:
-            result = min(self.roll(20), self.roll(20))
-        return result
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

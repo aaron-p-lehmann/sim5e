@@ -5,14 +5,16 @@ once it's made. Rules gather into an event's lists instead (Shield's armor class
 AttackAdjudication.armor_class_bonuses, Uncanny Dodge's change in
 DamageModifiers.whole_hit_changes), and the next event is built from what was gathered.
 
-A d20 roll comes in three events: its modifiers, gathered before the roll; its adjudication,
-which gathers the changes made after the die is seen but before the outcome is settled (a Bardic
-Inspiration die, Shield's armor class); and its outcome, settled once. A rule that turns a failed
-saving throw into a success (Legendary Resistance) adds itself to the outcome's
-successes_instead.
+A d20 roll comes in four events: its modifiers, gathered before the roll; its dice, which rules
+like Lucky can change before one is chosen (AttackCheckOrSave); its adjudication, which gathers
+the changes made after the die is seen but before the outcome is settled (a Bardic Inspiration
+die, Shield's armor class); and its outcome. A die of 1 or in the critical range settles an
+attack's outcome with no adjudication. A rule that turns a failed saving throw into a success
+(Legendary Resistance) adds itself to the outcome's successes_instead.
 """
 
 import dataclasses
+import enum
 import typing
 
 import base.lib.attacks
@@ -56,6 +58,32 @@ class DefenseModifiers(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
+class AttackCheckOrSave(base.lib.events.Event):
+    """A d20 roll's dice are rolled, before anything is settled from them: an attack roll, an
+    ability check or a saving throw. On the roller's board, with every die rolled, so the
+    roller's rules (Lucky) can change them before the roller chooses one. For an attack roll,
+    then on the target's board too, with the one die the attacker chose, so the target's rules
+    (Lucky) can change it before the attack is settled. A rule changes the values in dice, and
+    the roller reads them after the publication.
+
+    Fields:
+        roller: who rolls. A rule checks it to tell its owner's own rolls from attacks against
+            its owner.
+        kind: what the d20 is rolled for.
+        roll: the roll's modifiers, fixed, so a rule can see advantage and disadvantage.
+        dice: the d20s as they came up. On the roller's board, the one or two dice rolled; on
+            the target's board, the one die the attacker chose. The roller chooses among them
+            once the publication is over: as advantage and disadvantage say on its own board,
+            and the lowest on the target's.
+    """
+
+    roller: base.lib.unit.Unit
+    kind: base.lib.dice.D20RollKind
+    roll: base.lib.dice.RollModifiers
+    dice: list[int]
+
+
+@dataclasses.dataclass(frozen=True)
 class AttackAdjudication(base.lib.events.Event):
     """The attack's d20 has been rolled and the outcome is being worked out. On the attacker's
     board, then the target's, so a die the attacker adds is in before the target's rules decide.
@@ -90,79 +118,84 @@ class AttackAdjudication(base.lib.events.Event):
         return self.modifiers.rules.hits(self.die, self.margin())
 
 
-@dataclasses.dataclass(frozen=True)
-class CriticalHit(base.lib.events.Event):
-    """The attack's d20 came up in the critical range. On the attacker's board. The attack hits
-    with no adjudication. A rule that says this one isn't a critical hit after all, such as a
-    campaign's confirming roll, puts itself in unconfirmed, and the damage is a plain hit's. Rules
-    that add to a critical hit (Savage Attacks, Brutal Critical) listen here too.
+class HitOutcome(enum.Enum):
+    """How an attack roll came out: by the die (a 1 misses, a die in the critical range is a
+    critical hit) or by the adjudication."""
 
-    Fields:
-        modifiers: the attack's modifiers, as gathered on the attacker's board.
-        defense: the defense's modifiers, as gathered on the target's board.
-        roll: the roll's modifiers, fixed: the bonuses and what gave advantage or disadvantage.
-        die: the d20 as it came up.
-        unconfirmed: the rules that say it isn't a critical hit.
-    """
-
-    modifiers: AttackModifiers
-    defense: DefenseModifiers
-    roll: base.lib.dice.RollModifiers
-    die: int
-    unconfirmed: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
-
-    def is_confirmed(self) -> bool:
-        """True if no rule said it isn't a critical hit."""
-        return not self.unconfirmed
+    MISS = enum.auto()
+    HIT = enum.auto()
+    CRITICAL_HIT = enum.auto()
 
 
 @dataclasses.dataclass(frozen=True)
-class Fumble(base.lib.events.Event):
-    """The attack's d20 came up 1. On the attacker's board. The attack misses with no
-    adjudication. By the book nothing more happens; a campaign with critical fumbles listens here.
+class PotentialHit(base.lib.events.Event):
+    """An attack roll hit, before its damage. On the attacker's board, then the target's: the
+    attacker's rules (a campaign's confirming roll, a vorpal sword) act first, and the target's
+    (Silvery Barbs, adamantine armor) see what they did. A miss is never published this way: the
+    attacker publishes Miss with it instead.
+
+    A rule that makes the attacker roll the d20 again and use the lower die (Silvery Barbs) puts
+    itself in rerolls; the attacker then settles a new PotentialHit from the lower die, with the
+    same modifiers, and publishes that. A rule that makes a critical hit a plain hit (a
+    campaign's confirming roll that misses, adamantine armor) puts itself in downgrades.
 
     Fields:
         modifiers: the attack's modifiers, as gathered on the attacker's board.
         defense: the defense's modifiers, as gathered on the target's board.
         roll: the roll's modifiers, fixed, so a rule can roll again with the same ones.
-    """
-
-    modifiers: AttackModifiers
-    defense: DefenseModifiers
-    roll: base.lib.dice.RollModifiers
-
-
-@dataclasses.dataclass(frozen=True)
-class Attack(base.lib.events.Event):
-    """An attack's outcome, settled once: by the die (a critical hit or a 1), or from the
-    adjudication.
-    On the target's board. After it, the attacker deals the damage or publishes Miss.
-
-    Fields:
-        modifiers: the attack's modifiers, as gathered on the attacker's board.
-        defense: the defense's modifiers, as gathered on the target's board.
-        roll: the roll's modifiers, fixed.
-        die: the d20 as it came up.
-        hits: whether it hit.
-        critical: whether it was a critical hit.
+        die: the d20 the outcome was settled from.
+        outcome: how the roll came out.
+        rerolls: the rules that make the attacker roll again.
+        downgrades: the rules that make a critical hit a plain one.
     """
 
     modifiers: AttackModifiers
     defense: DefenseModifiers
     roll: base.lib.dice.RollModifiers
     die: int
-    hits: bool
-    critical: bool
+    outcome: HitOutcome
+    rerolls: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
+    downgrades: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
+
+    def is_rerolled(self) -> bool:
+        """True if a rule makes the attacker roll again."""
+        return bool(self.rerolls)
+
+    def is_hit(self) -> bool:
+        """True if the roll hit, critically or not."""
+        return self.outcome is not HitOutcome.MISS
+
+    def is_critical(self) -> bool:
+        """True if the roll was a critical hit and no rule made it a plain one."""
+        return self.outcome is HitOutcome.CRITICAL_HIT and not self.downgrades
+
+
+@dataclasses.dataclass(frozen=True)
+class Fumble(base.lib.events.Event):
+    """The attack's d20 came up 1. On the attacker's board, before the Miss. The attack misses
+    with no adjudication. By the book nothing more happens; a campaign with critical fumbles
+    listens here.
+
+    Fields:
+        potential_hit: the roll's outcome, a miss, which holds its modifiers so a rule can roll
+            again with the same ones.
+    """
+
+    potential_hit: PotentialHit
 
 
 @dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
-    """An attack missed. On the attacker's board, then the target's: the attacker's rules (a
-    campaign's fumble) and the target's (Riposte) both respond here, each checking whose side its
-    owner is on. A hit has no event of its own: rules that care hear its damage, whose cause is
-    the attack."""
+    """An attack missed. On the attacker's board, then the target's: the attacker's rules and the
+    target's (Riposte) both respond here, each checking whose side its owner is on. A hit has no
+    event of its own beyond PotentialHit: rules that care about its damage hear the damage, whose
+    cause is the PotentialHit.
 
-    attack: Attack
+    Fields:
+        potential_hit: the roll's outcome, a miss.
+    """
+
+    potential_hit: PotentialHit
 
 
 @dataclasses.dataclass(frozen=True)

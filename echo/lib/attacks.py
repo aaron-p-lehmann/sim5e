@@ -1,7 +1,7 @@
 """Echo House's attack rules (echo/docs/design/house_rules.md, "Attacks"): critical hits and
 critical fumbles are both confirmed by a second attack roll. The rules listen to base's attack
-events, so base needs no hooks of its own for them: each unit in an Echo House fight gets both
-subscriptions."""
+events (PotentialHit, Fumble), so base needs no hooks of its own for them: each unit in an Echo
+House fight gets both subscriptions."""
 
 import dataclasses
 
@@ -45,15 +45,22 @@ class FumbleConfirmed(base.lib.events.Event):
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class ConfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A die in the critical range is a critical hit only if a second roll also hits; otherwise
-    it's a plain hit. Listens on its owner's board, where the owner's critical hits are said."""
+    it's a plain hit. Listens on its owner's board, where the owner's hits are said first, before
+    the target's rules (Silvery Barbs) hear them."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.CriticalHit, self.critical_hit)
+        self.listen(self.owner.board, base.lib.event_kinds.PotentialHit, self.potential_hit)
 
-    def critical_hit(self, event: base.lib.event_kinds.CriticalHit) -> bool:
-        """Roll to confirm, and say it isn't a critical hit if that misses. Goes on listening."""
-        if not is_confirming_hit(self.owner, event.defense, event.roll):
-            event.unconfirmed.append(self)
+    def potential_hit(self, event: base.lib.event_kinds.PotentialHit) -> bool:
+        """Roll to confirm the owner's own critical hit, and make it a plain hit if that misses.
+        Goes on listening."""
+        critical = event.outcome is base.lib.event_kinds.HitOutcome.CRITICAL_HIT
+        if (
+            event.modifiers.attacker is self.owner
+            and critical
+            and not is_confirming_hit(self.owner, event.defense, event.roll)
+        ):
+            event.downgrades.append(self)
         return True
 
 
@@ -67,6 +74,7 @@ class ConfirmsFumbles(base.lib.events.Subscription[base.lib.unit.Unit]):
 
     def fumble(self, event: base.lib.event_kinds.Fumble) -> bool:
         """Roll to confirm, and publish FumbleConfirmed if that misses too. Goes on listening."""
-        if not is_confirming_hit(self.owner, event.defense, event.roll):
+        missed = event.potential_hit
+        if not is_confirming_hit(self.owner, missed.defense, missed.roll):
             self.owner.board.publish(FumbleConfirmed(event))
         return True

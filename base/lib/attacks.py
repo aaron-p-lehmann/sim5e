@@ -24,8 +24,8 @@ class AttackRules:
 
     Simple settings are fields, which a campaign's data file sets (Echo House's defender wins
     ties, so its hit_margin is 1). A rule that needs more than a setting, such as rolling again to
-    confirm a critical hit, is a subscription that listens to the attack's events (CriticalHit,
-    Miss) instead.
+    confirm a critical hit, is a subscription that listens to the attack's events (PotentialHit,
+    Fumble, Miss) instead.
 
     Fields:
         hit_margin: the lowest margin (the attack's total minus the armor class with its

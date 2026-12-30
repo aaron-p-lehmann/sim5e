@@ -1,11 +1,13 @@
 """Tests of base/lib/dice.py, and of the scripted dice in base/test/building.py that the other
 tests roll."""
 
+import dataclasses
 import random
 
 import pytest
 
 import base.lib.dice
+import base.lib.events
 import base.test.building
 
 pytestmark = [pytest.mark.dice]
@@ -25,6 +27,15 @@ def test_scripted_dice_refuse_a_roll_they_cannot_give(rolls: tuple[int, ...], me
         base.test.building.ScriptedDice(rolls).roll(8)
 
 
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class GivesAdvantageOrDisadvantage(base.lib.events.Subscription[base.lib.events.Subscriber]):
+    """A source of advantage or disadvantage that listens for nothing, so a test can build
+    RollModifiers by hand."""
+
+    def start(self) -> None:
+        """Nothing to listen for."""
+
+
 @pytest.mark.parametrize(
     ("advantage", "disadvantage", "rolls", "expected"),
     [
@@ -38,6 +49,10 @@ def test_roll_d20_takes_the_die_that_advantage_and_disadvantage_call_for(
     advantage: bool, disadvantage: bool, rolls: tuple[int, ...], expected: int
 ) -> None:
     """Every die rolled is used up, and the right one is kept."""
+    source = GivesAdvantageOrDisadvantage(base.lib.events.Subscriber())
+    roll = base.lib.dice.RollModifiers(
+        (), (source,) if advantage else (), (source,) if disadvantage else ()
+    )
     dice = base.test.building.ScriptedDice(rolls)
-    assert dice.roll_d20(advantage, disadvantage) == expected
+    assert roll.roll_d20(dice) == expected
     assert next(dice.remaining, None) is None

@@ -17,46 +17,45 @@ BOOK_RULES = base.lib.attacks.AttackRules(
     hit_margin=0, critical_from=20
 )
 
-# What a hit publishes, in order: the attack's modifiers on the attacker's board and the
-# defense's on the target's, its adjudication on the attacker's board and then the target's, its
-# outcome, then the damage's two events
-HIT_EVENTS = [
+# The attack's events before its outcome: the attack's modifiers on the attacker's board and the
+# defense's on the target's, then its dice on the attacker's board and the chosen die on the
+# target's
+ROLL_EVENTS = [
     "AttackModifiers",
     "DefenseModifiers",
+    "AttackCheckOrSave",
+    "AttackCheckOrSave",
+]
+# What a hit publishes, in order: the roll's events, its adjudication on the attacker's board and
+# then the target's, the PotentialHit on both, then the damage's two events
+HIT_EVENTS = ROLL_EVENTS + [
     "AttackAdjudication",
     "AttackAdjudication",
-    "Attack",
+    "PotentialHit",
+    "PotentialHit",
     "DamageModifiers",
     "Damage",
 ]
-# What a miss publishes, in order: the same attack events, then the Miss on the attacker's board
-# and then the target's
-MISS_EVENTS = [
-    "AttackModifiers",
-    "DefenseModifiers",
+# What a miss publishes, in order: the roll's events, its adjudication, then the Miss on the
+# attacker's board and then the target's
+MISS_EVENTS = ROLL_EVENTS + [
     "AttackAdjudication",
     "AttackAdjudication",
-    "Attack",
     "Miss",
     "Miss",
 ]
-# What a natural 1 publishes, in order: the attack's modifiers, the fumble on the attacker's board
-# in place of the adjudication, the outcome, then the Miss on both boards
-NATURAL_ONE_EVENTS = [
-    "AttackModifiers",
-    "DefenseModifiers",
+# What a natural 1 publishes, in order: the roll's events, the fumble on the attacker's board in
+# place of the adjudication, then the Miss on both boards
+NATURAL_ONE_EVENTS = ROLL_EVENTS + [
     "Fumble",
-    "Attack",
     "Miss",
     "Miss",
 ]
-# What a critical hit publishes, in order: the attack's modifiers, the critical hit on the
-# attacker's board in place of the adjudication, the outcome, then the damage's two events
-CRITICAL_HIT_EVENTS = [
-    "AttackModifiers",
-    "DefenseModifiers",
-    "CriticalHit",
-    "Attack",
+# What a critical hit publishes, in order: the roll's events, the PotentialHit on both boards with
+# no adjudication, then the damage's two events
+CRITICAL_HIT_EVENTS = ROLL_EVENTS + [
+    "PotentialHit",
+    "PotentialHit",
     "DamageModifiers",
     "Damage",
 ]

@@ -75,5 +75,5 @@ def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     confirmed = ["FumbleConfirmed"] if fumble else []
     events = base.test.building.NATURAL_ONE_EVENTS
-    assert log.kind_names() == events[:3] + confirmed + events[3:]
+    assert log.kind_names() == events[:5] + confirmed + events[5:]
     assert target.hit_points.current == 20

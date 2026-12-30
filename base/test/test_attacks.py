@@ -1,5 +1,5 @@
 """Tests of base/lib/attacks.py's rules, and of a unit's attacks and saving throws through their
-events: modifiers, adjudication, outcome."""
+events: modifiers, dice, adjudication, outcome."""
 
 import collections.abc
 import dataclasses
@@ -63,27 +63,128 @@ def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class UnconfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A rule like a campaign's confirming roll that never confirms: its owner's critical hits
-    are plain hits."""
+class MakesCriticalHitsAgainstItPlain(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like adamantine armor: a critical hit against its owner is a plain hit."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.CriticalHit, self.critical_hit)
+        self.listen(self.owner.board, base.lib.event_kinds.PotentialHit, self.potential_hit)
 
-    def critical_hit(self, event: base.lib.event_kinds.CriticalHit) -> bool:
-        """Say the critical hit isn't one, and go on listening."""
-        event.unconfirmed.append(self)
+    def potential_hit(self, event: base.lib.event_kinds.PotentialHit) -> bool:
+        """Make a critical hit against the owner a plain one, and go on listening."""
+        if event.modifiers.target is self.owner:
+            event.downgrades.append(self)
         return True
 
 
-def test_an_unconfirmed_critical_hit_is_a_plain_hit() -> None:
+def test_a_critical_hit_a_rule_makes_plain_is_a_plain_hit() -> None:
     """The 20 still hits with no adjudication, and the d8 is rolled once: 6 + 3."""
     fight, log = base.test.building.new_fight((20, 6))
     attacker, target = fight.initiative
-    attacker.add_subscription(UnconfirmsCriticalHits(attacker))
+    target.add_subscription(MakesCriticalHitsAgainstItPlain(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.CRITICAL_HIT_EVENTS
     assert target.hit_points.current == 20 - 9
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class TakesTheHighestOfAnotherDie(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Lucky on its owner's own roll: it rolls another d20 and makes every die the
+    highest of them all, so the one chosen is that one, with disadvantage or without."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.AttackCheckOrSave, self.dice_rolled)
+
+    def dice_rolled(self, event: base.lib.event_kinds.AttackCheckOrSave) -> bool:
+        """Change the owner's own dice, and go on listening."""
+        if event.roller is self.owner:
+            highest = max(event.dice + [self.owner.dice.roll(20)])
+            event.dice[:] = [highest] * len(event.dice)
+        return True
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class TakesTheLowestOfAnotherDie(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Lucky when its owner is attacked: it rolls another d20, and the attack uses
+    the lower of it and the attacker's die."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.AttackCheckOrSave, self.dice_rolled)
+
+    def dice_rolled(self, event: base.lib.event_kinds.AttackCheckOrSave) -> bool:
+        """Change the die of an attack against the owner, and go on listening."""
+        if event.roller is not self.owner:
+            event.dice[:] = [min(event.dice + [self.owner.dice.roll(20)])]
+        return True
+
+
+def test_the_attackers_rule_can_change_its_dice_before_it_chooses() -> None:
+    """With disadvantage the attacker rolls 3 and 4, and the rule's 12 makes both 12: 12 + 5 = 17
+    hits armor class 15 for 6 + 3."""
+    fight, log = base.test.building.new_fight((3, 4, 12, 6))
+    attacker, target = fight.initiative
+    target.add_subscription(GivesDisadvantageWhenAttacked(target))
+    attacker.add_subscription(TakesTheHighestOfAnotherDie(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.HIT_EVENTS
+    assert target.hit_points.current == 20 - 9
+
+
+def test_the_targets_rule_can_change_the_chosen_die() -> None:
+    """The attacker's 12 would hit, but the target's rule rolls 4, and 4 + 5 = 9 misses."""
+    fight, log = base.test.building.new_fight((12,), (4,))
+    attacker, target = fight.initiative
+    target.add_subscription(TakesTheLowestOfAnotherDie(target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    adjudication = log.publications()[4].event
+    assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
+    assert adjudication.die == 4
+    assert log.kind_names() == base.test.building.MISS_EVENTS
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class AsksForARerollOnce(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Silvery Barbs, used once: when an attack against its owner hits, the attacker
+    rolls again and uses the lower die. It stops listening once used."""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.PotentialHit, self.potential_hit)
+
+    def potential_hit(self, event: base.lib.event_kinds.PotentialHit) -> bool:
+        """Ask for a reroll of a hit against the owner. Goes on listening until it has."""
+        used = event.modifiers.target is self.owner
+        if used:
+            event.rerolls.append(self)
+        return not used
+
+
+# What the reroll publishes after the first hit's PotentialHit: its own adjudication, then a miss
+REROLL_MISS_EVENTS = base.test.building.MISS_EVENTS[4:]
+# Or its own adjudication, then a hit and its damage
+REROLL_HIT_EVENTS = base.test.building.HIT_EVENTS[4:]
+
+
+@pytest.mark.parametrize(
+    ("attacker_rolls", "reroll_events", "hit_points"),
+    [
+        # The reroll's 4 is lower: 4 + 5 = 9 misses
+        ((12, 4), REROLL_MISS_EVENTS, 20),
+        # The 12 is lower than the reroll's 18, so it hits again, for 6 + 3
+        ((12, 18, 6), REROLL_HIT_EVENTS, 20 - 9),
+    ],
+)
+def test_a_reroll_settles_the_attack_again_from_the_lower_die(
+    attacker_rolls: tuple[int, ...], reroll_events: list[str], hit_points: int
+) -> None:
+    """The first 12 + 5 = 17 hits armor class 15, and the target's rule asks for a reroll. The
+    attacker rolls one d20 and settles the attack again from the lower die, with the same
+    modifiers and no new dice events."""
+    fight, log = base.test.building.new_fight(attacker_rolls)
+    attacker, target = fight.initiative
+    target.add_subscription(AsksForARerollOnce(target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    first_hit = base.test.building.HIT_EVENTS[:8]
+    assert log.kind_names() == first_hit + reroll_events
+    assert target.hit_points.current == hit_points
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -133,7 +234,7 @@ def test_a_rule_rolls_its_own_die_into_the_bonus_before_the_roll() -> None:
     attacker, target = fight.initiative
     attacker.add_subscription(AddsARolledDieBeforeTheRoll(attacker))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    adjudication = log.publications()[2].event
+    adjudication = log.publications()[4].event
     assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
     assert (adjudication.die, adjudication.roll.bonus()) == (7, 8)
     assert target.hit_points.current == 20 - 9
@@ -178,7 +279,7 @@ def test_the_defenses_bonus_before_the_roll_starts_the_adjudications_armor_class
     attacker, target = fight.initiative
     target.add_subscription(GivesCover(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    adjudication = log.publications()[2].event
+    adjudication = log.publications()[4].event
     assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
     assert (adjudication.armor_class, adjudication.margin()) == (17, -1)
     assert log.kind_names() == base.test.building.MISS_EVENTS
@@ -192,7 +293,7 @@ def test_the_targets_rules_can_give_disadvantage_before_the_roll() -> None:
     dodging = GivesDisadvantageWhenAttacked(target)
     target.add_subscription(dodging)
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    adjudication = log.publications()[2].event
+    adjudication = log.publications()[4].event
     assert isinstance(adjudication, base.lib.event_kinds.AttackAdjudication)
     assert adjudication.roll.disadvantage == (dodging,)
     assert log.kind_names() == base.test.building.MISS_EVENTS
@@ -244,17 +345,17 @@ def test_the_targets_rules_see_the_die_the_attacker_added() -> None:
 
 
 def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
-    """The armor class is raised during the adjudication, so the one Attack published is the
+    """The armor class is raised during the adjudication, so the one outcome published is the
     miss against armor class 20."""
     fight, log = base.test.building.new_fight((12,))
     attacker, target = fight.initiative
     target.add_subscription(RaisesArmorClassAgainstAHit(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names() == base.test.building.MISS_EVENTS
-    attack = log.publications()[4].event
-    assert isinstance(attack, base.lib.event_kinds.Attack)
+    miss = log.publications()[-1].event
+    assert isinstance(miss, base.lib.event_kinds.Miss)
     # 12 + 5 = 17 against armor class 15 + 5 = 20
-    assert not attack.hits
+    assert miss.potential_hit.outcome is base.lib.event_kinds.HitOutcome.MISS
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -331,7 +432,8 @@ class HalvesTheWholeHit(base.lib.events.Subscription[base.lib.unit.Unit]):
 
     def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
         """Halve an attack's damage to the owner, and go on listening."""
-        if isinstance(event.cause, base.lib.event_kinds.Attack) and event.target is self.owner:
+        is_attack = isinstance(event.cause, base.lib.event_kinds.PotentialHit)
+        if is_attack and event.target is self.owner:
             event.whole_hit_changes.append(base.lib.damage.Multiply("halved", 0.5))
         return True
 
@@ -394,10 +496,10 @@ def event_values(event: base.lib.events.Event) -> str:
                 f"die {event.die}, bonus {event.roll.bonus()}, added {event.added}, armor class "
                 f"{event.armor_class}, armor class bonuses {event.armor_class_bonuses}"
             )
-        case base.lib.event_kinds.Attack():
-            result = (
-                f"die {event.die}, hits {event.hits}, critical {event.critical}"
-            )
+        case base.lib.event_kinds.AttackCheckOrSave():
+            result = f"{event.roller.stats.name} rolls {event.dice}"
+        case base.lib.event_kinds.PotentialHit():
+            result = f"die {event.die}, {event.outcome.name}, critical {event.is_critical()}"
         case base.lib.event_kinds.DamageModifiers():
             parts = ", ".join(
                 f"{part.dice_count}d{part.dice_sides} + {part.flat} {part.damage_type}"
@@ -423,9 +525,12 @@ def event_values(event: base.lib.events.Event) -> str:
 RAPIER_HIT_ENTRIES: list[Entry] = [
     ("Publication", "unit:rogue-1", 1, "", "AttackModifiers"),
     ("Publication", "unit:target-1", 1, "", "DefenseModifiers"),
+    ("Publication", "unit:rogue-1", 1, "", "AttackCheckOrSave"),
+    ("Publication", "unit:target-1", 1, "", "AttackCheckOrSave"),
     ("Publication", "unit:rogue-1", 1, "", "AttackAdjudication"),
     ("Publication", "unit:target-1", 1, "", "AttackAdjudication"),
-    ("Publication", "unit:target-1", 1, "", "Attack"),
+    ("Publication", "unit:rogue-1", 1, "", "PotentialHit"),
+    ("Publication", "unit:target-1", 1, "", "PotentialHit"),
     ("Publication", "unit:target-1", 1, "", "DamageModifiers"),
     ("Hearing", "unit:target-1", 1, "AddsSneakAttack", "DamageModifiers, goes on"),
 ]
@@ -435,9 +540,12 @@ RAPIER_HIT_ENTRIES: list[Entry] = [
 RAPIER_HIT_VALUES = [
     "rogue attacks target with flame tongue rapier: bonus 5, advantage [], disadvantage []",
     "defense: armor class bonuses []",
+    "rogue rolls [12]",
+    "rogue rolls [12]",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
     "die 12, bonus 5, added [], armor class 15, armor class bonuses []",
-    "die 12, hits True, critical False",
+    "die 12, HIT, critical False",
+    "die 12, HIT, critical False",
 ]
 
 
@@ -455,7 +563,7 @@ def test_a_flame_tongue_rapier_with_sneak_attack_publishes_each_type_and_the_tot
     assert values == RAPIER_HIT_VALUES + [
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
-        "rogue to target, caused by Attack: 17 piercing, 7 fire; total 24",
+        "rogue to target, caused by PotentialHit: 17 piercing, 7 fire; total 24",
     ]
 
 
@@ -477,7 +585,7 @@ def test_resistance_halves_one_type_and_a_whole_hit_rule_the_sum() -> None:
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
         "whole hit changes ['halved']",
-        "rogue to target, caused by Attack: 17 piercing, 7/2 fire; total 10",
+        "rogue to target, caused by PotentialHit: 17 piercing, 7/2 fire; total 10",
     ]
 
 
@@ -516,17 +624,28 @@ class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
         return True
 
 
-def test_a_saving_throw_goes_through_modifiers_adjudication_and_outcome() -> None:
+def test_a_saving_throw_goes_through_modifiers_dice_adjudication_and_outcome() -> None:
     """9 + 2 = 11 fails dc 12."""
     fight, log = base.test.building.new_fight((), (9,))
     _, target = fight.initiative
     saving_throw = target.saving_throw("dexterity", 12)
     assert log.kind_names() == [
         "SavingThrowModifiers",
+        "AttackCheckOrSave",
         "SavingThrowAdjudication",
         "SavingThrow",
     ]
     assert not saving_throw.is_success()
+
+
+def test_a_rule_can_change_a_saving_throws_dice() -> None:
+    """The rule rolls 15 after the 9, and 15 + 2 = 17 succeeds against dc 12."""
+    fight, _ = base.test.building.new_fight((), (9, 15))
+    _, target = fight.initiative
+    target.add_subscription(TakesTheHighestOfAnotherDie(target))
+    saving_throw = target.saving_throw("dexterity", 12)
+    assert saving_throw.total == 17
+    assert saving_throw.is_success()
 
 
 def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
