@@ -271,7 +271,7 @@ class TimePasses(base.lib.events.Event):
 @dataclasses.dataclass(frozen=True)
 class Dawn(base.lib.events.Event):
     """A new day starts. Published by the Clock, on its board, at the time of day its dawn is set
-    to. Uses that come back "at dawn" (Lucky's luck points, many magic items) recover here.
+    to. Uses that come back "at dawn" (many magic items) recover here.
 
     Fields:
         now: the time it is, in seconds since the clock's start.

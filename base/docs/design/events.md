@@ -397,7 +397,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   the spell has ended first. Character actions slot in between. Effects that last rounds still count
   turns.
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
-  magic items, Lucky's luck points) recover. Many things listen for it, all on the clock's board.
+  magic items) recover. Many things listen for it, all on the clock's board.
 - Built so far (base/lib/clock.py): the Clock and its board, moving time on in order with
   `time_passes`, `dawn` and `unexpected_event_check`, dawn first when both fall at once. A check
   comes each short rest's length; when the characters say they want to rest, the rest has one come
