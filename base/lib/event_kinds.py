@@ -253,3 +253,28 @@ class ConcentrationEnd(base.lib.events.Event):
     caster: base.lib.unit.Unit
     spell: str
     reason: str
+
+
+@dataclasses.dataclass(frozen=True)
+class TimePasses(base.lib.events.Event):
+    """Time moved on. Published by the Clock, on its board.
+
+    Fields:
+        seconds: how long passed.
+        now: the time it is now, in seconds since the clock's start.
+    """
+
+    seconds: int
+    now: int
+
+
+@dataclasses.dataclass(frozen=True)
+class Dawn(base.lib.events.Event):
+    """A new day starts. Published by the Clock, on its board, at the time of day its dawn is set
+    to. Uses that come back "at dawn" (Lucky's luck points, many magic items) recover here.
+
+    Fields:
+        now: the time it is, in seconds since the clock's start.
+    """
+
+    now: int
