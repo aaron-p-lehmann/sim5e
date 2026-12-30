@@ -63,10 +63,12 @@ class Unit(base.lib.events.Subscriber):
         to_hit_attack: base.lib.attacks.ToHitAttack,
     ) -> None:
         """Attack target with to_hit_attack: gather the attack's modifiers on this unit's board
-        and the defense's on the target's, and roll. A die in the critical range is a critical hit
-        unless a rule hearing CriticalHit says otherwise; any other die is adjudicated on this
-        unit's board and then the target's. Then publish the outcome once, and deal the damage or
-        publish the miss.
+        and the defense's on the target's, and roll. A die in the critical range publishes
+        CriticalHit on this unit's board and hits, critically unless a rule hearing it says
+        otherwise; a 1 publishes Fumble on this unit's board and misses. Neither is adjudicated:
+        nothing can change a hit or miss by the die. Any other die is adjudicated on this unit's
+        board and then the target's. Then publish the outcome once, and deal the damage or publish
+        the miss.
 
         Arguments:
             fight: where the attack happens. Its rules settle the hit.
@@ -81,8 +83,13 @@ class Unit(base.lib.events.Subscriber):
         modifiers = defense.attack
         roll = base.lib.dice.RollModifiers.gathered(modifiers.roll)
         die = roll.roll_d20(self.dice)
-        if fight.rules.is_critical_die(die) and self.is_confirmed_critical(defense, roll, die):
-            critical, hits = True, True
+        if fight.rules.is_critical_die(die):
+            critical_hit = base.lib.event_kinds.CriticalHit(modifiers, defense, roll, die, [])
+            self.board.publish(critical_hit)
+            critical, hits = critical_hit.is_confirmed(), True
+        elif die == 1:
+            self.board.publish(base.lib.event_kinds.Fumble(modifiers, defense, roll))
+            critical, hits = False, False
         else:
             critical, hits = False, self.adjudicate(defense, roll, die)
         attack = base.lib.event_kinds.Attack(modifiers, defense, roll, die, hits, critical)
@@ -117,24 +124,6 @@ class Unit(base.lib.events.Subscriber):
         defense = base.lib.event_kinds.DefenseModifiers(modifiers, [])
         target.board.publish(defense)
         return defense
-
-    def is_confirmed_critical(
-        self,
-        defense: base.lib.event_kinds.DefenseModifiers,
-        roll: base.lib.dice.RollModifiers,
-        die: int,
-    ) -> bool:
-        """Say on this unit's board that the die is in the critical range, and return whether it
-        stands as a critical hit: true unless a rule hearing it says otherwise.
-
-        Arguments:
-            defense: the defense's modifiers, which hold the attack's.
-            roll: the roll's modifiers, fixed, so a rule can roll again with the same ones.
-            die: the d20 as it came up.
-        """
-        critical_hit = base.lib.event_kinds.CriticalHit(defense.attack, defense, roll, die, [])
-        self.board.publish(critical_hit)
-        return critical_hit.is_confirmed()
 
     def adjudicate(
         self,

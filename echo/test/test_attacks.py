@@ -52,14 +52,11 @@ def test_a_confirmed_natural_20_is_a_critical_hit() -> None:
 
 
 def test_an_unconfirmed_natural_20_is_a_plain_hit() -> None:
-    """The confirming 10 + 5 = 15 ties, and the defender wins, so the 20 is adjudicated as a
-    plain hit: 6 + 3."""
+    """The confirming 10 + 5 = 15 ties, and the defender wins, so the 20 is a plain hit: 6 + 3."""
     fight, log = new_fight((20, 10, 6))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == ["AttackModifiers", "DefenseModifiers", "CriticalHit"] + (
-        base.test.building.HIT_EVENTS[2:]
-    )
+    assert log.kind_names() == base.test.building.CRITICAL_HIT_EVENTS
     assert target.hit_points.current == 20 - 9
 
 
@@ -71,11 +68,12 @@ def test_an_unconfirmed_natural_20_is_a_plain_hit() -> None:
 def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
     attacker_rolls: tuple[int, ...], fumble: bool
 ) -> None:
-    """The 1 misses either way. A fumble is said on the attacker's board as it hears its Miss,
-    before the target's board hears it."""
+    """The 1 misses either way. A confirmed fumble is said on the attacker's board as it hears
+    the Fumble."""
     fight, log = new_fight(attacker_rolls)
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    fumbles = ["Fumble"] if fumble else []
-    assert log.kind_names() == base.test.building.MISS_EVENTS[:-1] + fumbles + ["Miss"]
+    confirmed = ["FumbleConfirmed"] if fumble else []
+    events = base.test.building.NATURAL_ONE_EVENTS
+    assert log.kind_names() == events[:3] + confirmed + events[3:]
     assert target.hit_points.current == 20

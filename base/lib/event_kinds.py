@@ -92,11 +92,10 @@ class AttackAdjudication(base.lib.events.Event):
 
 @dataclasses.dataclass(frozen=True)
 class CriticalHit(base.lib.events.Event):
-    """The attack's d20 came up in the critical range, before any adjudication. On the attacker's
-    board. A rule that says this one isn't a critical hit after all, such as a campaign's
-    confirming roll, puts itself in unconfirmed; the attack then goes on through the adjudication
-    as a plain hit. Rules that add to a critical hit (Savage Attacks, Brutal Critical) listen here
-    too.
+    """The attack's d20 came up in the critical range. On the attacker's board. The attack hits
+    with no adjudication. A rule that says this one isn't a critical hit after all, such as a
+    campaign's confirming roll, puts itself in unconfirmed, and the damage is a plain hit's. Rules
+    that add to a critical hit (Savage Attacks, Brutal Critical) listen here too.
 
     Fields:
         modifiers: the attack's modifiers, as gathered on the attacker's board.
@@ -118,8 +117,25 @@ class CriticalHit(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
+class Fumble(base.lib.events.Event):
+    """The attack's d20 came up 1. On the attacker's board. The attack misses with no
+    adjudication. By the book nothing more happens; a campaign with critical fumbles listens here.
+
+    Fields:
+        modifiers: the attack's modifiers, as gathered on the attacker's board.
+        defense: the defense's modifiers, as gathered on the target's board.
+        roll: the roll's modifiers, fixed, so a rule can roll again with the same ones.
+    """
+
+    modifiers: AttackModifiers
+    defense: DefenseModifiers
+    roll: base.lib.dice.RollModifiers
+
+
+@dataclasses.dataclass(frozen=True)
 class Attack(base.lib.events.Event):
-    """An attack's outcome, settled once: by a confirmed critical hit, or from the adjudication.
+    """An attack's outcome, settled once: by the die (a critical hit or a 1), or from the
+    adjudication.
     On the target's board. After it, the attacker deals the damage or publishes Miss.
 
     Fields:

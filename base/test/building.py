@@ -40,6 +40,16 @@ MISS_EVENTS = [
     "Miss",
     "Miss",
 ]
+# What a natural 1 publishes, in order: the attack's modifiers, the fumble on the attacker's board
+# in place of the adjudication, the outcome, then the Miss on both boards
+NATURAL_ONE_EVENTS = [
+    "AttackModifiers",
+    "DefenseModifiers",
+    "Fumble",
+    "Attack",
+    "Miss",
+    "Miss",
+]
 # What a critical hit publishes, in order: the attack's modifiers, the critical hit on the
 # attacker's board in place of the adjudication, the outcome, then the damage's two events
 CRITICAL_HIT_EVENTS = [

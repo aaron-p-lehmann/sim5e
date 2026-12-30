@@ -31,15 +31,15 @@ def is_confirming_hit(
 
 
 @dataclasses.dataclass(frozen=True)
-class Fumble(base.lib.events.Event):
-    """An attack's natural 1 was confirmed as a critical fumble. On the attacker's board, where
-    the result (dropping the weapon or focus) will listen.
+class FumbleConfirmed(base.lib.events.Event):
+    """A natural 1 was confirmed as a critical fumble. On the attacker's board, where the result
+    (dropping the weapon or focus) will listen.
 
     Fields:
-        attack: the attack that fumbled.
+        fumble: the natural 1 that was confirmed.
     """
 
-    attack: base.lib.event_kinds.Attack
+    fumble: base.lib.event_kinds.Fumble
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -60,19 +60,13 @@ class ConfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class ConfirmsFumbles(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A natural 1, which always misses, is a critical fumble only if a second roll misses too.
-    Listens on its owner's board for misses, which the attacker's board hears first."""
+    Listens on its owner's board, where the owner's natural 1s are said."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.Miss, self.miss)
+        self.listen(self.owner.board, base.lib.event_kinds.Fumble, self.fumble)
 
-    def miss(self, event: base.lib.event_kinds.Miss) -> bool:
-        """On the owner's own natural 1, roll to confirm, and publish Fumble if that misses too.
-        Goes on listening."""
-        attack = event.attack
-        if (
-            attack.modifiers.attacker is self.owner
-            and attack.die == 1
-            and not is_confirming_hit(self.owner, attack.defense, attack.roll)
-        ):
-            self.owner.board.publish(Fumble(attack))
+    def fumble(self, event: base.lib.event_kinds.Fumble) -> bool:
+        """Roll to confirm, and publish FumbleConfirmed if that misses too. Goes on listening."""
+        if not is_confirming_hit(self.owner, event.defense, event.roll):
+            self.owner.board.publish(FumbleConfirmed(event))
         return True

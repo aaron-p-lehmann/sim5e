@@ -46,11 +46,11 @@ def test_a_miss_deals_no_damage() -> None:
 
 
 def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
-    """A 1 misses whatever the margin, and the book has no critical fumbles."""
+    """A 1 publishes Fumble and misses with no adjudication, and the book does nothing more."""
     fight, log = base.test.building.new_fight((1,))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == base.test.building.MISS_EVENTS
+    assert log.kind_names() == base.test.building.NATURAL_ONE_EVENTS
 
 
 def test_a_critical_hit_rolls_the_damage_dice_twice() -> None:
@@ -76,15 +76,13 @@ class UnconfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
         return True
 
 
-def test_an_unconfirmed_critical_hit_is_adjudicated_as_a_plain_hit() -> None:
-    """The 20 still hits, through the adjudication, and the d8 is rolled once: 6 + 3."""
+def test_an_unconfirmed_critical_hit_is_a_plain_hit() -> None:
+    """The 20 still hits with no adjudication, and the d8 is rolled once: 6 + 3."""
     fight, log = base.test.building.new_fight((20, 6))
     attacker, target = fight.initiative
     attacker.add_subscription(UnconfirmsCriticalHits(attacker))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
-    assert log.kind_names() == ["AttackModifiers", "DefenseModifiers", "CriticalHit"] + (
-        base.test.building.HIT_EVENTS[2:]
-    )
+    assert log.kind_names() == base.test.building.CRITICAL_HIT_EVENTS
     assert target.hit_points.current == 20 - 9
 
 
