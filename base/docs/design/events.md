@@ -390,7 +390,7 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 
 - `time_passes`: how long, and the time now. In a fight the clock moves 6 seconds for each round, so
   there's one source of time across fights. Between fights the Clock keeps a list of what's due and
-  when: watches, dawn, and each effect with a duration, which tells the Clock when it ends (Mage
+  when: checks for the unexpected, dawn, and each effect with a duration, which tells the Clock when it ends (Mage
   Armor's 8 hours). When the app moves time on ("travel to town", "until sundown"), the Clock jumps
   from one due time to the next, so things happen in time order and nothing hears about time unless
   something of its own is due: if a spell runs out at minute 40 and something turns up at minute 50,
@@ -399,10 +399,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items, Lucky's luck points) recover. Many things listen for it, all on the clock's board.
 - Built so far (base/lib/clock.py): the Clock and its board, moving time on in order with
-  `time_passes`, `dawn` and `watch`, dawn first when both fall at once. A watch starts when the
-  last ends; when the characters say they want to rest, the rest starts a watch of its own length,
-  so its watches line up with it. A round is 6 seconds, though no fight moves the clock yet.
-  Effects' durations and rests come later.
+  `time_passes`, `dawn` and `unexpected_event_check`, dawn first when both fall at once. A check
+  comes each short rest's length; when the characters say they want to rest, the rest has one come
+  at its start, so the checks line up with it. A round is 6 seconds, though no fight moves the
+  clock yet. Effects' durations and rests come later.
 - Resting is an effect on the unit, started by `effect_start` like any other. When a group rests,
   the app asks each unit to rest and tells it whether it's on watch; there's no Party object. The
   effect counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long),
@@ -410,15 +410,17 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   casting spells or the like; a campaign can be stricter), and then publishes `short_rest` or
   `long_rest`. Both the lengths and what interrupts a rest are data-file settings, since tables
   house rule them.
-- `watch`: the start of a watch, and its length. Watches run all the time, day and night, and are
-  always on the Clock's list; what changes is who listens. During a rest, the rest is split into
-  equal watches, one for each character taking a watch, so a watch is the rest's length divided by
-  that count; the count comes from a data file or is set when the party rests. Outside a rest, a
-  watch is a short rest's length, set in data files. Each Unit knows whether it's on watch, so the
-  event names no one. The Room the party is in rolls on the table of unexpected events for its area,
-  which its data file names (rooms in one area can share a table). A unit with its own chance of
-  turning up, such as one hunting the party, rolls that chance. The units on watch keep watch.
-  During the day the listener may be only the DM, through the app's controller.
+- `unexpected_event_check`: time to roll for something unexpected, once each short rest's length
+  (an hour by the book, set in data files). Checks run all the time, day and night, and are always
+  on the Clock's list; what changes is who listens. A watch has no event of its own: it's a
+  stretch of checks, and a rest hands them out to the characters on watch. During a rest, the rest
+  is split into equal watches, one for each character taking a watch; the count comes from a data
+  file or is set when the party rests, and a campaign can fix a watch's length instead. Each Unit
+  knows whether it's on watch, so the event names no one. The Room the party is in rolls on the
+  table of unexpected events for its area, which its data file names (rooms in one area can share
+  a table). A unit with its own chance of turning up, such as one hunting the party, rolls that
+  chance. The units on watch keep watch. During the day the listener may be only the DM, through
+  the app's controller.
 - `unexpected_event`: published by the Room or unit that decided something happens, with what it is
   and where: in a dungeon, a monster stumbling on the party; in town, a pickpocket or a vendor who
   won't let go. The units on watch pick it up (and may spot it in time); a fight can start, which

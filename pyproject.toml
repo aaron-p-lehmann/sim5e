@@ -80,7 +80,7 @@ markers = [
     "attacks: base/lib/attacks.py and a unit's attacks and saving throws through their events",
     "units: base/lib/unit.py's own parts, such as hit points",
     "fight: base/lib/fight.py and base/lib/controller.py: turns and the order choices are put in",
-    "clock: base/lib/clock.py: time passing in order, and dawn",
+    "clock: base/lib/clock.py: time passing in order, dawn and checks for the unexpected",
     "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",

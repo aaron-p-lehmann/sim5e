@@ -281,15 +281,14 @@ class Dawn(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
-class Watch(base.lib.events.Event):
-    """A watch starts. Published by the Clock, on its board. Watches run all the time, day and
-    night; what changes is who listens: the Room rolls for something unexpected, and the units on
-    watch keep watch.
+class UnexpectedEventCheck(base.lib.events.Event):
+    """Time to roll for something unexpected. Published by the Clock, on its board, once each
+    short rest's length, day and night. The Room rolls on its area's table, and a unit with its
+    own chance of turning up rolls that. A watch has no event of its own: it's a stretch of these
+    checks, which a rest hands out to the characters on watch.
 
     Fields:
         now: the time it is, in seconds since the clock's start.
-        length: how long this watch lasts, in seconds.
     """
 
     now: int
-    length: int
