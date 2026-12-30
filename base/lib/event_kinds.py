@@ -278,3 +278,18 @@ class Dawn(base.lib.events.Event):
     """
 
     now: int
+
+
+@dataclasses.dataclass(frozen=True)
+class Watch(base.lib.events.Event):
+    """A watch starts. Published by the Clock, on its board. Watches run all the time, day and
+    night; what changes is who listens: the Room rolls for something unexpected, and the units on
+    watch keep watch.
+
+    Fields:
+        now: the time it is, in seconds since the clock's start.
+        length: how long this watch lasts, in seconds.
+    """
+
+    now: int
+    length: int

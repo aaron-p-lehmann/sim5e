@@ -399,8 +399,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - `dawn`: the day's new start, at a time set in data files. Uses that come back "at dawn" (many
   magic items, Lucky's luck points) recover. Many things listen for it, all on the clock's board.
 - Built so far (base/lib/clock.py): the Clock and its board, moving time on in order with
-  `time_passes` and `dawn`, the dawn being the only due time yet. A round is 6 seconds, though no
-  fight moves the clock yet. Watches, effects' durations and rests come later.
+  `time_passes`, `dawn` and `watch`, dawn first when both fall at once. A watch starts when the
+  last ends; when the characters say they want to rest, the rest starts a watch of its own length,
+  so its watches line up with it. A round is 6 seconds, though no fight moves the clock yet.
+  Effects' durations and rests come later.
 - Resting is an effect on the unit, started by `effect_start` like any other. When a group rests,
   the app asks each unit to rest and tells it whether it's on watch; there's no Party object. The
   effect counts `time_passes` until the rest is long enough (book: 1 hour short, 8 hours long),
