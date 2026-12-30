@@ -256,6 +256,33 @@ class ConcentrationEnd(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
+class ShortRest(base.lib.events.Event):
+    """A unit finished a short rest. On its own board, since every creature rests on its own.
+    Published by the unit's resting effect once the rest is long enough; uses that come back on a
+    short rest recover here, and hit dice are spent.
+
+    Fields:
+        unit: who rested.
+    """
+
+    unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
+class LongRest(base.lib.events.Event):
+    """A unit finished a long rest. On its own board, since every creature rests on its own (one
+    can finish a long rest while another's is interrupted). Published by the unit's resting effect
+    once the rest is long enough; uses that come back on a long rest (Lucky's luck points)
+    recover here.
+
+    Fields:
+        unit: who rested.
+    """
+
+    unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
 class TimePasses(base.lib.events.Event):
     """Time moved on. Published by the Clock, on its board.
 

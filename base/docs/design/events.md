@@ -383,8 +383,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   unit hasn't enough (nothing goes below zero); Action Surge adds an action.
 - `short_rest` and `long_rest`: published for each unit on its own board, since in 5e every
   creature rests on its own (spends its own hit dice; one can finish a long rest while another is
-  interrupted). Resources recover; hit dice are spent on a short rest. Resting is an effect on the
-  unit (see Time).
+  interrupted). Resources recover (Lucky's luck points, on a long rest); hit dice are spent on a
+  short rest. Resting is an effect on the unit (see Time). The two events are built; the resting
+  effect that publishes them comes later.
 
 ### Time (published by the Clock, on the clock's board)
 
