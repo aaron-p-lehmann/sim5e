@@ -25,6 +25,9 @@ parts by mistake; those get sorted out later.
 
 ## Rests and lasting spells
 
+- **Watches are 2 hours long, and a long rest is 8 hours**, so a long rest has 4 watches and
+  needs 4 characters on watch, whatever the party's size (base: the rest's length shared equally
+  among the characters on watch).
 - **Any strenuous activity breaks a long rest**, so even a short fight does (book: an hour or more
   of it).
 - **A unit keeping a concentration spell up can't start a rest.**
