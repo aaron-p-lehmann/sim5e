@@ -43,10 +43,9 @@ MISS_EVENTS = ROLL_EVENTS + [
     "Miss",
     "Miss",
 ]
-# What a natural 1 publishes, in order: the roll's events, the fumble on the attacker's board in
-# place of the adjudication, then the Miss on both boards
+# What a natural 1 publishes, in order: the roll's events, then the Miss on both boards with no
+# adjudication
 NATURAL_ONE_EVENTS = ROLL_EVENTS + [
-    "Fumble",
     "Miss",
     "Miss",
 ]

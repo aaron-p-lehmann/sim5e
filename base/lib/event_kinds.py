@@ -181,20 +181,6 @@ class PotentialHit(base.lib.events.Event):
 
 
 @dataclasses.dataclass(frozen=True)
-class Fumble(base.lib.events.Event):
-    """The attack's d20 came up 1. On the attacker's board, before the Miss. The attack misses
-    with no adjudication. By the book nothing more happens; a campaign with critical fumbles
-    listens here.
-
-    Fields:
-        potential_hit: the roll's outcome, a miss, which holds its modifiers so a rule can roll
-            again with the same ones.
-    """
-
-    potential_hit: PotentialHit
-
-
-@dataclasses.dataclass(frozen=True)
 class Miss(base.lib.events.Event):
     """An attack missed. On the attacker's board, then the target's: the attacker's rules and the
     target's (Riposte) both respond here, each checking whose side its owner is on. A hit has no

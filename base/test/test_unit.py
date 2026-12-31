@@ -110,14 +110,14 @@ def test_settle_attack_settles_by_the_die_or_the_adjudication(
         (12, base.lib.event_kinds.HitOutcome.HIT, ["PotentialHit", "PotentialHit"]),
         (20, base.lib.event_kinds.HitOutcome.CRITICAL_HIT, ["PotentialHit", "PotentialHit"]),
         (9, base.lib.event_kinds.HitOutcome.MISS, ["Miss", "Miss"]),
-        (1, base.lib.event_kinds.HitOutcome.MISS, ["Fumble", "Miss", "Miss"]),
+        (1, base.lib.event_kinds.HitOutcome.MISS, ["Miss", "Miss"]),
     ],
 )
 def test_publish_attack_outcome_publishes_a_hit_or_a_miss_on_both_boards(
     die: int, outcome: base.lib.event_kinds.HitOutcome, expected: list[str]
 ) -> None:
     """A hit goes out as the PotentialHit and a miss as a Miss, each on the attacker's board and
-    then the target's; a 1 publishes Fumble on the attacker's board first."""
+    then the target's; a 1 is a miss like any other."""
     fight, log = base.test.building.new_fight(())
     attacker, target = fight.initiative
     defense = base.test.building.longsword_defense(attacker, target)

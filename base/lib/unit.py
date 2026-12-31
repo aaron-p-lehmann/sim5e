@@ -73,10 +73,10 @@ class Unit(base.lib.events.Subscriber):
            board is on the target's side.
         3. Settle the outcome from the die: a 1 misses, a die in the critical range is a critical
            hit, and any other die is adjudicated.
-        4. Publish the outcome: a hit as a PotentialHit, a miss as a Miss (after a Fumble, on a
-           1). While a rule hearing the PotentialHit asks for a reroll, publish the first die and
-           a new one on this unit's board and take the lower, then that die on the target's, as
-           in step 2, and settle and publish again.
+        4. Publish the outcome: a hit as a PotentialHit, a miss as a Miss. While a rule hearing
+           the PotentialHit asks for a reroll, publish the first die and a new one on this unit's
+           board and take the lower, then that die on the target's, as in step 2, and settle and
+           publish again.
         5. Deal the damage if it hit, doubling its dice on a critical hit.
 
         Arguments:
@@ -169,15 +169,12 @@ class Unit(base.lib.events.Subscriber):
 
     def publish_attack_outcome(self, potential_hit: base.lib.event_kinds.PotentialHit) -> None:
         """Publish an attack's outcome on this unit's board, then the target's: a hit as the
-        PotentialHit itself, a miss as a Miss, after a Fumble on this unit's board if the die
-        was a 1."""
+        PotentialHit itself, a miss as a Miss."""
         target = potential_hit.modifiers.target
         if potential_hit.is_hit():
             self.board.publish(potential_hit)
             target.board.publish(potential_hit)
         else:
-            if potential_hit.die == 1:
-                self.board.publish(base.lib.event_kinds.Fumble(potential_hit))
             miss = base.lib.event_kinds.Miss(potential_hit)
             self.board.publish(miss)
             target.board.publish(miss)

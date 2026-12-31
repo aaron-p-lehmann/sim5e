@@ -67,7 +67,7 @@ def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
     attacker_rolls: tuple[int, ...], fumble: bool
 ) -> None:
     """The 1 misses either way. A confirmed fumble is said on the attacker's board as it hears
-    the Fumble."""
+    the Miss."""
     fight, log = new_fight(attacker_rolls)
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)
@@ -95,3 +95,15 @@ def test_the_confirming_roll_is_one_die_whatever_the_first_roll_had(
     )
     defense = base.test.building.longsword_defense(attacker, target)
     assert echo.lib.attacks.is_confirming_hit(attacker, defense, roll) is hits
+
+
+def test_a_natural_1_against_the_owner_isnt_its_fumble_to_confirm() -> None:
+    """The target's own fumble rule hears the Miss on its board but rolls nothing: the target's
+    dice hold no rolls, so a roll would fail the test. The attacker's own rule confirms its
+    fumble with 3 + 5 = 8, once."""
+    fight, log = new_fight((1, 3))
+    attacker, target = fight.initiative
+    target.add_subscription(echo.lib.attacks.ConfirmsFumbles(target))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    events = base.test.building.NATURAL_ONE_EVENTS
+    assert log.kind_names() == events[:5] + ["FumbleConfirmed"] + events[5:]

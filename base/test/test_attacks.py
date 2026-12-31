@@ -45,7 +45,7 @@ def test_a_miss_deals_no_damage() -> None:
 
 
 def test_the_book_rules_make_a_natural_one_a_plain_miss() -> None:
-    """A 1 publishes Fumble and misses with no adjudication, and the book does nothing more."""
+    """A 1 misses with no adjudication, and the book does nothing more."""
     fight, log = base.test.building.new_fight((1,))
     attacker, target = fight.initiative
     attacker.attack(fight, target, base.test.building.LONGSWORD)

@@ -1,6 +1,6 @@
 """Echo House's attack rules (echo/docs/design/house_rules.md, "Attacks"): critical hits and
 critical fumbles are both confirmed by a second attack roll. The rules listen to base's attack
-events (PotentialHit, Fumble), so base needs no hooks of its own for them: each unit in an Echo
+events (PotentialHit, Miss), so base needs no hooks of its own for them: each unit in an Echo
 House fight gets both subscriptions."""
 
 import dataclasses
@@ -38,10 +38,10 @@ class FumbleConfirmed(base.lib.events.Event):
     (dropping the weapon or focus) will listen.
 
     Fields:
-        fumble: the natural 1 that was confirmed.
+        miss: the miss whose natural 1 was confirmed.
     """
 
-    fumble: base.lib.event_kinds.Fumble
+    miss: base.lib.event_kinds.Miss
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
@@ -69,14 +69,20 @@ class ConfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class ConfirmsFumbles(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A natural 1, which always misses, is a critical fumble only if a second roll misses too.
-    Listens on its owner's board, where the owner's natural 1s are said."""
+    Listens for Miss on its owner's board, where the owner's misses are said first. Misses
+    against the owner are said there too, so it checks who attacked."""
 
     def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.Fumble, self.fumble)
+        self.listen(self.owner.board, base.lib.event_kinds.Miss, self.miss)
 
-    def fumble(self, event: base.lib.event_kinds.Fumble) -> bool:
-        """Roll to confirm, and publish FumbleConfirmed if that misses too. Goes on listening."""
+    def miss(self, event: base.lib.event_kinds.Miss) -> bool:
+        """When the owner's own attack missed on a natural 1, roll to confirm, and publish
+        FumbleConfirmed if that misses too. Goes on listening."""
         missed = event.potential_hit
-        if not is_confirming_hit(self.owner, missed.defense, missed.roll):
+        if (
+            missed.modifiers.attacker is self.owner
+            and missed.die == 1
+            and not is_confirming_hit(self.owner, missed.defense, missed.roll)
+        ):
             self.owner.board.publish(FumbleConfirmed(event))
         return True
