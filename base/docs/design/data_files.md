@@ -331,5 +331,4 @@ exception, kept so by three habits:
 
 ## 7. Open questions
 
-
 None right now.
