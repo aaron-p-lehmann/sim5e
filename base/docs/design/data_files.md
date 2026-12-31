@@ -130,6 +130,12 @@ Any object inside a file can inherit too, with its own `inherits` and `remove`, 
 rules. That's how a stack works: each of Iver's levels is an object that inherits the sorcerer's
 file and adds his choices at that level, so it becomes an object of the sorcerer's class.
 
+An object like that has no file of its own to name a class after. With one parent it's an object
+of that parent's class. With several, like a goblin written inline in a fight's file that inherits
+both goblin and undead, it has to be all of them at once, so the generator makes a class for that
+list of parents, with each parent's class as a base and a name built from theirs, such as
+`GoblinUndead`. Every inline object with the same list of parents shares that class.
+
 If these rules turn out wrong too often, we revisit them.
 The check runs only on the merged result, so a file on its own doesn't have to pass: Iver's file
 leaves out what Character gives every character.
@@ -325,6 +331,5 @@ exception, kept so by three habits:
 
 ## 7. Open questions
 
-- **An object with several parents**: an object in a stack with one parent becomes an object of
-  that parent's class. Proposed: one with several parents gets a class of its own, built from
-  them, one class for each different list of parents.
+
+None right now.
