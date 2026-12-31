@@ -1,8 +1,10 @@
 """Builders the tests share: a core, an event log tests can read, scripted dice and units that
-roll them, the book's attack rules and a sword."""
+roll them, the book's attack rules and a sword, and small data files written for one test."""
 
 import collections.abc
 import dataclasses
+import json
+import pathlib
 
 import base.lib.attacks
 import base.lib.controller
@@ -221,3 +223,17 @@ class ListensForNothing(base.lib.events.Subscription[base.lib.events.Subscriber]
 
     def start(self) -> None:
         """Nothing to listen for."""
+
+
+def write_files(folder: pathlib.Path, files: collections.abc.Mapping[str, object]) -> None:
+    """Write each data file or schema file, by its path from folder, into folder, so a test reads
+    small files of its own rather than the repo's.
+
+    Arguments:
+        folder: where the files go, which a test's loader reads from.
+        files: each file's path from folder, and what it holds.
+    """
+    for name, values in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(values), encoding="utf-8")
