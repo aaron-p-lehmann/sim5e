@@ -85,6 +85,18 @@ def test_a_check_for_the_unexpected_comes_each_short_rest() -> None:
     assert checks(log) == [hour, 2 * hour, 3 * hour]
 
 
+def test_time_passing_across_the_hour_publishes_the_check_on_the_hour() -> None:
+    """With hourly checks from midnight, the clock is at 1:45 and 30 minutes pass: one check, at
+    2."""
+    hour = base.lib.clock.HOUR
+    clock, log = new_clock(0, hour)
+    clock.pass_time(hour + 45 * 60)
+    before = len(checks(log))
+    clock.pass_time(30 * 60)
+    assert checks(log)[before:] == [2 * hour]
+    assert clock.now == 2 * hour + 15 * 60
+
+
 def test_a_dawn_and_a_check_at_one_time_come_dawn_first() -> None:
     """With hour-long short rests from midnight, a check comes at 6, just as dawn does."""
     clock, log = new_clock(5 * base.lib.clock.HOUR, base.lib.clock.HOUR)
