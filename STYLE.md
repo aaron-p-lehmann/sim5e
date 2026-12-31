@@ -76,6 +76,12 @@ The first part holds for any language; the Python part adds what's specific to P
   An autoformatter can't make the judgment calls, like a one-line `if`, that are made by hand. One
   run to clean up existing code is fine.
 
+### Tools
+
+- Before writing code to build, check or clean something up, look for an existing command-line
+  tool, or a few in a row, that tox can run instead: "The more code we write, the more code we
+  have to test."
+
 ### Data files (JSON)
 
 - Two-space indents in JSON and YAML, and four in code. This is Joseph's preference: "Four spaces
