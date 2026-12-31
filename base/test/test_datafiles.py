@@ -61,13 +61,17 @@ def test_class_name_capitalizes_each_word_of_the_file_name(name: str, expected: 
         ({"a_key": 1, "b_key": 2}, {"b_key": 3, "c_key": 4}, {"a_key": 1, "b_key": 3, "c_key": 4}),
         ({"outer": {"inner": [1], "kept": 1}}, {"outer": {"inner": [2]}},
          {"outer": {"inner": [1, 2], "kept": 1}}),
+        (None, {"ability": "charisma"}, {"ability": "charisma"}),
+        (None, [1], [1]),
+        ({"ability": "charisma"}, None, None),
+        ([1], None, None),
     ],
 )
 def test_merge_follows_the_rule_for_each_kind_of_value(
     earlier: JsonValue, later: JsonValue, merged: JsonValue
 ) -> None:
-    """A plain value: the later wins. Lists join in order. Objects merge key by key, with the same
-    rules inside."""
+    """A plain value, `null` included: the later wins. Lists join in order. Objects merge key by
+    key, with the same rules inside."""
     assert base.lib.datafiles.merge(earlier, later, "file.json") == merged
 
 

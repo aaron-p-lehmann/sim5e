@@ -98,7 +98,9 @@ def class_name(name: str) -> str:
 
 def merge(earlier: JsonValue, later: JsonValue, field: str) -> JsonValue:
     """Two values merged, later over earlier, by the rules in data_files.md, section 3: two objects
-    key by key, two lists joined in order, anything else the later value.
+    key by key, two lists joined in order, anything else the later value. `null` counts as a plain
+    value on either side, so a parent's `null` sentinel can give way to an object or a list, and
+    the schema decides where `null` is allowed.
 
     Arguments:
         earlier: the value so far, from the files merged before.
@@ -116,6 +118,8 @@ def merge(earlier: JsonValue, later: JsonValue, field: str) -> JsonValue:
                 result[key] = value
     elif isinstance(earlier, list) and isinstance(later, list):
         result = earlier + later
+    elif earlier is None or later is None:
+        result = later
     elif isinstance(earlier, (dict, list)) or isinstance(later, (dict, list)):
         raise DataFileError(f"{field}: an object or a list can only be merged with its own kind")
     else:
