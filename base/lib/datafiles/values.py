@@ -55,6 +55,13 @@ def is_schema_file(name: str) -> bool:
     return "schemas" in pathlib.PurePosixPath(name).parent.parts
 
 
+def file_of(reference: str) -> str:
+    """The file a `$ref` points into, without the part after `#` that points inside it, so
+    `base/datafiles/schemas/controller.json#/properties/keeps_distance_feet` is the controller
+    schema file."""
+    return reference.split("#", 1)[0]
+
+
 def class_name(name: str) -> str:
     """The name of the class generated for the data file at name: its file name in capitalized
     words, so mixins/full_caster.json makes FullCaster."""

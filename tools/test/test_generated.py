@@ -75,6 +75,15 @@ def test_with_references_rewrites_each_ref_and_notes_only_schema_files() -> None
     assert found == {"base/datafiles/schemas/spell.json"}
 
 
+def test_with_references_keeps_the_part_after_the_hash() -> None:
+    """A `$ref` to one field of a schema file notes the file and keeps the field's part."""
+    found: set[str] = set()
+    value: JsonValue = {"$ref": "base/datafiles/schemas/controller.json#/properties/x"}
+    result = tools.generated.with_references(value, "base/datafiles/schemas/level.json", found)
+    assert result == {"$ref": "controller.json#/properties/x"}
+    assert found == {"base/datafiles/schemas/controller.json"}
+
+
 @pytest.mark.parametrize(
     ("value", "expected"),
     [

@@ -84,3 +84,16 @@ def test_without_loader_keys_takes_them_out_at_every_depth() -> None:
         "name": "Iver",
         "levels": [{"choices": {}}],
     }
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        ("base/datafiles/schemas/controller.json", "base/datafiles/schemas/controller.json"),
+        ("base/datafiles/schemas/controller.json#/properties/x",
+         "base/datafiles/schemas/controller.json"),
+    ],
+)
+def test_file_of_drops_the_part_after_the_hash(reference: str, expected: str) -> None:
+    """A `$ref` to a whole file is the file itself."""
+    assert base.lib.datafiles.values.file_of(reference) == expected

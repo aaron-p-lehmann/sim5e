@@ -126,7 +126,10 @@ class Checker:
             if name not in seen:
                 seen.add(name)
                 schema = self.schema_of(name)
-                waiting.extend(references_in(schema))
+                waiting.extend(
+                    base.lib.datafiles.values.file_of(reference)
+                    for reference in references_in(schema)
+                )
                 resource = referencing.jsonschema.DRAFT202012.create_resource(with_scheme(schema))
                 resources.append((f"{SCHEME}{name}", resource))
         registry: Registry = referencing.Registry().with_resources(resources)

@@ -59,7 +59,8 @@ def reference(target: str, written_at: str) -> str:
 def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonValue:
     """value with every `$ref` in it rewritten for the schema at written_at, and each schema file
     it names added to found, so that file is written out for the tool too. A `$ref` to a data
-    file isn't added, since every data file's schema is written anyway.
+    file isn't added, since every data file's schema is written anyway. A `$ref` that points
+    inside a file, after a `#`, keeps that part.
 
     Arguments:
         value: part of a schema, whose `$ref`s are paths from the top folder.
@@ -71,9 +72,10 @@ def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonV
         result = {}
         for key, item in value.items():
             if key == "$ref" and isinstance(item, str):
-                if base.lib.datafiles.values.is_schema_file(item):
-                    found.add(item)
-                result[key] = reference(item, written_at)
+                target = base.lib.datafiles.values.file_of(item)
+                if base.lib.datafiles.values.is_schema_file(target):
+                    found.add(target)
+                result[key] = reference(target, written_at) + item[len(target):]
             else:
                 result[key] = with_references(item, written_at, found)
     elif isinstance(value, list):

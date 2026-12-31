@@ -210,3 +210,29 @@ def test_check_passes_an_abstract_file_without_its_childrens_fields(
     and comes back merged."""
     checker = checker_for(tmp_path, FILES)
     assert checker.check(LEVEL) == {"schema": [LEVEL_SCHEMA], "spells": []}
+
+
+def test_check_follows_a_ref_into_another_schemas_field(tmp_path: pathlib.Path) -> None:
+    """A field written as a `$ref` to one field of another schema file is checked by that
+    field's schema."""
+    checker = checker_for(
+        tmp_path,
+        {
+            "base/datafiles/schemas/controller.json": {
+                "properties": {"keeps_distance_feet": {"type": "integer", "minimum": 0}}
+            },
+            "base/datafiles/schemas/settings.json": {
+                "properties": {
+                    "distance": {
+                        "$ref": "base/datafiles/schemas/controller.json"
+                        "#/properties/keeps_distance_feet"
+                    }
+                }
+            },
+            "f.json": {"schema": ["base/datafiles/schemas/settings.json"], "distance": -5},
+        },
+    )
+    with pytest.raises(
+        base.lib.datafiles.values.DataFileError, match="f.json/distance: -5 is less than"
+    ):
+        checker.check("f.json")
