@@ -21,6 +21,10 @@ flake8 checks the mechanical parts of PEP 8.
   because its answers are often wrong: "echo-house-sim is far more likely to be wrong than it is
   to be right. There's a reason why I decided to start over rather than refactor."
 
+- Don't spend code or effort on making things work under Windows: "I'm not concerned with things
+  working under windows. You're using Linux and I'm using Mac and if I ever decide to distribute
+  this program, it'll be in a docker image."
+
 ## While working
 
 - Commit with the email `noreply@example.com` (the placeholder STYLE.md asks for).
