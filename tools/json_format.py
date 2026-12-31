@@ -1,7 +1,7 @@
-"""The repo's JSON layout: two-space indents, and a coordinate (an array of 2 or 3 numbers: a
-square, a corner, an offset) on one line, since it's one value; any other array has an item per
-line (Joseph, echo-house-sim PRs #14 and #17). `tox -e lint` checks every JSON file with it, and
-code that writes JSON files uses dumps() so what it writes passes.
+"""The repo's JSON layout: two-space indents, and an array of only numbers (a coordinate, a row of
+a table) on one line when it fits, since it's one value; any other array has an item per line
+(Joseph, echo-house-sim PRs #14 and #17, and sim5e PR 6). `tox -e lint` checks every JSON file
+with it, and code that writes JSON files uses dumps() so what it writes passes.
 
     python3 -m tools.json_format FILE...           rewrite the files in this layout
     python3 -m tools.json_format --check FILE...   list the files not in this layout (fails if any)
@@ -22,11 +22,9 @@ WIDTH = 100
 SKIPPED_FOLDERS = {".git", ".tox", ".venv", ".pytest_cache"}
 
 
-def is_coordinate(value: list[JsonValue]) -> bool:
-    """True for a list of 2 or 3 numbers (null and true/false count as numbers here)."""
-    return len(value) in (2, 3) and all(
-        item is None or isinstance(item, (int, float)) for item in value
-    )
+def is_one_value(value: list[JsonValue]) -> bool:
+    """True for a list of only numbers (null and true/false count as numbers here)."""
+    return all(item is None or isinstance(item, (int, float)) for item in value)
 
 
 def layout(value: JsonValue, indent: int, used: int) -> str:
@@ -39,7 +37,7 @@ def layout(value: JsonValue, indent: int, used: int) -> str:
             items.append(head + layout(item, indent + 2, len(head)))
         return "{\n" + ",\n".join(items) + "\n" + " " * indent + "}"
     if isinstance(value, list) and value:
-        if is_coordinate(value):
+        if is_one_value(value):
             one_line = "[" + ", ".join(json.dumps(item) for item in value) + "]"
             if used + len(one_line) + 1 <= WIDTH:   # +1 for a comma after it
                 return one_line
