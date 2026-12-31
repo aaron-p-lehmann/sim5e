@@ -1,4 +1,4 @@
 # echo/test
 
-The tests of `echo/lib`. This folder gets an `__init__.py` with its first test, so its test files
-can share names with other test folders' files.
+The tests of `echo/lib` and of Echo House's rules. Its `__init__.py` lets its test files share names
+with other test folders' files.
