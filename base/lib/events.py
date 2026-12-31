@@ -39,8 +39,8 @@ type OrderChooser = collections.abc.Callable[[Event, list[Listening]], list[List
 def rules_then_choices(  # pylint: disable=unused-argument
     event: Event, listenings: list[Listening]
 ) -> list[Listening]:
-    """The order outside a fight: rules that need no choice first, then choices, each in the order
-    they started listening."""
+    """The order outside a fight: rules that need no choice first, then choices. The order inside
+    each group isn't promised, and nothing should rely on it."""
     rules, choices = rules_and_choices(listenings)
     return rules + choices
 

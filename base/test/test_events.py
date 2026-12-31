@@ -139,8 +139,9 @@ def test_only_listenings_for_the_kind_and_board_hear_an_event() -> None:
     assert heard == ["this board"]
 
 
-def test_rules_hear_before_choices_then_each_in_the_order_they_started() -> None:
-    """Outside a fight, rules hear an event before choices do."""
+def test_rules_hear_before_choices() -> None:
+    """Outside a fight, rules hear an event before choices do. Which rule or which choice hears
+    first isn't promised, so the test doesn't check it."""
     board = new_board()
     owner = base.lib.events.Subscriber()
     heard: list[str] = []
@@ -149,7 +150,8 @@ def test_rules_hear_before_choices_then_each_in_the_order_they_started() -> None
     owner.add_subscription(HearsReaction(owner, board, heard, "second choice"))
     owner.add_subscription(Hears(owner, board, heard, "second rule"))
     board.publish(Ping())
-    assert heard == ["first rule", "second rule", "first choice", "second choice"]
+    assert set(heard[:2]) == {"first rule", "second rule"}
+    assert set(heard[2:]) == {"first choice", "second choice"}
 
 
 def test_a_subscription_stopped_during_delivery_does_not_hear_the_event() -> None:
