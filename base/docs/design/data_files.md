@@ -53,12 +53,15 @@ fight's data file notes only the fight's name and the document it comes from.
 - Every data file is checked when it's loaded, raising a clear error that names the file and the
   field, and every problem in it is reported, not just the first. Individual data files get no
   automated tests of their own (STYLE.md).
-- A file's schema comes from the abstract files it inherits (section 4): each abstract file holds,
-  in its `schema` field, the JSON Schema for the fields it adds, and a file's schema is the merge
-  of its ancestors' `schema` fields by the rules in section 3. A Barbarian file is checked against
-  what Level, the armor mixins and the weapon mixins together ask for. Each schema lives in one
-  place, next to the defaults for the fields it adds. JSON Schema's own references are kept for
-  pulling in the small shared parts, like a damage roll.
+- A file's schema comes from the abstract files it inherits (section 4): each abstract file names,
+  in its `schema` field, the schema files for the fields it adds, such as
+  `"schema": ["base/datafiles/schemas/level.json"]`. The schema files are plain JSON Schema, so
+  editors and JSON Schema tools understand them. `schema` is a list, so it joins like any other
+  list (section 3), and a file's schema is every schema its ancestors name, all of which it must
+  meet: a Barbarian file is checked against what Level, the armor mixins and the weapon mixins
+  together ask for. A mixin's field types live in its schema file and their defaults in its data
+  file, so each fact has one place. JSON Schema's own references are kept for pulling in the small
+  shared parts, like a damage roll.
 - Every data file becomes its own Python class, "which will almost always be used via their
   superclasses": the Barbarian file's class has as bases the classes of Level, the armor mixins and
   the weapon mixins, so the code asks for a `Level` and gets a Barbarian, or asks whether an
@@ -83,14 +86,15 @@ fight's data file notes only the fight's name and the document it comes from.
   inheriting it. The event core's Unit already works this way.
 - The classes are generated before the linters and mypy run: "If we have the generator generate all
   the classes before the linter and mypy work, they'll be able to check them."
-  datamodel-code-generator makes them. Our loader's only part is writing, for each data
-  file, a schema that names the parents' schemas in `allOf` and gives the file's merged values as
-  `default`s; the tool turns `allOf` into base classes, and with `--use-default` keeps the
-  defaults. They're never checked in. Both tox envs build them into a git-ignored folder first: the
-  tests env so the tests can use them, and the lint env so strict mypy can check the code that uses
-  them. Each build empties that folder first, so nothing runs against old classes, and a `clean` tox
-  env empties it on its own. The program builds them as a step of its own before it runs, and at
-  start checks that they're up to date with the data files, failing with a clear message if not.
+  datamodel-code-generator makes them. Our loader's only part is writing, for each data file, a
+  schema whose `allOf` names its parents' generated schemas, holding the fields from the schema
+  files the file itself names and its merged values as `default`s; the tool turns `allOf` into base
+  classes, and with `--use-default` keeps the defaults. They're never checked in. Both tox envs
+  build them into a git-ignored folder first: the tests env so the tests can use them, and the lint
+  env so strict mypy can check the code that uses them. Each build empties that folder first, so
+  nothing runs against old classes, and a `clean` tox env empties it on its own. The program builds
+  them as a step of its own before it runs, and at start checks that they're up to date with the
+  data files, failing with a clear message if not.
 - Every field in a schema is required, and the defaults live in the abstract files that add them,
   all in one place (STYLE.md). A goblin file that leaves out its speed gets it from Humanoid, and a
   file that inherits from nothing must give everything. Controller choices work the same way: the
