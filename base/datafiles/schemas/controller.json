@@ -20,7 +20,7 @@
           "last_attacker"
         ]
       },
-      "description": "Who to attack, best first: the first one that picks out a target wins."
+      "description": "Who to attack. Each preference in turn narrows the enemies to those it picks out, and one that picks out nobody is skipped, so a later one only breaks ties: [concentrating, lowest_hit_points] is the weakest concentrating caster, or the weakest enemy if nobody is concentrating."
     },
     "keeps_distance_feet": {
       "type": "integer",

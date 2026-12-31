@@ -53,7 +53,7 @@
               "last_attacker"
             ]
           },
-          "description": "Who to attack, best first: the first one that picks out a target wins."
+          "description": "Who to attack. Each preference in turn narrows the enemies to those it picks out, and one that picks out nobody is skipped, so a later one only breaks ties: [concentrating, lowest_hit_points] is the weakest concentrating caster, or the weakest enemy if nobody is concentrating."
         },
         "keeps_distance_feet": {
           "type": "integer",
@@ -74,7 +74,7 @@
           "description": "Whether it holds back limited uses, like spell slots, for later fights."
         }
       },
-      "description": "The controller settings this class changes, laid over the character's controller in level order by the code, so any of them can be left out.",
+      "description": "The controller settings this class changes, laid over the character's controller in level order by the code, so any of them can be left out. A class's target_preferences go in front of what's there, so the earlier ones become tie-breaks.",
       "additionalProperties": false
     },
     "ability_score_improvement_levels": {
