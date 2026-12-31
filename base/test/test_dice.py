@@ -40,24 +40,6 @@ def test_scripted_dice_refuse_a_bad_roll_whatever_comes_after() -> None:
         base.test.building.ScriptedDice((9, 3)).roll(8)
 
 
-@pytest.mark.parametrize(
-    ("advantage", "disadvantage", "rolls", "expected"),
-    [
-        (False, False, (7,), 7),
-        (True, True, (7,), 7),
-        (True, False, (7, 15), 15),
-        (False, True, (7, 15), 7),
-    ],
-)
-def test_roll_d20_takes_the_die_that_advantage_and_disadvantage_call_for(
-    advantage: bool, disadvantage: bool, rolls: tuple[int, ...], expected: int
-) -> None:
-    """Every die rolled is used up, and the right one is kept."""
-    dice = base.test.building.ScriptedDice(rolls)
-    assert roll_modifiers(advantage, disadvantage).roll_d20(dice) == expected
-    assert next(dice.remaining, None) is None
-
-
 def roll_modifiers(advantage: bool, disadvantage: bool) -> base.lib.dice.RollModifiers:
     """Modifiers with no bonus, given advantage or disadvantage, or both, by a stand-in source."""
     source = base.test.building.ListensForNothing(base.lib.events.Subscriber())

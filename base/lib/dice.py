@@ -73,11 +73,6 @@ class RollModifiers:
             result = max(d20s)
         return result
 
-    def roll_d20(self, dice: Dice) -> int:
-        """One die chosen from the d20s rolled with these dice, for a roll that gives no rule a
-        chance at its dice, like a campaign's confirming roll."""
-        return self.chosen(self.roll_d20s(dice))
-
 
 class Dice(typing.Protocol):
     """Rolls dice. A class that names this as its base says how one die is rolled."""
