@@ -262,6 +262,23 @@ def test_a_handler_does_not_hear_what_it_publishes_on_its_own_board() -> None:
     assert heard == ["other", "other"]
 
 
+def test_a_handler_does_not_hear_its_event_bounced_back_from_another_board() -> None:
+    """A listener on board one passes a Ping to board two, whose listener passes one back. The
+    first listener is still handling, so it doesn't hear the bounce and the chain ends there;
+    another listener on board one hears both Pings."""
+    board_one = new_board()
+    board_two = board_one.core.new_board("test", "two")
+    owner = base.lib.events.Subscriber()
+    depths: list[int] = []
+    heard: list[str] = []
+    owner.add_subscription(PassesAlongToNextBoard(owner, board_one, board_two, depths))
+    owner.add_subscription(PassesAlongToNextBoard(owner, board_two, board_one, depths))
+    owner.add_subscription(Hears(owner, board_one, heard, "other"))
+    board_one.publish(Ping())
+    assert depths == [1, 2]
+    assert heard == ["other", "other"]
+
+
 def test_depth_goes_back_down_when_a_listener_raises() -> None:
     board = new_board()
     owner = base.lib.events.Subscriber()
