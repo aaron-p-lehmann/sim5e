@@ -28,6 +28,9 @@ flake8 checks the mechanical parts of PEP 8.
   pyproject.toml asks for. Install a current uv with pip in a virtual environment of its own, use
   it to install that Python (`uv python install` and the version), make a virtual environment on
   that Python with tox in it, and run that tox.
+- Build what was agreed. If you see a better way while building, ask on the pull request before
+  building it, so the review isn't of a design Joseph never saw: "This isn't what we discussed at
+  all."
 - Leave a review comment on the diff line for each judgment call you make, "until you get the hang
   of what sort of judgement I'm likely to apply". His answers are how the rules in STYLE.md grow.
 - Ask each question on the line of the code it's about, never on another line or thread about a
