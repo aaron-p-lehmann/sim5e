@@ -223,19 +223,21 @@ What each mixin adds. Each field is required, and its default lives in the mixin
 
 ## 5. How a rule is written
 
-A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
-list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
-small named piece with its own settings, and each name matches one small class in the code. "self"
-means the unit the rule is attached to. A rule about an attack always names both roles, `attacker`
-and `target`, each `self`, `ally`, `enemy` or `anyone`, and both are required. Anything that carries
-rules (a feature, a condition, a spell) keeps them in a `rules` array, even when there's only one,
-so the code always reads the same shape. A sketch, not a final format:
+A rule has a required `name` and three parts, named so it reads like a sentence: `when` (which
+event), `if` (a list of tests that must all be true) and `then` (a list of outcomes). The name is
+how a `remove` list finds the rule (section 3), and what the event log shows for it. Each test and
+outcome is a small named piece with its own settings, and each name matches one small class in the
+code. "self" means the unit the rule is attached to. A rule about an attack always names both roles,
+`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone`, and both are required. Anything
+that carries rules (a feature, a condition, a spell) keeps them in a `rules` array, even when
+there's only one, so the code always reads the same shape. A sketch, not a final format:
 
 ```json
 {
   "name": "Pack Tactics",
   "rules": [
-    {"when": "attack_modifiers",
+    {"name": "pack tactics",
+     "when": "attack_modifiers",
      "if": [
        {"attacker": "self", "target": "anyone"},
        {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
@@ -252,13 +254,16 @@ within 5 feet of the target, then give advantage". A condition has several rules
 {
   "name": "prone",
   "rules": [
-    {"when": "attack_modifiers",
+    {"name": "attacked from within 5 feet",
+     "when": "attack_modifiers",
      "if": [{"attacker": "anyone", "target": "self"}, {"distance_at_most": 5}],
      "then": [{"give": "advantage"}]},
-    {"when": "attack_modifiers",
+    {"name": "attacked from farther than 5 feet",
+     "when": "attack_modifiers",
      "if": [{"attacker": "anyone", "target": "self"}, {"distance_more_than": 5}],
      "then": [{"give": "disadvantage"}]},
-    {"when": "attack_modifiers",
+    {"name": "attacking",
+     "when": "attack_modifiers",
      "if": [{"attacker": "self", "target": "anyone"}],
      "then": [{"give": "disadvantage"}]}
   ]
@@ -270,8 +275,20 @@ Eldritch Blast from 5 feet gets advantage from prone and disadvantage from the s
 ranged attacks next to an enemy, so it's a straight roll.
 
 That's the book's rule, in base. A campaign can house rule it: its prone file inherits base's
-prone, takes out rules with a `remove` list, and adds its own. "Either of these" is a test of its
-own, `any_of`, holding a list of tests.
+prone, takes out the two distance rules by name with a `remove` list, and adds its own:
+
+```json
+{
+  "inherits": ["base/datafiles/conditions/prone.json"],
+  "remove": {"rules": ["attacked from within 5 feet", "attacked from farther than 5 feet"]},
+  "rules": [
+    {"name": "attacked from within 5 feet or in melee", "when": "attack_modifiers", "...": "..."}
+  ]
+}
+```
+
+Its "within 5 feet or in melee" uses `any_of`, a test of its own holding a list of tests, true when
+any of them is.
 
 A spell adds how long it lasts and how it ends:
 
@@ -305,9 +322,6 @@ exception, kept so by three habits:
 
 ## 7. Open questions
 
-- **Removing a rule**: `remove` finds a list's items by name, but a rule has no name, so a campaign
-  can't take one rule out of base's prone. Proposed: every rule has a required `name`, which also
-  gives the event log something readable.
 - **How far a removal reaches**: merging along one line means a file's `remove` can take what a
   sibling parent gave, not only its own parents. In `inherits: [goblin, undead]`, a removal in
   undead's file could take something goblin gave. Proposed: a removal may take only what the
