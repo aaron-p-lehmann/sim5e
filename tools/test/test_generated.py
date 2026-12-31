@@ -336,3 +336,82 @@ def test_check_datafiles_makes_each_file_so_an_abstract_parent_fails(
         "nothing can be made of it alone; inherit a file that inherits it, such as "
         "base/datafiles/default_monsters/goblin.json"
     ]
+
+
+def test_empty_takes_the_folder_away_and_is_fine_when_it_isnt_there(
+    tmp_path: pathlib.Path,
+) -> None:
+    (tmp_path / "generated/base").mkdir(parents=True)
+    base.lib.generated.empty(tmp_path)
+    assert not (tmp_path / "generated").exists()
+    base.lib.generated.empty(tmp_path)
+
+
+def test_file_names_lists_every_json_file_by_its_path_in_order(tmp_path: pathlib.Path) -> None:
+    """Schema files too, which fingerprint counts."""
+    write_files(tmp_path, {"base/datafiles/b.json": {}, "base/datafiles/schemas/a.json": {}})
+    assert base.lib.generated.file_names(tmp_path, FOLDERS) == [
+        "base/datafiles/b.json",
+        "base/datafiles/schemas/a.json",
+    ]
+
+
+def test_fingerprint_changes_with_a_file(tmp_path: pathlib.Path) -> None:
+    write_files(tmp_path, FILES)
+    before = base.lib.generated.fingerprint(tmp_path, FOLDERS)
+    assert base.lib.generated.fingerprint(tmp_path, FOLDERS) == before
+    write_files(tmp_path, {"base/datafiles/classes/sorcerer.json": {"hit_die": 8}})
+    assert base.lib.generated.fingerprint(tmp_path, FOLDERS) != before
+
+
+def test_with_references_rewrites_each_ref_and_notes_the_schema_files() -> None:
+    """A `$ref` to a data file is rewritten but not noted, since its schema is written anyway."""
+    found: set[str] = set()
+    value: base.lib.datafiles.JsonValue = {
+        "items": {"$ref": "base/datafiles/schemas/spell.json"},
+        "anyOf": [{"$ref": "base/datafiles/mixins/level.json"}],
+    }
+    result = base.lib.generated.with_references(value, "base/datafiles/classes/x.json", found)
+    assert result == {
+        "items": {"$ref": "../schemas/spell.json"},
+        "anyOf": [{"$ref": "../mixins/level.json"}],
+    }
+    assert found == {"base/datafiles/schemas/spell.json"}
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ([{"inherits": ["a.json"]}], True),
+        ({"slot": {"inherits": ["a.json"]}}, True),
+        ([{"name": "a"}], False),
+        (3, False),
+    ],
+)
+def test_holds_inheriting_looks_at_every_depth(
+    value: base.lib.datafiles.JsonValue, expected: bool
+) -> None:
+    """An object that inherits, in a list or inside another object, counts."""
+    assert base.lib.generated.holds_inheriting(value) is expected
+
+
+def test_write_schemas_writes_each_class_schema_and_marks_the_abstract_ones(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Each data file's class schema goes in at its own path, with the schema files its fields
+    name, and the abstract files are marked by their schema's path."""
+    write_files(tmp_path, FILES)
+    into = tmp_path / "schemas_out"
+    abstract = base.lib.generated.write_schemas(tmp_path, FOLDERS, into)
+    assert abstract == {
+        "base/datafiles/mixins/level.json#": {"abstract": True},
+        "base/datafiles/mixins/proficiencies.json#": {"abstract": True},
+        "base/datafiles/mixins/simple_weapons.json#": {"abstract": True},
+    }
+    assert (into / "base/datafiles/classes/sorcerer.json").exists()
+    assert (into / "base/datafiles/schemas/spell.json").exists()
+
+
+def test_write_json_makes_its_folders(tmp_path: pathlib.Path) -> None:
+    base.lib.generated.write_json(tmp_path / "a/b/c.json", {"x": [1]})
+    assert json.loads((tmp_path / "a/b/c.json").read_text(encoding="utf-8")) == {"x": [1]}

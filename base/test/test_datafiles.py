@@ -3,6 +3,7 @@ merging the objects inside a file that inherit, checking a merged file against t
 ancestors name, and making an object from it. Each test reads small files it writes itself, and
 the object tests use small dataclasses of their own in place of generated ones."""
 
+import abc
 import collections.abc
 import dataclasses
 import json
@@ -554,3 +555,156 @@ def test_read_reads_each_file_once_and_hands_out_copies(tmp_path: pathlib.Path) 
     first["spells"] = []
     (tmp_path / "f.json").write_text('{"spells": ["shield"]}', encoding="utf-8")
     assert loader.read("f.json") == {"spells": ["bless"]}
+
+
+@pytest.mark.parametrize(
+    ("function", "value", "message"),
+    [
+        (base.lib.datafiles.as_object, [1], "f.json/x: give an object"),
+        (base.lib.datafiles.as_list, {"a": 1}, "f.json/x: give a list"),
+        (base.lib.datafiles.as_names, ["a", 1], "f.json/x: give a list of strings"),
+    ],
+)
+def test_the_narrowing_helpers_name_the_field_of_the_wrong_kind(
+    function: collections.abc.Callable[[JsonValue, str], object], value: JsonValue, message: str
+) -> None:
+    """Each says which kind it wanted, at the field."""
+    with pytest.raises(base.lib.datafiles.DataFileError, match=message):
+        function(value, "f.json/x")
+
+
+def test_schemas_of_reads_the_schema_list() -> None:
+    """With no `schema`, a file names none."""
+    assert base.lib.datafiles.schemas_of({"schema": ["s.json"]}, "f.json") == ["s.json"]
+    assert base.lib.datafiles.schemas_of({}, "f.json") == []
+
+
+@pytest.mark.parametrize(
+    ("item", "expected"),
+    [("darkvision", True), ({"name": "darkvision"}, True), ("smell", False), ({}, False)],
+)
+def test_is_named_matches_a_word_or_an_objects_name(item: JsonValue, expected: bool) -> None:
+    assert base.lib.datafiles.is_named(item, "darkvision") is expected
+
+
+def test_own_values_drops_the_keys_that_belong_to_one_file_only() -> None:
+    """`schema` stays, since it joins down the line like any list."""
+    values: JsonObject = {"inherits": ["a.json"], "remove": {}, "abstract": True,
+                          "schema": ["s.json"], "hit_die": 6}
+    assert base.lib.datafiles.own_values(values) == {"schema": ["s.json"], "hit_die": 6}
+
+
+def test_checked_part_takes_the_loader_keys_out_at_every_depth() -> None:
+    value: JsonValue = {"schema": ["s.json"], "levels": [{"inherits": ["a.json"], "hit_die": 6}]}
+    assert base.lib.datafiles.checked_part(value) == {"levels": [{"hit_die": 6}]}
+
+
+def test_inheriting_objects_finds_each_with_where_it_is_outermost_first() -> None:
+    inner: JsonObject = {"inherits": ["b.json"]}
+    outer: JsonObject = {"inherits": ["a.json"], "parts": [inner]}
+    found = base.lib.datafiles.inheriting_objects({"levels": [outer]}, "f.json")
+    assert found == [("f.json/levels/0", outer), ("f.json/levels/0/parts/0", inner)]
+
+
+def test_references_in_lists_every_ref_path() -> None:
+    schema: JsonValue = {"items": {"$ref": "a.json"}, "allOf": [{"$ref": "b.json"}]}
+    assert base.lib.datafiles.references_in(schema) == ["a.json", "b.json"]
+
+
+def test_with_scheme_marks_every_ref_and_nothing_else() -> None:
+    schema: JsonValue = {"items": [{"$ref": "a.json"}], "title": "a.json"}
+    assert base.lib.datafiles.with_scheme(schema) == {
+        "items": [{"$ref": "sim5e:a.json"}],
+        "title": "a.json",
+    }
+
+
+def test_all_of_asks_for_every_schema() -> None:
+    assert base.lib.datafiles.all_of(["a.json", "b.json"]) == {
+        "allOf": [{"$ref": "a.json"}, {"$ref": "b.json"}]
+    }
+
+
+def test_merge_line_merges_the_files_in_order(tmp_path: pathlib.Path) -> None:
+    """Each file's own values go over the ones before, and its own keys stay out."""
+    loader = write_files(
+        tmp_path,
+        {"a.json": {"abstract": True, "speed": 30, "tags": ["a"]},
+         "b.json": {"speed": 25, "tags": ["b"]}},
+    )
+    assert loader.merge_line(["a.json", "b.json"]) == {"speed": 25, "tags": ["a", "b"]}
+
+
+def test_merge_in_takes_away_before_merging(tmp_path: pathlib.Path) -> None:
+    """The removal reaches what the file's own ancestors gave, then the file's values go on."""
+    loader = write_files(tmp_path, {"a.json": {"tags": ["a", "b"]}})
+    values: JsonObject = {"inherits": ["a.json"], "remove": {"tags": ["a"]}, "tags": ["c"]}
+    assert loader.merge_in({"tags": ["a", "b"]}, values, "f.json") == {"tags": ["b", "c"]}
+
+
+def test_resolve_merges_an_inheriting_object_and_keeps_its_inherits(
+    tmp_path: pathlib.Path,
+) -> None:
+    loader = write_files(tmp_path, {"a.json": {"hit_die": 6, "spells": []}})
+    value: JsonValue = {"levels": [{"inherits": ["a.json"], "spells": ["bless"]}], "name": "Iver"}
+    assert loader.resolve(value, "f.json") == {
+        "levels": [{"inherits": ["a.json"], "hit_die": 6, "spells": ["bless"]}],
+        "name": "Iver",
+    }
+
+
+def test_schema_of_reads_a_schema_file_or_builds_one_for_a_data_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A data file's schema asks for every schema it and its ancestors name."""
+    loader = write_files(
+        tmp_path,
+        {"base/datafiles/schemas/s.json": {"type": "object"},
+         "level.json": {"schema": ["base/datafiles/schemas/s.json"]}},
+    )
+    checker = base.lib.datafiles.Checker(loader)
+    assert checker.schema_of("base/datafiles/schemas/s.json") == {"type": "object"}
+    assert checker.schema_of("level.json") == {"allOf": [{"$ref": "base/datafiles/schemas/s.json"}]}
+
+
+def test_registry_holds_every_schema_the_names_reach(tmp_path: pathlib.Path) -> None:
+    """A schema reached through another's `$ref` is in it too, by its scheme and path."""
+    loader = write_files(
+        tmp_path,
+        {"base/datafiles/schemas/a.json": {"items": {"$ref": "base/datafiles/schemas/b.json"}},
+         "base/datafiles/schemas/b.json": {"type": "string"}},
+    )
+    registry = base.lib.datafiles.Checker(loader).registry(["base/datafiles/schemas/a.json"])
+    assert registry["sim5e:base/datafiles/schemas/b.json"].contents == {"type": "string"}
+
+
+def test_make_inheriting_names_an_abstract_parent(monkeypatch: pytest.MonkeyPatch) -> None:
+    """It says what to inherit instead."""
+    monkeypatch.setattr(base.lib.datafiles, "class_of", lambda name: AbstractCreature)
+    with pytest.raises(base.lib.datafiles.DataFileError, match="creature.json is abstract"):
+        base.lib.datafiles.make_inheriting(AbstractCreature, {"inherits": ["creature.json"]}, "f")
+
+
+@dataclasses.dataclass(frozen=True, init=False)
+class AbstractCreature(abc.ABC):
+    """Stands in for an abstract file's class, made as the generated ones are."""
+
+    @abc.abstractmethod
+    def __init__(self) -> None:
+        """Only its children can be made."""
+
+
+@pytest.mark.parametrize(
+    ("hint", "value", "expected"),
+    [
+        (collections.abc.Sequence[int], [1, 2], (1, 2)),
+        (collections.abc.Mapping[str, int], {"a": 1}, frozendict({"a": 1})),
+        (int | None, None, None),
+        (int, 3, 3),
+    ],
+)
+def test_convert_makes_lists_tuples_and_objects_frozendicts(
+    hint: object, value: JsonValue, expected: object
+) -> None:
+    """None stays None where the field allows it, and a plain value stays as it is."""
+    assert base.lib.datafiles.convert(hint, value, "f.json") == expected
