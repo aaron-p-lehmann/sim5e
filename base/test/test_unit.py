@@ -78,6 +78,7 @@ def test_gather_defense_modifiers_goes_on_the_targets_board() -> None:
         (1, 20, base.lib.event_kinds.HitOutcome.MISS, False),
         (20, 20, base.lib.event_kinds.HitOutcome.CRITICAL_HIT, False),
         (19, 19, base.lib.event_kinds.HitOutcome.CRITICAL_HIT, False),
+        (20, 19, base.lib.event_kinds.HitOutcome.CRITICAL_HIT, False),
         # 19 + 5 = 24 against armor class 15
         (19, 20, base.lib.event_kinds.HitOutcome.HIT, True),
         # 10 + 5 = 15 ties armor class 15, which hits by the book
