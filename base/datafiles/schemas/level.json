@@ -74,7 +74,7 @@
           "description": "Whether it holds back limited uses, like spell slots, for later fights."
         }
       },
-      "description": "The controller settings this class changes, laid over the character's controller in level order by the code, so any of them can be left out. A class's target_preferences go in front of what's there, so the earlier ones become tie-breaks.",
+      "description": "The controller settings this class changes, so any of them can be left out. The code lays each class's settings over the character's controller once, the class with the fewest levels first, so the one with the most goes last and wins; on a tie, the class with the most recent level goes last. The character's own file goes over them all. A class's target_preferences go in front of what's there, so the earlier ones become tie-breaks.",
       "additionalProperties": false
     },
     "ability_score_improvement_levels": {
