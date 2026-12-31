@@ -71,14 +71,14 @@ class DefenseModifiers(base.lib.events.Event):
     armor_class_bonuses: list[int]
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(slots=True)
 class AttackCheckOrSave(base.lib.events.Event):
     """A d20 roll's dice are rolled, before anything is settled from them: an attack roll, an
     ability check or a saving throw. On the roller's board, with every die rolled, so the
     roller's rules (Lucky) can change them before the roller chooses one. For an attack roll,
-    then on the target's board too, with the one die the attacker chose, so the target's rules
-    (Lucky) can change it before the attack is settled. A rule changes the values in dice, and
-    the roller reads them after the publication.
+    then the same event on the target's board too, with the one die the attacker chose, so the
+    target's rules (Lucky) can change it before the attack is settled. A rule changes dice, and
+    the roller reads them after the publication and sets them anew before the next.
 
     Fields:
         roller: who rolls. A rule checks it to tell its owner's own rolls from attacks against
@@ -86,9 +86,10 @@ class AttackCheckOrSave(base.lib.events.Event):
         kind: what the d20 is rolled for.
         roll: the roll's modifiers, fixed, so a rule can see advantage and disadvantage.
         dice: the d20s as they came up. On the roller's board, the one or two dice rolled; on
-            the target's board, the one die the attacker chose. The roller chooses among them
-            once the publication is over: as advantage and disadvantage say on its own board,
-            and the lowest on the target's.
+            the target's board, the one die the attacker chose. For a reroll, the first die and
+            the new one on the roller's board, of which the lower is used. The roller chooses
+            among them once the publication is over: as advantage and disadvantage say on its
+            own board, and the lowest on the target's.
     """
 
     roller: base.lib.unit.Unit

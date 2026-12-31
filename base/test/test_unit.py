@@ -45,26 +45,6 @@ class AddsToOwnAttackBonus(base.lib.events.Subscription[base.lib.unit.Unit]):
         return True
 
 
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class AddsADie(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A rule that adds a die of its own to any d20s published on its owner's board, so a test
-    can see the roller choose from what the rules left.
-
-    Fields:
-        die: the die it adds.
-    """
-
-    die: int
-
-    def start(self) -> None:
-        self.listen(self.owner.board, base.lib.event_kinds.AttackCheckOrSave, self.dice_rolled)
-
-    def dice_rolled(self, event: base.lib.event_kinds.AttackCheckOrSave) -> bool:
-        """Add the die, and go on listening."""
-        event.dice.append(self.die)
-        return True
-
-
 def test_gather_attack_modifiers_starts_the_gathering_on_the_attackers_board() -> None:
     """The gathering starts from the longsword's +5 and the book's 20, and a rule on the
     attacker's board adds to both. Nothing goes on the target's board."""
@@ -90,33 +70,6 @@ def test_gather_defense_modifiers_goes_on_the_targets_board() -> None:
     assert base.test.building.published(log) == [("DefenseModifiers", "unit:target-1")]
     assert defense.attack is modifiers
     assert not defense.armor_class_bonuses
-
-
-@pytest.mark.parametrize(("rule_die", "expected"), [(None, [7, 12]), (18, [7, 12, 18])])
-def test_publish_attack_dice_returns_the_dice_as_the_rules_left_them(
-    rule_die: int | None, expected: list[int]
-) -> None:
-    """The dice go on the attacker's board, and a rule there can add to them."""
-    fight, log = base.test.building.new_fight(())
-    attacker, _ = fight.initiative
-    if rule_die is not None:
-        attacker.add_subscription(AddsADie(attacker, rule_die))
-    assert attacker.publish_attack_dice(base.test.building.LONGSWORD_ROLL, [7, 12]) == expected
-    assert base.test.building.published(log) == [("AttackCheckOrSave", "unit:attacker-1")]
-
-
-@pytest.mark.parametrize(("rule_die", "expected"), [(None, 12), (3, 3), (18, 12)])
-def test_offer_attack_die_returns_the_lowest_the_targets_rules_left(
-    rule_die: int | None, expected: int
-) -> None:
-    """The chosen 12 goes on the target's board. A rule there that adds a lower die wins, and
-    one that adds a higher die doesn't, since the target's rules are on its side."""
-    fight, log = base.test.building.new_fight(())
-    attacker, target = fight.initiative
-    if rule_die is not None:
-        target.add_subscription(AddsADie(target, rule_die))
-    assert attacker.offer_attack_die(target, base.test.building.LONGSWORD_ROLL, 12) == expected
-    assert base.test.building.published(log) == [("AttackCheckOrSave", "unit:target-1")]
 
 
 @pytest.mark.parametrize(

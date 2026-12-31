@@ -134,7 +134,7 @@ class TakesTheHighestOfAnotherDie(base.lib.events.Subscription[base.lib.unit.Uni
         """Change the owner's own dice, and go on listening."""
         if event.roller is self.owner:
             highest = max(event.dice + [self.owner.dice.roll(20)])
-            event.dice[:] = [highest] * len(event.dice)
+            event.dice = [highest] * len(event.dice)
         return True
 
 
@@ -149,7 +149,7 @@ class TakesTheLowestOfAnotherDie(base.lib.events.Subscription[base.lib.unit.Unit
     def dice_rolled(self, event: base.lib.event_kinds.AttackCheckOrSave) -> bool:
         """Change the die of an attack against the owner, and go on listening."""
         if event.roller is not self.owner:
-            event.dice[:] = [min(event.dice + [self.owner.dice.roll(20)])]
+            event.dice = [min(event.dice + [self.owner.dice.roll(20)])]
         return True
 
 
