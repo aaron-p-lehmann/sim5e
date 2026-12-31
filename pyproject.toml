@@ -99,6 +99,8 @@ markers = [
     "fight: base/lib/fight.py and base/lib/controller.py: turns and the order choices are put in",
     "clock: base/lib/clock.py: time passing in order, dawn and checks for the unexpected",
     "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
+    # Data files
+    "datafiles: base/lib/datafiles/: merging, loading and checking data files, and their objects",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
     "timing: tools/time_events.py: how fast the event core runs",
