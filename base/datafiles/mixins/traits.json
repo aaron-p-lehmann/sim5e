@@ -3,6 +3,7 @@
   "schema": [
     "base/datafiles/schemas/traits.json"
   ],
+  "speeds": {},
   "senses": {},
   "resistances": [],
   "vulnerabilities": [],

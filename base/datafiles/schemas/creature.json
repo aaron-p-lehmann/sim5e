@@ -7,7 +7,6 @@
     "species",
     "ability_scores",
     "armor_class",
-    "speeds",
     "abilities",
     "makes_death_saves"
   ],
@@ -68,22 +67,6 @@
     },
     "armor_class": {
       "type": "integer"
-    },
-    "speeds": {
-      "type": "object",
-      "propertyNames": {
-        "enum": [
-          "walking",
-          "flying",
-          "swimming",
-          "climbing",
-          "burrowing"
-        ]
-      },
-      "additionalProperties": {
-        "type": "integer",
-        "minimum": 0
-      }
     },
     "abilities": {
       "type": "array",

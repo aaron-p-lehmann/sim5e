@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Senses, defenses and languages, which a creature has of its own and gets from its species. Each is a set: the code joins a creature's own with its species', so a species repeated in the stack adds nothing more.",
+  "description": "Speeds, senses, defenses and languages, which a creature has of its own and gets from its species. The code joins a creature's own with its species', taking the higher of two speeds or senses of the same kind, so a species repeated in the stack adds nothing more.",
   "type": "object",
   "required": [
+    "speeds",
     "senses",
     "resistances",
     "vulnerabilities",
@@ -11,6 +12,22 @@
     "languages"
   ],
   "properties": {
+    "speeds": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "walking",
+          "flying",
+          "swimming",
+          "climbing",
+          "burrowing"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
     "senses": {
       "type": "object",
       "propertyNames": {

@@ -4,6 +4,9 @@
     "base/datafiles/mixins/creature_types/humanoid.json",
     "base/datafiles/mixins/sizes/small.json"
   ],
+  "speeds": {
+    "walking": 30
+  },
   "senses": {
     "darkvision": 60
   },

@@ -24,9 +24,6 @@
     "charisma": 8
   },
   "armor_class": 15,
-  "speeds": {
-    "walking": 30
-  },
   "skill_proficiencies": [
     "stealth"
   ]
