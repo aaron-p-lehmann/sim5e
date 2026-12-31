@@ -7,13 +7,18 @@ import dataclasses
 import typing
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Event:
+# A plain class with no methods, which pylint counts as too few; a dataclass base would make every
+# kind frozen or every kind changeable, and a Protocol with nothing in it would match any object.
+class Event:  # pylint: disable=too-few-public-methods
     """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds.
 
-    A frozen dataclass, so Python refuses any kind of event that isn't one too: no event changes
-    once it's made. It has no fields, so a slotted kind takes no attributes beyond its own.
+    A kind is a frozen dataclass when it only says what happened, and a slotted one when rules
+    hearing it set a result on it (Silvery Barbs asking for a reroll). Event itself is a plain
+    class, since Python refuses a frozen dataclass and a changeable one with one dataclass base.
+    Its slots are empty, so a slotted kind takes no attributes beyond its own.
     """
+
+    __slots__ = ()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -34,8 +39,8 @@ type OrderChooser = collections.abc.Callable[[Event, list[Listening]], list[List
 def rules_then_choices(  # pylint: disable=unused-argument
     event: Event, listenings: list[Listening]
 ) -> list[Listening]:
-    """The order outside a fight: rules that need no choice first, then choices, each in the order
-    they started listening."""
+    """The order outside a fight: rules that need no choice first, then choices. The order inside
+    each group isn't promised, and nothing should rely on it."""
     rules, choices = rules_and_choices(listenings)
     return rules + choices
 
@@ -236,6 +241,11 @@ class Subscriber:
         default_factory=list, init=False
     )
 
+    def __deepcopy__(self, memo: dict[int, object]) -> typing.Self:
+        """Itself, not a copy: an event only names a subscriber, such as a unit, so a copy of the
+        event (as the event log keeps) names the very same one."""
+        return self
+
     def add_subscription(self, subscription: "Subscription[Subscriber]") -> None:
         """Hold the subscription and start it listening."""
         self.subscriptions.append(subscription)
@@ -269,6 +279,11 @@ class Subscription[Owner: Subscriber](abc.ABC):
     listening_on: list[tuple[Board, Listening]] = dataclasses.field(
         default_factory=list, init=False
     )
+
+    def __deepcopy__(self, memo: dict[int, object]) -> typing.Self:
+        """Itself, not a copy, as for a Subscriber: an event can name the subscription that gave
+        it something, such as advantage, and a copy of the event names the very same one."""
+        return self
 
     @abc.abstractmethod
     def start(self) -> None:

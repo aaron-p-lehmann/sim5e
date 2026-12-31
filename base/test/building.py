@@ -1,50 +1,101 @@
-"""Builders the tests share: a core, units with scripted dice, the book's attack rules, a sword."""
+"""Builders the tests share: a core, an event log tests can read, scripted dice and units that
+roll them, the book's attack rules and a sword."""
 
+import collections.abc
 import dataclasses
 
 import base.lib.attacks
 import base.lib.controller
 import base.lib.damage
 import base.lib.dice
+import base.lib.event_kinds
 import base.lib.event_log
 import base.lib.events
+import base.lib.fight
 import base.lib.unit
 
-BOOK_RULES = base.lib.attacks.AttackRules(
-    ties_hit=True, critical_from=20, natural_one_misses=True, critical_fumbles=False
-)
+BOOK_RULES = base.lib.attacks.AttackRules(hit_margin=0)
 
-# What a hit publishes, in order: the attack's modifiers, its adjudication on the attacker's
-# board and then the target's, its outcome, then the damage's two events
-HIT_EVENTS = [
+# The attack's events before its outcome: the attack's modifiers on the attacker's board and the
+# defense's on the target's, then its dice on the attacker's board and the chosen die on the
+# target's
+ROLL_EVENTS = [
     "AttackModifiers",
+    "DefenseModifiers",
+    "AttackCheckOrSave",
+    "AttackCheckOrSave",
+]
+# What a hit publishes, in order: the roll's events, its adjudication on the attacker's board and
+# then the target's, the PotentialHit on both, then the damage's two events
+HIT_EVENTS = ROLL_EVENTS + [
     "AttackAdjudication",
     "AttackAdjudication",
-    "Attack",
+    "PotentialHit",
+    "PotentialHit",
     "DamageModifiers",
     "Damage",
 ]
-# What a miss publishes, in order: the same attack events, then the Miss
-MISS_EVENTS = [
-    "AttackModifiers",
+# What a miss publishes, in order: the roll's events, its adjudication, then the Miss on the
+# attacker's board and then the target's
+MISS_EVENTS = ROLL_EVENTS + [
     "AttackAdjudication",
     "AttackAdjudication",
-    "Attack",
+    "Miss",
     "Miss",
 ]
+# What a natural 1 publishes, in order: the roll's events, then the Miss on both boards with no
+# adjudication
+NATURAL_ONE_EVENTS = ROLL_EVENTS + [
+    "Miss",
+    "Miss",
+]
+# What a critical hit publishes, in order: the roll's events, the PotentialHit on both boards with
+# no adjudication, then the damage's two events
+CRITICAL_HIT_EVENTS = ROLL_EVENTS + [
+    "PotentialHit",
+    "PotentialHit",
+    "DamageModifiers",
+    "Damage",
+]
+
+NO_DEFENSES = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset())
 
 
-def check_hit(
-    rules: base.lib.attacks.AttackRules, die: int, total: int, armor_class: int, hits: bool
-) -> None:
-    """Check that rules settle an attack with this die and total against this armor class the
-    way the test expects. Base's tests and each campaign's use it on their own rules."""
-    assert rules.hits(die, total, armor_class) is hits
+@dataclasses.dataclass(frozen=True, slots=True)
+class ScriptedDice(base.lib.dice.Dice):
+    """Dice that give the rolls they were given, in order, so a test knows every roll.
+
+    Fields:
+        rolls: every roll the test needs, in the order they're rolled.
+        remaining: the rolls not yet given. Set once, when the dice are made; it moves on with
+            each roll, as RandomDice's generator does.
+    """
+
+    rolls: tuple[int, ...]
+    remaining: collections.abc.Iterator[int] = dataclasses.field(
+        init=False, repr=False, compare=False
+    )
+
+    def __post_init__(self) -> None:
+        # The dataclasses documentation's way to set a field of a frozen class when it's made
+        object.__setattr__(self, "remaining", iter(self.rolls))
+
+    def roll(self, sides: int) -> int:
+        """The next scripted roll. Raises ValueError if there's none left, or if it can't come up
+        on a die with this many sides."""
+        try:
+            rolled = next(self.remaining)
+        except StopIteration as error:
+            raise ValueError(f"No scripted roll left for a d{sides}") from error
+        if not 1 <= rolled <= sides:
+            raise ValueError(f"A d{sides} can't roll {rolled}")
+        return rolled
 
 
-def check_fumble(rules: base.lib.attacks.AttackRules, die: int, fumble: bool) -> None:
-    """Check that rules count this die as a fumble, or not, as the test expects."""
-    assert rules.is_fumble(die) is fumble
+# Slashing 1d8 + 3, with +5 to hit
+LONGSWORD = base.lib.attacks.ToHitAttack(
+    "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]
+)
 
 
 def describe_entry(entry: base.lib.event_log.LogEntry) -> tuple[str, str, int, str, str]:
@@ -65,12 +116,6 @@ def describe_entry(entry: base.lib.event_log.LogEntry) -> tuple[str, str, int, s
     return (type(entry).__name__, entry.board_id, entry.depth, *about)
 
 
-# Slashing 1d8 + 3, with +5 to hit
-LONGSWORD = base.lib.attacks.Weapon(
-    "longsword", True, 5, [base.lib.damage.DamagePart("slashing", 1, 8, 3)]
-)
-
-
 def new_core(
     recorder: base.lib.events.Recorder | None = None,
 ) -> base.lib.events.EventCore:
@@ -84,25 +129,26 @@ def new_core(
 def new_unit(
     core: base.lib.events.EventCore,
     name: str,
-    rolls: list[int],
+    rolls: tuple[int, ...],
     hit_point_maximum: int = 20,
-    resistances: frozenset[str] = frozenset(),
+    defenses: base.lib.damage.Defenses = NO_DEFENSES,
 ) -> base.lib.unit.Unit:
     """A unit with armor class 15, +2 on every saving throw, and dice that roll these rolls. It
     has 20 hit points unless hit_point_maximum says otherwise, for a test whose damage would
-    otherwise drop it to 0, and resists only the damage types in resistances."""
+    otherwise drop it to 0, and no resistances, vulnerabilities or immunities unless defenses
+    gives them."""
     stats = base.lib.unit.UnitStats(
         name,
         hit_point_maximum,
         15,
         {"constitution": 2, "dexterity": 2},
-        base.lib.damage.Defenses(set(resistances), set(), set()),
+        defenses,
     )
     return base.lib.unit.Unit(
         core,
         stats,
         base.lib.controller.Controller(),
-        base.lib.dice.ScriptedDice(rolls),
+        ScriptedDice(rolls),
     )
 
 
@@ -126,3 +172,52 @@ class TestRecorder(base.lib.event_log.EventLog):
             for entry in self.publications()
             if board is None or entry.board_id == board.board_id
         ]
+
+
+def new_fight(
+    attacker_rolls: tuple[int, ...],
+    target_rolls: tuple[int, ...] = (),
+) -> tuple[base.lib.fight.Fight, TestRecorder]:
+    """A fight between an attacker and a target with these rolls, with a log of every
+    publication."""
+    log = TestRecorder()
+    core = new_core(log)
+    attacker = new_unit(core, "attacker", attacker_rolls)
+    target = new_unit(core, "target", target_rolls)
+    fight = base.lib.fight.Fight(core, BOOK_RULES, [attacker, target])
+    return fight, log
+
+
+def published(log: TestRecorder) -> list[tuple[str, str]]:
+    """Each publication's kind of event and the board it went on, in order, for a test to
+    compare."""
+    return [(type(entry.event).__name__, entry.board_id) for entry in log.publications()]
+
+
+def longsword_defense(
+    attacker: base.lib.unit.Unit, target: base.lib.unit.Unit, critical_from: int = 20
+) -> base.lib.event_kinds.DefenseModifiers:
+    """The modifiers of a longsword attack from attacker on target, built by hand with nothing
+    gathered, and the defense that holds them."""
+    modifiers = base.lib.event_kinds.AttackModifiers(
+        attacker,
+        target,
+        LONGSWORD,
+        BOOK_RULES,
+        base.lib.dice.RollGathering([5], [], []),
+        critical_from,
+    )
+    return base.lib.event_kinds.DefenseModifiers(modifiers, [])
+
+
+# The roll's modifiers for a longsword with nothing else: +5, no advantage or disadvantage
+LONGSWORD_ROLL = base.lib.dice.RollModifiers((5,), (), ())
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class ListensForNothing(base.lib.events.Subscription[base.lib.events.Subscriber]):
+    """A subscription that listens for nothing, for a test that needs one to put in an event's
+    list, such as a source of advantage or a rule asking for a reroll."""
+
+    def start(self) -> None:
+        """Nothing to listen for."""

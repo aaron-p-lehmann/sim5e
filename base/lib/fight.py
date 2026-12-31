@@ -1,5 +1,5 @@
-"""Fights: the rules and the simulator at work. A fight publishes turn order on its own board
-(base/docs/design/events.md, sections 2 and 3)."""
+"""Fights: the rules and the simulator at work. A fight starts each unit's turn on that unit's own
+board (base/docs/design/events.md, sections 2 and 3)."""
 
 import dataclasses
 
@@ -12,7 +12,9 @@ import base.lib.unit
 @dataclasses.dataclass(slots=True, eq=False)
 class Fight:
     """A fight: its board, its attack rules and its units in initiative order. core is shared
-    with every board in the fight; a turn's start makes the fight its order chooser."""
+    with every board in the fight; a turn's start makes the fight its order chooser. The fight's
+    own board is for events about the fight itself, such as a unit joining or a round starting,
+    which come later; moves go on the room's."""
 
     core: base.lib.events.EventCore
     rules: base.lib.attacks.AttackRules
@@ -23,17 +25,6 @@ class Fight:
     def __post_init__(self) -> None:
         self.board = self.core.new_board("fight", "fight")
         self.turn = self.initiative[0]
-
-    def add_unit(self, unit: base.lib.unit.Unit, place: int) -> None:
-        """Add unit to the fight after it has started, and say so on the fight's board.
-
-        Arguments:
-            unit: the unit joining, such as a summoned creature or reinforcements.
-            place: where it goes in the initiative order, counted from 0, as the caller decides
-                (a summoned creature often acts right after its summoner).
-        """
-        self.initiative.insert(place, unit)
-        self.board.publish(base.lib.event_kinds.UnitJoin(unit))
 
     def start_turn(self, unit: base.lib.unit.Unit) -> None:
         """Start unit's turn: from now on its controller orders things that happen at once."""

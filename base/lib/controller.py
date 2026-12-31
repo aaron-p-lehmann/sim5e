@@ -1,6 +1,6 @@
 """Controllers: what answers a unit's choices (base/docs/design/events.md, section 1). The rules
 code asks; the controller answers. Choices that belong to one spell or feature, like when to cast
-Shield, are settings of that spell's or feature's own subscription, so the prototype's controller
+Shield, are settings of that spell's or feature's own subscription, so the controller so far
 answers only the order of things that happen at once."""
 
 import collections.abc
@@ -9,7 +9,7 @@ import dataclasses
 import base.lib.events
 
 
-@dataclasses.dataclass(slots=True, eq=False)
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class Controller:
     """The simulator's controller: it answers every choice itself, asking nobody."""
 
@@ -33,10 +33,12 @@ class Controller:
                 A choice whose owner isn't in it goes last.
         """
         rules, choices = base.lib.events.rules_and_choices(listenings)
-        return rules + sorted(choices, key=lambda listening: place(listening, initiative))
+        return rules + sorted(
+            choices, key=lambda listening: initiative_order(listening, initiative)
+        )
 
 
-def place(
+def initiative_order(
     listening: base.lib.events.Listening,
     initiative: collections.abc.Sequence[base.lib.events.Subscriber],
 ) -> int:

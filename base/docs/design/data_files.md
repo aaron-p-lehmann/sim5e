@@ -8,7 +8,7 @@ in `backticks` are proposed and can all change.
 
 - **Rules**: the book rules in `base`, house rules in each campaign's own data files and docs
   ([events.md](events.md), section 0).
-- **Units**: ability scores, armor class, hit points, speeds, saves, skills, resistances,
+- **Creatures**: ability scores, armor class, hit points, speeds, saves, skills, resistances,
   vulnerabilities, immunities, senses; actions (attack bonus, reach or range, damage dice and type,
   save difficulty, area); resources and how they recover; whether it makes death saves; which
   features, spells and controller the unit has.
@@ -18,16 +18,29 @@ in `backticks` are proposed and can all change.
   starts from Character's controller and gets each class's settings through the character's levels,
   then the character's own, then the fight's.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
-- **Classes**: each class in its own data file, defined level by level.
-- **Characters**: each starts from Character, a Unit with levels (the Character schema adds
-  `levels`; Unit has none, so a goblin has no levels), and lists its race and the class levels
-  taken, in the order they were taken (5e cares which class came first), with the choices made at
-  each. Its classes are data it lists, not files it inherits from. A level means a level of a class,
-  and `levels` is a stack with one object for each level taken. Iver, a level 2 sorcerer, has two
-  sorcerer objects, not one sorcerer object saying 2. Each names the class and his choices at that
-  level (the first: his sorcerous origin, cantrips and spells known; the second: one more spell
-  known), and which level of the class it is follows from its place in the stack. What every
-  sorcerer gets at a level, like Font of Magic at 2, comes from the sorcerer's class file.
+- **Classes and subclasses**: each in its own data file, built from mixins (section 4), with
+  what the class gains at each level.
+- **Species**: each in its own data file, built from a size and a creature type, with what it
+  gains at each level.
+- **Monster types**: each, such as Goblin, in its own data file, built from a size and a creature
+  type like a species, with the monster's stat block.
+- **Abilities**: each in its own data file, built from the kinds of ability it is (section 4), such
+  as an opportunity attack being both a melee ability and a reaction.
+- **Characters**: each starts from Character, a Creature with levels (Character adds `levels`;
+  Creature has none, so a goblin has no levels). Iver's file is "lots of stacks of things to
+  describe his class, race, and other things": his species, and the class levels taken, in the order
+  they were taken (5e cares which class came first), with the choices made at each. A level means a
+  level of a class, and `levels` is a stack with one object for each level taken. Iver, a level 2
+  sorcerer, has two sorcerer objects, not one sorcerer object saying 2. Each inherits the sorcerer's
+  file and adds his choices at that level (the first: his sorcerous origin, cantrips and spells
+  known; the second: one more spell known), and which level of the class it is follows from its
+  place in the stack. What every sorcerer gets at a level, like Font of Magic at 2, comes from the
+  sorcerer's file. His `species` is a stack the same way, with one Human for each level.
+- **Monsters**: a creature with no class levels has a stack too, `creature_types`, with one object
+  for each hit die, each inheriting a monster type's file: "A goblin with 2 hit dice is a Creature
+  with 2 Goblin in its creature_types stack, just like how Iver is a Character with 2 Human in his
+  species stack." Goblin is Small, so those are 2d6. "That will keep the same paradigm with
+  monsters that we're doing with characters."
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
@@ -38,39 +51,68 @@ data files and code (for the simulation): "monster tactics go in the docs, becau
 campaign regardless of party composition." The party's tactics belong in the simulation only. A
 fight's data file notes only the fight's name and the document it comes from.
 
-## 2. Schemas
+## 2. Schemas and classes
 
-- Every kind of data file has a schema, a JSON Schema file in `datafiles/schemas`, and every file
-  is checked against its schema when it's loaded, raising a clear error that names the file and
-  the field. Individual data files get no automated tests of their own (STYLE.md).
-- Schemas come at a finer grain than whole files: each part that shows up in more than one place
-  (a level, a rule, a damage roll) has a schema of its own, and the file schemas build from them
-  with JSON Schema references.
-- The schemas are turned into Python dataclasses with datamodel-code-generator, so the code reads
-  a data file as typed objects rather than dictionaries. Each part's schema becomes its own
-  dataclass, such as a `Level`. They're built when the program starts, after the schema trees
-  are merged, and never checked in. Both tox envs build the same dataclasses into a git-ignored
-  folder first: the tests env so the tests can use them, and the lint env so strict mypy can check
-  the code that uses them. Every build empties that folder first, so nothing runs against old
-  classes. A `clean` tox env empties it on its own; one small step in `tools/` does the emptying,
-  and `clean`, `tests` and `lint` all run it.
-- Every field in a schema is required, and the defaults live in the base data files, all in one
-  place (STYLE.md). A goblin file that leaves out its speed gets it from base's unit file, and a
+- Every data file is checked when it's loaded, raising a clear error that names the file and the
+  field, and every problem in it is reported, not just the first. Individual data files get no
+  automated tests of their own (STYLE.md).
+- A file's schema comes from the abstract files it inherits (section 4): each abstract file names,
+  in its `schema` field, the schema files for the fields it adds, such as
+  `"schema": ["base/datafiles/schemas/level.json"]`. The schema files are plain JSON Schema, so
+  editors and JSON Schema tools understand them. `schema` is a list, so it joins like any other
+  list (section 3), and a file's schema is every schema its ancestors name, all of which it must
+  meet: a Barbarian file is checked against what Level, the armor mixins and the weapon mixins
+  together ask for. A mixin's field types live in its schema file and their defaults in its data
+  file, so each fact has one place. JSON Schema's own references are kept for pulling in the small
+  shared parts, like a damage roll.
+- Every data file becomes its own Python class, "which will almost always be used via their
+  superclasses": the Barbarian file's class has as bases the classes of Level, the armor mixins and
+  the weapon mixins, so the code asks for a `Level` and gets a Barbarian, or asks whether an
+  ability is a `ReactionAbility`. Each class declares the fields its schema adds, so mypy knows
+  every field through the mixins, and a class missing a field its mixin declares fails mypy's
+  check.
+- Every one of these classes is a frozen dataclass, leaves included: "I'd very much prefer
+  freezing them." Nothing can change them or add attributes to them. They aren't slotted:
+  Python refuses a class with two slotted bases, and multiple inheritance is the point. Slotting
+  only the leaves gains nothing, because with unslotted bases the leaves' objects still get a
+  `__dict__`, and frozen already refuses new attributes.
+- A file's class holds the file's merged values as its defaults. Python's own rules for inherited
+  defaults never decide a value: the loader merges the values first, by section 3, and the class
+  is built from the merged result.
+- An object of a file's class is one thing of that kind: two goblins in a fight are two goblin
+  objects. They're the same frozen values, so what tells them apart in a fight is their Unit.
+- The Unit is code, not a data file: a slotted class, not frozen, that holds a frozen leaf (a
+  goblin, or Iver) as its stats, and everything that changes during a game, such as current and
+  temporary hit points, spent reactions, conditions and position. All the changing fields live
+  there. Python refuses a changeable dataclass that inherits a frozen one ("cannot inherit
+  non-frozen dataclass from a frozen one"), and the reverse, so the Unit holds the leaf rather than
+  inheriting it. The event core's Unit already works this way.
+- The classes are generated before the linters and mypy run: "If we have the generator generate all
+  the classes before the linter and mypy work, they'll be able to check them."
+  datamodel-code-generator makes them. Our loader's only part is writing, for each data file, a
+  schema whose `allOf` names its parents' generated schemas, holding the fields from the schema
+  files the file itself names and its merged values as `default`s; the tool turns `allOf` into base
+  classes, and with `--use-default` keeps the defaults. They're never checked in. Both tox envs
+  build them into a git-ignored folder first: the tests env so the tests can use them, and the lint
+  env so strict mypy can check the code that uses them. Each build empties that folder first, so
+  nothing runs against old classes, and a `clean` tox env empties it on its own. The program builds
+  them as a step of its own before it runs, and at start checks that they're up to date with the
+  data files, failing with a clear message if not.
+- Every field in a schema is required, and the defaults live in the abstract files that add them,
+  all in one place (STYLE.md). A goblin file that leaves out its speed gets it from Humanoid, and a
   file that inherits from nothing must give everything. Controller choices work the same way: the
   base controller files hold the simulator's answers, and a choice nobody answered fails the check
   on the merged files rather than being asked in the middle of a fight.
 
 ## 3. Inheritance
 
-Both schemas and data files can inherit from other files: a goblin boss starts from a goblin, Iver
-starts from Character, and Iver's controller from Character's controller. Our own loader does the
-merging, for both. A schema can be a merged tree too, listing parents in its own `inherits` array,
-and it's put together before any data file is checked against it. JSON Schema's own references are
-kept for pulling in the small shared parts, like a `Level`. A data file is merged before the schema
-check, so the check sees the whole file. A data file can inherit from several files, listed in an
-`inherits` array (a "goblin" that is also "undead"). The loader merges them in the array's order,
-each over the ones before it, and then the file itself over all of them. How two values merge
-depends on what kind of value they are:
+Data files inherit from other files: a goblin boss starts from a goblin, Iver starts from
+Character, and Iver's controller from Character's controller. Our own loader does the merging. A
+file lists its parents in an `inherits` array, each by its path from the repo's top folder, such
+as `base/datafiles/mixins/level.json`, so a campaign's file names base's files the same way base's
+own files do. A file can inherit from several files (a "goblin" that is also "undead"). The
+loader merges them in the array's order, each over the ones before it, and then the file itself
+over all of them. How two values merge depends on what kind of value they are:
 
 1. A plain value (a number, a word): the later file wins. A goblin that is also undead gets type
    `undead`.
@@ -78,27 +120,156 @@ depends on what kind of value they are:
    and gains Undead Fortitude.
 3. An object: merged key by key, with these same rules.
 4. Taking away something a parent gave: the file says so in a `remove` list. A goblin that lost
-   Nimble Escape removes it rather than leaving it out.
+   Nimble Escape removes it rather than leaving it out. `remove` has the same shape as the file:
+   under a list's key, the names of the items to take away (an item's `name`, or the item itself
+   when it's a plain word); under an object's key, what to take away inside it. A file can take
+   away only what its own ancestors gave. Removing something none of them gave is an error, since
+   it's most likely a misspelling, or a file reaching into a sibling's values.
+
+An object meeting a list, or either meeting a plain value, is an error naming the field: none of
+the rules covers it, and it nearly always means one file has the shape wrong.
+
+Each file is merged once, the first time it comes up. Mixins share parents (each armor mixin may
+start from the same proficiency file), and with lists joined, a shared file merged twice would
+give its lists twice. So the loader lines the files up first (each parent's own ancestors before
+it, each file once), then merges along that line: each file takes away what its `remove` names
+from what its own ancestors gave, then merges its own values over everything merged so far. In
+`inherits: [goblin, undead]`, undead comes after goblin on the line, but undead's `remove` can't
+take anything goblin gave, because goblin isn't undead's ancestor.
+
+Any object inside a file can inherit too, with its own `inherits` and `remove`, merged by the same
+rules. That's how a stack works: each of Iver's levels is an object that inherits the sorcerer's
+file and adds his choices at that level, so it becomes an object of the sorcerer's class.
+
+An object like that has no file of its own to name a class after, so it's an object of its
+parent's class. An individual written in a fight's file works the same way: Grik, one goblin in
+that fight, is a Creature with two Goblin hit dice in its stack, each entry an object of Goblin's
+class:
+
+```json
+{"inherits": ["base/datafiles/mixins/creature.json"],
+ "name": "Grik",
+ "creature_types": [{"inherits": ["base/datafiles/monsters/goblin.json"]},
+                    {"inherits": ["base/datafiles/monsters/goblin.json"]}]}
+```
+
+No inline object with several parents is expected. If one ever turns up, the generator makes a
+class for that list of parents, with each parent's class as a base.
 
 If these rules turn out wrong too often, we revisit them.
 The check runs only on the merged result, so a file on its own doesn't have to pass: Iver's file
 leaves out what Character gives every character.
 
-## 4. How a rule is written
+## 4. Abstract files and mixins
 
-A rule is written in three parts, named so it reads like a sentence: `when` (which event), `if` (a
-list of tests that must all be true) and `then` (a list of outcomes). Each test and outcome is a
-small named piece with its own settings, and each name matches one small class in the code. "self"
-means the unit the rule is attached to. A rule about an attack always names both roles, `attacker`
-and `target`, each `self`, `ally`, `enemy` or `anyone`, and both are required. Anything that carries
-rules (a feature, a condition, a spell) keeps them in a `rules` array, even when there's only one,
-so the code always reads the same shape. A sketch, not a final format:
+"I think we need to have some "abstract" datafiles that will always be inherited." An abstract file
+says so with `"abstract": true`, which isn't inherited. It's never loaded on its own, only through
+the files that inherit it. Its class is abstract too: the generator gives it `abc.ABC` as a base and
+an abstract `__init__`, so Python refuses to make one even with every value given ("Can't
+instantiate abstract class") and mypy flags any code that tries. Each file that inherits it gets
+its own `__init__` from the dataclass decorator, so it can be made. A field the abstract file gives
+no value for also has no default in its class. `tox -e lint` checks every data file, the linters'
+rule applied to data files: an abstract file against its schema for the values it gives, without
+requiring the fields it leaves to its children, and every other file in full. Every file,
+abstract or not, becomes a class that mypy checks: "I think you should create classes from all of
+the data files and lint all of them."
+
+"We lean hard into multiple inheritance." A part of a class, species or ability becomes a mixin of
+its own when it holds several things, when it's likely to be selected for later, or when it has
+special rules. Anything else is written directly in the file that has it: "There are a lot of
+characteristics of barbarians that don't include multiple things, are not shared by other
+classes, and aren't likely to be selected for, so they will be listed directly in the datafile."
+The mixins so far, each a file of its own:
+
+- **Creatures**: Creature (what every creature's file has, such as an array of species and the
+  `creature_types` stack) and Character(Creature) (adds an array of levels). A monster needs no
+  mixin of its own: it's a Creature whose hit dice come from its `creature_types`. "Unit" is kept
+  for the object in a fight that holds a creature (section 2).
+- **Levels**: Level(ProficiencyBonus, ASI), the ability score improvement.
+- **Hit dice**: no mixin. Each holds one number, so Level has a `hit_die` field that each class file
+  sets, and each size has a `monster_hit_die`. A Creature works out its hit dice: with any class
+  levels, one die per level, of that level's class; with none, one die per `creature_types` entry,
+  of the `monster_hit_die` of that entry's size. By the book a character gets the die's maximum at
+  first level, then a roll or the die's average at each level after. A campaign can set every level
+  to the maximum. If a rule ever picks classes by their hit die, hit-dice mixins can come back.
+- **Spell slots**: FullCaster (the wizard's and bard's slots by level), HalfCaster (the paladin's
+  and ranger's).
+- **Proficiencies**: LightArmor, MediumArmor, HeavyArmor, Shields, SimpleWeapons, MartialWeapons,
+  each with the list of what it makes the unit proficient in.
+- **Classes and subclasses**: for example Barbarian(Level, LightArmor, MediumArmor, Shields,
+  SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has
+  `abilities_by_level`, a dictionary from a level to the array of abilities gained at it.
+- **Sizes and creature types**: Medium and the other sizes; Humanoid (what all humanoids share,
+  such as their movement speeds) and the other creature types.
+- **Species**: for example Dwarf(Humanoid, Medium), with `abilities_by_level` like a class.
+- **Monster types**: for example Goblin(Humanoid, Small), with the goblin's stat block.
+- **Abilities**: Ability (with `improvements_by_level`, when and how the ability improves),
+  ReactionAbility, AttackAbility, MeleeAbility(AttackAbility), RangedAbility(AttackAbility). For
+  example, AttackOfOpportunity(MeleeAbility, ReactionAbility).
+
+JSON object keys are always text, so a level dictionary's keys are `"1"` to `"20"`, and the schema
+lets no other key in.
+
+A character's file is then mostly stacks: Iver(Character) lists his species and his levels, each
+an object inheriting its file.
+
+### Fields of the mixins (proposed)
+
+What each mixin adds. Each field is required, and its default lives in the mixin that adds it
+(section 2). Field names can all change.
+
+- **Creature**: `name`; `species` (an array of species objects, one for each level);
+  `ability_scores` (the six); `armor_class`; `speeds` (walking, flying, swimming, climbing,
+  burrowing, in feet); `senses`; `saving_throw_proficiencies`; `skill_proficiencies`; `resistances`,
+  `vulnerabilities`, `immunities`, `condition_immunities`; `languages`; `abilities` (an array of
+  abilities); `makes_death_saves`; `controller`; `creature_types` (an array of monster type objects,
+  one for each hit die of a creature with no class levels, so empty for a character). By the book a
+  monster's hit points are its dice's average; a campaign can set them to the maximum.
+- **Character**: `levels` (an array of level objects, in the order taken).
+- **Level**: `class_name`; `hit_die`; `choices` (what was chosen at this level);
+  `abilities_by_level`.
+  ProficiencyBonus adds `proficiency_bonus_by_level`, by character level. ASI adds
+  `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8, 12, 16 and 19, and a
+  fighter's file adds 6 and 14.
+- **FullCaster and HalfCaster**: `spell_slots_by_level` (the slots of each spell level, by class
+  level) and `caster_level_share` (1 for full casters, one half for half casters), which is how
+  multiclassing adds up spell slots. The class file gives its own `spellcasting_ability`.
+- **Armor and weapon proficiencies**: `armor_proficiencies` and `weapon_proficiencies`, each a list.
+  Lists join, so a Barbarian's list is everything its mixins give. Each armor and weapon is a data
+  file of its own (its armor class or damage, its properties), which these lists name.
+- **Classes**: `saving_throw_proficiencies` (the two the class gives at first level),
+  `skill_choices` (how many skills, picked from which list), and `abilities_by_level`.
+- **Subclasses**: nothing of their own beyond the class's fields. A subclass inherits its class, and
+  `abilities_by_level` merges level by level with its lists joined, so Berserker's level 3 holds
+  the barbarian's level 3 abilities and Frenzy. A level that picks the subclass inherits the
+  subclass's file, and it still counts as a barbarian level, because Berserker is a Barbarian.
+- **Sizes**: `size`, `space_feet` (how many feet across the unit takes up) and `monster_hit_die`
+  (Tiny 4, Small 6, Medium 8, Large 10, Huge 12, Gargantuan 20).
+- **Creature types**: `creature_type`, and what all of that type share, such as `speeds`.
+- **Species**: `ability_score_increases`, `languages` and `abilities_by_level`.
+- **Ability**: `name`, `improvements_by_level`, `uses` (how many, and whether they come back on a
+  short rest, a long rest or not at all) and `rules` (section 5). ReactionAbility adds `spends`
+  (the reaction). AttackAbility adds `attack_ability_score` (strength, dexterity or a spellcasting
+  ability) and `damage` (a list of damage parts). MeleeAbility adds `reach_feet`. RangedAbility
+  adds `normal_range_feet` and `long_range_feet`.
+
+## 5. How a rule is written
+
+A rule has a required `name` and three parts, named so it reads like a sentence: `when` (which
+event), `if` (a list of tests that must all be true) and `then` (a list of outcomes). The name is
+how a `remove` list finds the rule (section 3), and what the event log shows for it. Each test and
+outcome is a small named piece with its own settings, and each name matches one small class in the
+code. "self" means the unit the rule is attached to. A rule about an attack always names both roles,
+`attacker` and `target`, each `self`, `ally`, `enemy` or `anyone`, and both are required. Anything
+that carries rules (a feature, a condition, a spell) keeps them in a `rules` array, even when
+there's only one, so the code always reads the same shape. A sketch, not a final format:
 
 ```json
 {
   "name": "Pack Tactics",
   "rules": [
-    {"when": "attack_modifiers",
+    {"name": "pack tactics",
+     "when": "attack_modifiers",
      "if": [
        {"attacker": "self", "target": "anyone"},
        {"ally_within": {"feet": 5, "of": "target", "able_to_act": true}}
@@ -115,13 +286,16 @@ within 5 feet of the target, then give advantage". A condition has several rules
 {
   "name": "prone",
   "rules": [
-    {"when": "attack_modifiers",
+    {"name": "attacked from within 5 feet",
+     "when": "attack_modifiers",
      "if": [{"attacker": "anyone", "target": "self"}, {"distance_at_most": 5}],
      "then": [{"give": "advantage"}]},
-    {"when": "attack_modifiers",
+    {"name": "attacked from farther than 5 feet",
+     "when": "attack_modifiers",
      "if": [{"attacker": "anyone", "target": "self"}, {"distance_more_than": 5}],
      "then": [{"give": "disadvantage"}]},
-    {"when": "attack_modifiers",
+    {"name": "attacking",
+     "when": "attack_modifiers",
      "if": [{"attacker": "self", "target": "anyone"}],
      "then": [{"give": "disadvantage"}]}
   ]
@@ -133,8 +307,20 @@ Eldritch Blast from 5 feet gets advantage from prone and disadvantage from the s
 ranged attacks next to an enemy, so it's a straight roll.
 
 That's the book's rule, in base. A campaign can house rule it: its prone file inherits base's
-prone, takes out rules with a `remove` list, and adds its own. "Either of these" is a test of its
-own, `any_of`, holding a list of tests.
+prone, takes out the two distance rules by name with a `remove` list, and adds its own:
+
+```json
+{
+  "inherits": ["base/datafiles/conditions/prone.json"],
+  "remove": {"rules": ["attacked from within 5 feet", "attacked from farther than 5 feet"]},
+  "rules": [
+    {"name": "attacked from within 5 feet or in melee", "when": "attack_modifiers", "...": "..."}
+  ]
+}
+```
+
+Its "within 5 feet or in melee" uses `any_of`, a test of its own holding a list of tests, true when
+any of them is.
 
 A spell adds how long it lasts and how it ends:
 
@@ -152,7 +338,7 @@ A spell adds how long it lasts and how it ends:
 A choice, such as a reaction, adds `"asks": "controller"` and what it spends, `"spends":
 "reaction"`. The opportunity attack itself can be a rule like this in `base`.
 
-## 5. Rules that need code
+## 6. Rules that need code
 
 When a rule can't be said with the data-file pieces, a data file can name a Subscription subclass
 registered under a name (never by an import path). Such an entry must also have a `reason` field,
@@ -166,6 +352,6 @@ exception, kept so by three habits:
 3. A list of every custom rule and its `reason`, generated by a tool in `tools/` rather than
    written by hand.
 
-## 6. Open questions
+## 7. Open questions
 
 None right now.

@@ -23,8 +23,14 @@ class DamagePart:
     flat: int
 
 
+@dataclasses.dataclass(frozen=True)
 class DamageChange(typing.Protocol):
-    """Something that changes an amount of damage, such as Uncanny Dodge's halving."""
+    """Something that changes an amount of damage, such as Uncanny Dodge's halving. A frozen
+    dataclass, so reason is declared once here for every kind of change.
+
+    Fields:
+        reason: what makes the change, such as "Uncanny Dodge", so the event log can show it.
+    """
 
     reason: str
 
@@ -36,7 +42,6 @@ class DamageChange(typing.Protocol):
 class Add(DamageChange):
     """Damage raised or lowered by a set amount, but not below 0. Heavy Armor Master is Add(-3)."""
 
-    reason: str
     amount: int
 
     def change(self, amount: fractions.Fraction) -> fractions.Fraction:
@@ -49,7 +54,6 @@ class Multiply(DamageChange):
     """Damage multiplied by a factor, unrounded: the total is rounded once, at the end. Uncanny
     Dodge and resistance are Multiply(0.5), vulnerability Multiply(2), immunity Multiply(0)."""
 
-    reason: str
     factor: float
 
     def change(self, amount: fractions.Fraction) -> fractions.Fraction:
@@ -61,9 +65,9 @@ class Multiply(DamageChange):
 class Defenses:
     """The damage types a unit resists, is vulnerable to, and is immune to."""
 
-    resistances: set[str]
-    vulnerabilities: set[str]
-    immunities: set[str]
+    resistances: frozenset[str]
+    vulnerabilities: frozenset[str]
+    immunities: frozenset[str]
 
     def change(self, damage_type: str, amount: fractions.Fraction) -> fractions.Fraction:
         """The amount of this type after immunity, resistance and vulnerability, each a
@@ -82,12 +86,36 @@ class Defenses:
 
 
 @dataclasses.dataclass(frozen=True)
-class DamageChanges:
-    """What gathering a damage event's modifiers collects: changes to one type's damage, and
-    changes to the whole hit's damage."""
+class DamageChangeCollection:
+    """Every change a damage event's modifiers gathered, fixed once the gathering is done:
+    changes to one type's damage, and changes to the whole hit's damage. Tuples rather than sets,
+    because the order changes are applied in matters, and two equal changes both apply.
 
-    per_type: dict[str, list[DamageChange]]
-    whole_hit: list[DamageChange]
+    Fields:
+        per_type: each damage type's changes, in the order they were gathered.
+        whole_hit: the changes to the sum of every type, in the order they were gathered.
+    """
+
+    per_type: frozendict[str, tuple[DamageChange, ...]]
+    whole_hit: tuple[DamageChange, ...]
+
+    @classmethod
+    def gathered(
+        cls,
+        per_type: dict[str, list[DamageChange]],
+        whole_hit: list[DamageChange],
+    ) -> DamageChangeCollection:
+        """The collection of what rules gathered into a damage event's lists, copied so that
+        nothing changes it afterwards.
+
+        Arguments:
+            per_type: each damage type's changes, as rules added them.
+            whole_hit: the whole hit's changes, as rules added them.
+        """
+        frozen_per_type = frozendict(
+            (damage_type, tuple(changes)) for damage_type, changes in per_type.items()
+        )
+        return cls(frozen_per_type, tuple(whole_hit))
 
 
 def roll_part(part: DamagePart, critical: bool, dice: base.lib.dice.Dice) -> int:
@@ -101,13 +129,13 @@ class SettledDamage:
     """Damage worked out: each type's amount after its own changes and the target's defenses,
     unrounded, and the total dealt after the whole hit's changes, rounded down once."""
 
-    by_type: dict[str, fractions.Fraction]
+    by_type: frozendict[str, fractions.Fraction]
     total: int
 
 
 def settle(
     parts: list[DamagePart],
-    changes: DamageChanges,
+    changes: DamageChangeCollection,
     defenses: Defenses,
     critical: bool,
     dice: base.lib.dice.Dice,
@@ -131,10 +159,10 @@ def settle(
     by_type = {}
     for damage_type, rolled_amount in rolled.items():
         amount = fractions.Fraction(rolled_amount)
-        for change in changes.per_type.get(damage_type, []):
+        for change in changes.per_type.get(damage_type, ()):
             amount = change.change(amount)
         by_type[damage_type] = defenses.change(damage_type, amount)
     whole = sum(by_type.values(), fractions.Fraction(0))
     for change in changes.whole_hit:
         whole = change.change(whole)
-    return SettledDamage(by_type, math.floor(whole))
+    return SettledDamage(frozendict(by_type), math.floor(whole))

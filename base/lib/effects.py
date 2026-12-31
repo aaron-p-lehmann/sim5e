@@ -1,29 +1,23 @@
-"""The effects the prototype tries out: a unit's reaction with Shield and Uncanny Dodge as its
-options, and concentration with Bless as its one spell. Each effect is a Subscription subclass
-with a method for each event it listens for (base/docs/design/events.md, section 2, "Effects");
-a reaction's options are what its Reaction listens for. In sim5e proper they'd be data-file
-rules; here they're code, to try out the core."""
+"""Effects every unit can have: its reaction, with the options it could use it on, and
+concentration, which each concentration spell builds on. Each effect is a Subscription subclass
+with a method for each event it listens for (base/docs/design/events.md, section 2, "Effects").
+The options and the spells themselves come later, from data files and the rules they name."""
 
 import abc
 import dataclasses
 import typing
 
-import base.lib.damage
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.unit
 
-SHIELD_ARMOR_CLASS_BONUS = 5
-# The size of the die a blessed creature adds to its attack rolls and saving throws
-BLESS_DIE = 4
 
-
+@dataclasses.dataclass(frozen=True, slots=True)
 class ReactionOption(typing.Protocol):
     """Something a unit can do with its reaction, such as Shield or Uncanny Dodge. Its Reaction
     asks it, in offer(), what to listen for; each of its methods returns whether it used the
-    reaction."""
-
-    __slots__ = ()
+    reaction. A frozen dataclass, so every option is too: what changes when one is used is the
+    event and the Reaction's listenings, never the option."""
 
     def offer(self, reaction: "Reaction") -> None:
         """Have the reaction listen for what could provoke this option, with reaction.offer()."""
@@ -95,97 +89,6 @@ class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
         return True
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class ShieldReaction(ReactionOption):
-    """Casting Shield with the reaction: when an attack would hit the caster, raise its armor
-    class until the start of its next turn, this attack included.
-
-    Fields:
-        use_when_hit: the caster's data file setting for Shield: whether to cast it when it would
-            turn a hit into a miss.
-    """
-
-    use_when_hit: bool
-
-    def offer(self, reaction: "Reaction") -> None:
-        reaction.offer(base.lib.event_kinds.AttackAdjudication, self.attack_adjudication)
-
-    def should_cast(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
-        """Whether to cast Shield against this attack: only when the setting says to and the
-        armor class bonus turns the hit into a miss."""
-        armor_class = event.total_armor_class() + SHIELD_ARMOR_CLASS_BONUS
-        return self.use_when_hit and not event.modifiers.rules.hits(
-            event.die, event.total(), armor_class
-        )
-
-    def attack_adjudication(
-        self, caster: base.lib.unit.Unit, event: base.lib.event_kinds.AttackAdjudication
-    ) -> bool:
-        """Cast Shield if the attack is against the caster and hits as things stand, and its
-        setting says to. Returns whether it was cast."""
-        cast = event.modifiers.target is caster and event.is_hit() and self.should_cast(event)
-        if cast:
-            caster.add_subscription(ShieldArmor(caster))
-            event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
-        return cast
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class ShieldArmor(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """Shield's armor class bonus, on attacks against the caster (the owner) until its next turn
-    starts."""
-
-    def start(self) -> None:
-        self.listen(
-            self.owner.board, base.lib.event_kinds.AttackAdjudication, self.attack_adjudication
-        )
-        self.listen(self.owner.board, base.lib.event_kinds.TurnStart, self.turn_start)
-
-    def attack_adjudication(self, event: base.lib.event_kinds.AttackAdjudication) -> bool:
-        """Add the bonus to the caster's armor class if the attack is against the caster, and go
-        on listening."""
-        if event.modifiers.target is self.owner:
-            event.armor_class_bonuses.append(SHIELD_ARMOR_CLASS_BONUS)
-        return True
-
-    def turn_start(  # pylint: disable=unused-argument
-        self, event: base.lib.event_kinds.TurnStart
-    ) -> bool:
-        """End: the caster's turn has started."""
-        self.stop()
-        return False
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class UncannyDodge(ReactionOption):
-    """A rogue's Uncanny Dodge with the reaction: when an attack hits it, halve the attack's
-    damage.
-
-    Fields:
-        use_against_attacks: the rogue's data file setting for Uncanny Dodge: whether to use it on
-            the first attack that hits it while it has its reaction.
-    """
-
-    use_against_attacks: bool
-
-    def offer(self, reaction: "Reaction") -> None:
-        reaction.offer(base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
-
-    def damage_modifiers(
-        self, rogue: base.lib.unit.Unit, event: base.lib.event_kinds.DamageModifiers
-    ) -> bool:
-        """Halve an attack's damage to the rogue if its setting says to. Returns whether it was
-        used."""
-        used = (
-            isinstance(event.cause, base.lib.event_kinds.Attack)
-            and event.target is rogue
-            and self.use_against_attacks
-        )
-        if used:
-            event.changes.whole_hit.append(base.lib.damage.Multiply("Uncanny Dodge", 0.5))
-        return used
-
-
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A spell its caster (the owner) concentrates on. Taking damage calls for a Constitution
@@ -201,7 +104,7 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
         it was concentrating on, then listen for what ends this one and start the spell's own
         listenings."""
         self.owner.board.publish(base.lib.event_kinds.ConcentrationStart(self.owner, self.spell))
-        self.listen(self.owner.board, base.lib.event_kinds.Damage, self.damage)
+        self.listen(self.owner.board, base.lib.event_kinds.Damage, self.saving_throw)
         self.listen(
             self.owner.board, base.lib.event_kinds.ConcentrationStart, self.concentration_start
         )
@@ -211,13 +114,13 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
     def start_spell(self) -> None:
         """Start the spell's own listenings, with listen()."""
 
-    def damage(self, event: base.lib.event_kinds.Damage) -> bool:
+    def saving_throw(self, event: base.lib.event_kinds.Damage) -> bool:
         """Make the concentration saving throw, and end the spell if it fails. Goes on listening
         while the spell lasts."""
         goes_on = True
         if event.total() > 0:
             saving_throw = self.owner.saving_throw("constitution", max(10, event.total() // 2))
-            if not saving_throw.is_success():
+            if not saving_throw.success:
                 self.end("failed concentration check")
                 goes_on = False
         return goes_on
@@ -236,35 +139,24 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
         self.stop()
 
 
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class Bless(Concentration):
-    """Bless: while the caster concentrates, up to three creatures add a d4 to their attack rolls
-    and saving throws.
-
-    Fields:
-        owner: who cast it and concentrates on it. It may be one of the targets.
-        targets: the creatures blessed, up to three, as the caster chose. An attack's modifiers
-            and a saving throw's are gathered on the board of whoever makes it, so Bless listens on
-            each target's board.
-    """
-
-    spell = "Bless"
-
-    targets: list[base.lib.unit.Unit]
-
-    def start_spell(self) -> None:
-        for target in self.targets:
-            self.listen(target.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
-            self.listen(
-                target.board, base.lib.event_kinds.SavingThrowModifiers, self.saving_throw_modifiers
-            )
-
-    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
-        """Add a d4 to a target's attack roll, and go on listening."""
-        event.roll.bonus_dice.append(BLESS_DIE)
-        return True
-
-    def saving_throw_modifiers(self, event: base.lib.event_kinds.SavingThrowModifiers) -> bool:
-        """Add a d4 to the target's saving throw, and go on listening."""
-        event.roll.bonus_dice.append(BLESS_DIE)
-        return True
+# Real rules the tests stand in for, and what each needs before it can be built here. They come
+# with the data files that give them to units (Joseph, PR 8, Dec 30).
+#
+# Close to the book now:
+# 1. Adamantine armor: almost exact already. It turns any critical hit against the wearer into a
+#    plain hit (test_attacks.py's MakesCriticalHitsAgainstItPlain).
+# 2. Improved Critical: ToHitAttack needs a weapon flag, because the rule covers weapon attacks,
+#    not melee ones. A setting for 18 would make it Superior Critical too
+#    (test_attacks.py's WidensOwnCriticalRange).
+# 3. Dodge: it needs to end at the start of the dodger's next turn, and to give advantage on
+#    Dexterity saves as well (test_attacks.py's GivesDisadvantageWhenAttacked).
+# 4. Legendary Resistance: it needs a count of uses that resets at the Clock's Dawn, and a choice
+#    step so it isn't spent on every failed save (test_attacks.py's SucceedsInstead).
+#
+# Waiting on something not built:
+# - Uncanny Dodge, Sneak Attack, cover: they depend on what a unit can see or where it stands,
+#   which waits on Rooms.
+# - Shield, Silvery Barbs, Bless: they need spell slots, and Silvery Barbs also needs range.
+# - Bardic Inspiration: it needs a die that one unit gives another to spend later.
+# - Lucky: Joseph is writing that one himself.
+# - Flame tongue and a magic +1: these are data-file values, not rules that listen for events.
