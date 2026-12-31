@@ -32,7 +32,7 @@ dev = [
 # could change the classes it makes. The program itself needs neither: it only checks at start
 # that the classes are up to date. The tox envs, and a Docker image's build step, install these.
 build = [
-    "datamodel-code-generator==0.118.0",
+    "datamodel-code-generator[jinja2]==0.118.0",
     # The generator fills its templates with Jinja2, so our copy of its template needs this
     # version too.
     "jinja2==3.1.6",
@@ -53,13 +53,19 @@ env_list = ["tests", "lint"]
 [tool.tox.env_run_base]
 dependency_groups = ["dev", "build"]
 
+[tool.tox.env.clean]
+description = "take away the classes generated from the data files"
+commands = [["python", "-m", "tools.generated", "clean"]]
+
 [tool.tox.env.tests]
 description = "every test, in two stages, with the coverage floor, as GitHub runs them"
 # Two stages (Joseph, echo-house-sim issue #12): every test but the end_to_end ones first, then,
 # only if they all pass, the end_to_end ones (whole fights run and their results checked). The
 # second writes coverage.xml, a report for both stages, and fails under the fail_under floor in
-# [tool.coverage.report]; the first has no floor, since it covers only part of the code.
+# [tool.coverage.report]; the first has no floor, since it covers only part of the code. The
+# classes are built first, from the data files as they are now (tools/generated.py).
 commands = [
+    ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "pytest", "-m", "not end_to_end", "--cov=.", "--cov-report=",
      "--cov-fail-under=0"],
     ["python", "-m", "pytest", "-m", "end_to_end", "--cov=.", "--cov-append",
@@ -71,8 +77,12 @@ description = "the JSON layout, flake8, pylint and mypy in strict mode, as GitHu
 # Every linter runs even when one finds something, so one run shows them all (echo-house-sim issue
 # #11); tox still fails at the end.
 ignore_errors = true
+# The classes are built first, so mypy checks them and the code that uses them
+# (tools/generated.py), and every data file is checked (tools/check_datafiles.py).
 commands = [
+    ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "tools.json_format", "--check"],
+    ["python", "-m", "tools.check_datafiles"],
     ["python", "-m", "flake8", "."],
     ["python", "-m", "pylint", "--recursive=y", "."],
     ["python", "-m", "mypy", "."],
@@ -104,6 +114,7 @@ markers = [
     "generated: base/lib/generated.py and tools/generated.py: building the classes, checking them",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
+    "check_datafiles: tools/check_datafiles.py: checking every data file, as lint does",
     "timing: tools/time_events.py: how fast the event core runs",
 ]
 
