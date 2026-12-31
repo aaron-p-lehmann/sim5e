@@ -10,8 +10,6 @@
     "armor_class",
     "speeds",
     "senses",
-    "saving_throw_proficiencies",
-    "skill_proficiencies",
     "resistances",
     "vulnerabilities",
     "immunities",
@@ -114,25 +112,6 @@
       "additionalProperties": {
         "type": "integer",
         "minimum": 0
-      }
-    },
-    "saving_throw_proficiencies": {
-      "type": "array",
-      "items": {
-        "enum": [
-          "strength",
-          "dexterity",
-          "constitution",
-          "intelligence",
-          "wisdom",
-          "charisma"
-        ]
-      }
-    },
-    "skill_proficiencies": {
-      "type": "array",
-      "items": {
-        "type": "string"
       }
     },
     "resistances": {

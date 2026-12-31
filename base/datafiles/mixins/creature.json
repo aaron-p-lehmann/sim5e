@@ -1,13 +1,14 @@
 {
   "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
   "schema": [
     "base/datafiles/schemas/creature.json"
   ],
   "species": [],
   "creature_types": [],
   "senses": {},
-  "saving_throw_proficiencies": [],
-  "skill_proficiencies": [],
   "resistances": [],
   "vulnerabilities": [],
   "immunities": [],

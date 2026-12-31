@@ -7,7 +7,6 @@
     "hit_die",
     "choices",
     "abilities_by_level",
-    "saving_throw_proficiencies",
     "skill_choices"
   ],
   "properties": {
@@ -36,19 +35,6 @@
         "items": {
           "$ref": "base/datafiles/mixins/ability.json"
         }
-      }
-    },
-    "saving_throw_proficiencies": {
-      "type": "array",
-      "items": {
-        "enum": [
-          "strength",
-          "dexterity",
-          "constitution",
-          "intelligence",
-          "wisdom",
-          "charisma"
-        ]
       }
     },
     "skill_choices": {

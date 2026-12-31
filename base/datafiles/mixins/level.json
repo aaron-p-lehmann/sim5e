@@ -9,6 +9,5 @@
     "base/datafiles/schemas/level.json"
   ],
   "choices": {},
-  "abilities_by_level": {},
-  "saving_throw_proficiencies": []
+  "abilities_by_level": {}
 }
