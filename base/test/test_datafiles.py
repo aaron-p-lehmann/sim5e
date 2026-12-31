@@ -544,3 +544,13 @@ def test_unknown_fields_follows_all_of_into_other_schema_files(tmp_path: pathlib
     assert base.lib.datafiles.Checker(loader).unknown_fields(values, "w.json") == [
         "w.json/colour: no schema it names lists this field"
     ]
+
+
+def test_read_reads_each_file_once_and_hands_out_copies(tmp_path: pathlib.Path) -> None:
+    """A later change on disk isn't seen by the same Loader, and changing what read returned
+    doesn't change the next read."""
+    loader = write_files(tmp_path, {"f.json": {"spells": ["bless"]}})
+    first = loader.read("f.json")
+    first["spells"] = []
+    (tmp_path / "f.json").write_text('{"spells": ["shield"]}', encoding="utf-8")
+    assert loader.read("f.json") == {"spells": ["bless"]}

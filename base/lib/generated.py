@@ -8,6 +8,7 @@ can check at start that the classes are up to date with the data files."""
 
 import collections
 import hashlib
+import importlib.metadata
 import json
 import os
 import pathlib
@@ -35,7 +36,10 @@ TEMPLATES = pathlib.Path(__file__).parent / "templates"
 
 def empty(root: pathlib.Path) -> None:
     """Take away every class built before, so a build or a check never sees old ones."""
-    shutil.rmtree(root / FOLDER, ignore_errors=True)
+    try:
+        shutil.rmtree(root / FOLDER)
+    except FileNotFoundError:
+        pass
 
 
 def file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
@@ -55,12 +59,17 @@ def data_file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
 
 
 def fingerprint(root: pathlib.Path, folders: tuple[str, ...]) -> str:
-    """A digest of every file in folders, its name and what it holds, so any change to a data
-    file or schema file changes it."""
+    """A digest of everything the classes are built from: every file in folders, its name and
+    what it holds, and the build itself, which is this module's code, the template and the
+    generator's version. So a change to any of them makes the classes out of date."""
     digest = hashlib.sha256()
     for name in file_names(root, folders):
         digest.update(name.encode())
         digest.update((root / name).read_bytes())
+    digest.update(pathlib.Path(__file__).read_bytes())
+    for template in sorted(TEMPLATES.iterdir()):
+        digest.update(template.read_bytes())
+    digest.update(importlib.metadata.version("datamodel-code-generator").encode())
     return digest.hexdigest()
 
 
@@ -209,7 +218,9 @@ def write_schemas(
     for name in data_file_names(root, folders):
         write_json(into / name, class_schema(loader, name, found))
         if loader.is_abstract(name):
-            abstract[base.lib.datafiles.class_name(name)] = {"abstract": True}
+            # The tool looks a class's extra data up by its schema's path first, which belongs
+            # to one file, where two files' classes can share a name.
+            abstract[f"{name}#"] = {"abstract": True}
     written: set[str] = set()
     while found - written:
         schema_name = sorted(found - written)[0]

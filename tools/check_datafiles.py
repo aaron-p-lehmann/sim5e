@@ -1,6 +1,9 @@
 """Check every data file against the schemas its ancestors name (base/lib/datafiles.py), for
 `tox -e lint`: the linters' rule applied to data files. An abstract file is checked only for the
-values it gives, every other file in full. Prints each problem and fails if there are any.
+values it gives. Every other file is checked in full and then made into an object of its class,
+so what only making it finds, such as an object inheriting an abstract file, fails lint rather
+than the program's start. It needs the classes built. Prints each problem and fails if there are
+any.
 
     python3 -m tools.check_datafiles
 """
@@ -23,7 +26,10 @@ def problems(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
     found: list[str] = []
     for name in base.lib.generated.data_file_names(root, folders):
         try:
-            checker.check(name)
+            if checker.loader.is_abstract(name):
+                checker.check(name)
+            else:
+                base.lib.datafiles.build(checker, name)
         except base.lib.datafiles.DataFileError as error:
             found.append(str(error))
     return found

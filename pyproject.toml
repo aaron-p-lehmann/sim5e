@@ -11,7 +11,8 @@ description = "Extensible D&D 5e character creator, encounter manager and fight 
 readme = "README.md"
 requires-python = ">=3.15"
 # The program's own libraries, pinned: reading data files (base/docs/design/data_files.md). The
-# dataclasses are built when the program starts, so the generator is one of them.
+# dataclasses are built as a step of their own before the program runs, and the program checks
+# at start that they're up to date; the generator is here so one install can always rebuild.
 dependencies = [
     "datamodel-code-generator[jinja2]==0.118.0",
     # The generator fills its templates with Jinja2, so our template copy needs this version too.

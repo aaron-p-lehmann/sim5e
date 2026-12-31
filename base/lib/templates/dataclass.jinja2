@@ -1,4 +1,5 @@
-{#- datamodel-code-generator 0.118.0's own dataclass.jinja2 (MIT licence), with two changes. For
+{#- datamodel-code-generator 0.118.0's own dataclass.jinja2, under its MIT licence, whose notice
+    is in LICENSE beside this file, as the licence asks of a copy. It has two changes. For
     abstract data files (base/docs/design/data_files.md, section 4), a class whose extra template
     data says `abstract` gets abc.ABC as a base and an abstract __init__, so neither Python nor
     mypy lets one be made. And a class with no base gets a __post_init__ that freezes the lists

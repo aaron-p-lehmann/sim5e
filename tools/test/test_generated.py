@@ -6,6 +6,7 @@ Each test builds into its own folder, from small files it writes itself."""
 import collections.abc
 import json
 import pathlib
+import sys
 
 import pytest
 
@@ -267,10 +268,22 @@ def test_main_cleans_or_builds_as_asked(
     assert (tmp_path / "generated/__init__.py").exists() is left
 
 
-def test_check_datafiles_lists_every_file_that_fails(tmp_path: pathlib.Path) -> None:
+def use_classes_built_in(folder: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Build the classes for the files in folder, and import `generated` from there for the rest
+    of the test, rather than the repo's own."""
+    base.lib.generated.build(folder, FOLDERS)
+    monkeypatch.syspath_prepend(str(folder))
+    for module in [name for name in sys.modules if name.split(".")[0] == "generated"]:
+        monkeypatch.delitem(sys.modules, module)
+
+
+def test_check_datafiles_lists_every_file_that_fails(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The level mixin passes without the hit die it leaves to its children; a sorcerer with a
     hit die the schema doesn't allow fails, naming the file and the field."""
     write_files(tmp_path, FILES)
+    use_classes_built_in(tmp_path, monkeypatch)
     assert not tools.check_datafiles.problems(tmp_path, FOLDERS)
     write_files(
         tmp_path,
@@ -288,6 +301,7 @@ def test_check_datafiles_main_fails_only_when_a_file_does(
 ) -> None:
     """The lint step's exit code: 0 when every file passes, 1 when any fails."""
     write_files(tmp_path, FILES)
+    use_classes_built_in(tmp_path, monkeypatch)
     write_files(
         tmp_path,
         {"base/datafiles/classes/sorcerer.json": {**FILES["base/datafiles/classes/sorcerer.json"],
@@ -295,3 +309,30 @@ def test_check_datafiles_main_fails_only_when_a_file_does(
     )
     monkeypatch.chdir(tmp_path)
     assert tools.check_datafiles.main() == status
+
+
+def test_check_datafiles_makes_each_file_so_an_abstract_parent_fails(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An object inheriting the abstract level mixin passes the schemas, but can't be made, so
+    lint names it with what to do."""
+    write_files(
+        tmp_path,
+        {
+            **FILES,
+            "base/datafiles/schemas/stack.json": {
+                "properties": {"levels": {"items": {"$ref": "base/datafiles/mixins/level.json"}}}
+            },
+            "base/datafiles/iver.json": {
+                "schema": ["base/datafiles/schemas/stack.json"],
+                "levels": [{"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 6}],
+            },
+        },
+    )
+    use_classes_built_in(tmp_path, monkeypatch)
+    found = tools.check_datafiles.problems(tmp_path, FOLDERS)
+    assert found == [
+        "base/datafiles/iver.json/levels/0: base/datafiles/mixins/level.json is abstract, so "
+        "nothing can be made of it alone; inherit a file that inherits it, such as "
+        "base/datafiles/default_monsters/goblin.json"
+    ]

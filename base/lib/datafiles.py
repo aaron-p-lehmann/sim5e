@@ -13,8 +13,10 @@ for the fields it adds. `schema` is a list, so it joins like any other, and a fi
 every schema its ancestors name."""
 
 import collections.abc
+import copy
 import dataclasses
 import importlib
+import inspect
 import json
 import pathlib
 import types
@@ -221,20 +223,27 @@ class Loader:
         root: the folder that every file's path, and every path in `inherits` and `$ref`, is
             counted from. For the program it's the repo's top folder, so a campaign's file can
             inherit "base/datafiles/mixins/creature.json"; a test reads from its own folder.
+        read_before: each file read so far, by its path, so it's read from disk once. The
+            Loader is frozen, so the dict can't be replaced, only filled.
     """
 
     root: pathlib.Path
+    read_before: dict[str, JsonObject] = dataclasses.field(default_factory=dict)
 
     def read(self, name: str) -> JsonObject:
-        """The file at name, as it is on disk, with nothing merged in."""
-        try:
-            with open(self.root / name, encoding="utf-8") as handle:
-                values = json.load(handle)
-        except (OSError, json.JSONDecodeError) as error:
-            raise DataFileError(f"{name}: {error}") from error
-        if not isinstance(values, dict):
-            raise DataFileError(f"{name}: a data file holds one object")
-        return values
+        """The file at name, as it is on disk, with nothing merged in. Each file is read from disk
+        once per Loader, which lasts for one load, and every later read gets a copy of it, so no
+        caller can change what the next one reads."""
+        if name not in self.read_before:
+            try:
+                with open(self.root / name, encoding="utf-8") as handle:
+                    values: JsonValue = json.load(handle)
+            except (OSError, json.JSONDecodeError) as error:
+                raise DataFileError(f"{name}: {error}") from error
+            if not isinstance(values, dict):
+                raise DataFileError(f"{name}: a data file holds one object")
+            self.read_before[name] = values
+        return copy.deepcopy(self.read_before[name])
 
     def is_abstract(self, name: str) -> bool:
         """True if the file at name says it's abstract. Its children don't inherit that."""
@@ -607,6 +616,11 @@ def make_inheriting(hint: object, value: JsonObject, field: str) -> object:
     if len(parents) != 1:
         raise DataFileError(f"{field}: an object inheriting several files isn't supported yet")
     kind = class_of(parents[0])
+    if inspect.isabstract(kind):
+        raise DataFileError(
+            f"{field}: {parents[0]} is abstract, so nothing can be made of it alone; inherit a "
+            "file that inherits it, such as base/datafiles/default_monsters/goblin.json"
+        )
     if not (isinstance(hint, type) and issubclass(kind, hint)):
         raise DataFileError(f"{field}: {kind.__name__} isn't a {hint}")
     return make(kind, value, field)
