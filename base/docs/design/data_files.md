@@ -111,8 +111,9 @@ over all of them. How two values merge depends on what kind of value they are:
 4. Taking away something a parent gave: the file says so in a `remove` list. A goblin that lost
    Nimble Escape removes it rather than leaving it out. `remove` has the same shape as the file:
    under a list's key, the names of the items to take away (an item's `name`, or the item itself
-   when it's a plain word); under an object's key, what to take away inside it. Removing something
-   no parent gave is an error, since it's most likely a misspelling.
+   when it's a plain word); under an object's key, what to take away inside it. A file can take
+   away only what its own ancestors gave. Removing something none of them gave is an error, since
+   it's most likely a misspelling, or a file reaching into a sibling's values.
 
 An object meeting a list, or either meeting a plain value, is an error naming the field: none of
 the rules covers it, and it nearly always means one file has the shape wrong.
@@ -121,7 +122,9 @@ Each file is merged once, the first time it comes up. Mixins share parents (each
 start from the same proficiency file), and with lists joined, a shared file merged twice would
 give its lists twice. So the loader lines the files up first (each parent's own ancestors before
 it, each file once), then merges along that line: each file takes away what its `remove` names
-from everything merged so far, then merges its own values over it.
+from what its own ancestors gave, then merges its own values over everything merged so far. In
+`inherits: [goblin, undead]`, undead comes after goblin on the line, but undead's `remove` can't
+take anything goblin gave, because goblin isn't undead's ancestor.
 
 Any object inside a file can inherit too, with its own `inherits` and `remove`, merged by the same
 rules. That's how a stack works: each of Iver's levels is an object that inherits the sorcerer's
@@ -322,10 +325,6 @@ exception, kept so by three habits:
 
 ## 7. Open questions
 
-- **How far a removal reaches**: merging along one line means a file's `remove` can take what a
-  sibling parent gave, not only its own parents. In `inherits: [goblin, undead]`, a removal in
-  undead's file could take something goblin gave. Proposed: a removal may take only what the
-  file's own ancestors gave, and fails otherwise.
 - **An object with several parents**: an object in a stack with one parent becomes an object of
   that parent's class. Proposed: one with several parents gets a class of its own, built from
   them, one class for each different list of parents.
