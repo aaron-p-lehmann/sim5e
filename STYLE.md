@@ -140,7 +140,8 @@ The first part holds for any language; the Python part adds what's specific to P
   isn't part of the interface, compare the results without their order (as sets, for example), so
   a change under the hood doesn't break the test: "While it's neat that they hear them in the
   order they went in, that isn't something guaranteed by our interface. It isn't something we
-  should ever rely on."
+  should ever rely on." The same goes for code that uses another part of the code: it relies only
+  on what that part promises. "Test and build to the interface."
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
