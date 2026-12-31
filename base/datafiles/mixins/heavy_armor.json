@@ -1,0 +1,12 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "armor_proficiencies": [
+    "ring mail",
+    "chain mail",
+    "splint",
+    "plate"
+  ]
+}

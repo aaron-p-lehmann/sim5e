@@ -1,0 +1,23 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json",
+    "base/datafiles/mixins/traits.json"
+  ],
+  "schema": [
+    "base/datafiles/schemas/creature.json"
+  ],
+  "species": [],
+  "controller": {
+    "inherits": [
+      "base/datafiles/controllers/creature_controller.json"
+    ]
+  },
+  "unarmed_strike": {
+    "inherits": [
+      "base/datafiles/natural_attacks/unarmed_strike.json"
+    ]
+  },
+  "abilities": [],
+  "makes_death_saves": false
+}

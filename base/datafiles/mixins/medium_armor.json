@@ -1,0 +1,13 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "armor_proficiencies": [
+    "hide",
+    "chain shirt",
+    "scale mail",
+    "breastplate",
+    "half plate"
+  ]
+}

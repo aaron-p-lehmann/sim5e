@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What something makes its owner proficient in: armor and weapons by name, skills, and saving throws.",
+  "type": "object",
+  "required": [
+    "armor_proficiencies",
+    "weapon_proficiencies",
+    "skill_proficiencies",
+    "saving_throw_proficiencies"
+  ],
+  "properties": {
+    "armor_proficiencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weapon_proficiencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skill_proficiencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "saving_throw_proficiencies": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/ability_name.json"
+      }
+    }
+  }
+}

@@ -57,8 +57,13 @@ rule exact rolls and exact choices, checking the rule rather than a win rate.
 
 A controller's data files layer the way a character's levels do. Iver's controller starts from
 Character's controller; each class's controller settings (sorcerer, then a subclass's if there is
-one) come in through his levels, merged in level order; then his own file, then anything one fight
-changes. A fight that needs tactics of its own gets a controller subclass (in the campaign's own
+one) come in through his levels; then his own file, then anything one fight changes. Each class is
+laid over once, the class with the fewest levels first, so the one with the most goes last and
+wins; on a tie, the class with the most recent level goes last. A plain setting is the last one
+given. A class's target preferences go in front of what's there, so the earlier ones become
+tie-breaks; each preference narrows the enemies to those it picks out, and one that picks out
+nobody is skipped: `["concentrating", "lowest_hit_points"]` is the weakest concentrating caster,
+or the weakest enemy if nobody is concentrating. A fight that needs tactics of its own gets a controller subclass (in the campaign's own
 folder) that the fight's data file names. Every choice a controller can be asked is a field in its
 schema, and the merged files must fill every one, so a missing setting fails the schema check when
 the files load, never in the middle of a fight ([data_files.md](data_files.md)). What we expect to

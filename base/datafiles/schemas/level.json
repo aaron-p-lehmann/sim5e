@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One level of a class.",
+  "type": "object",
+  "required": [
+    "class_name",
+    "hit_die",
+    "choices",
+    "abilities_by_level",
+    "controller_settings",
+    "ability_score_improvement_levels",
+    "skill_choices"
+  ],
+  "properties": {
+    "class_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hit_die": {
+      "enum": [
+        6,
+        8,
+        10,
+        12
+      ]
+    },
+    "choices": {
+      "type": "object",
+      "description": "What was chosen at this level."
+    },
+    "abilities_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "base/datafiles/mixins/ability.json"
+        }
+      }
+    },
+    "controller_settings": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "target_preferences": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/target_preferences"
+        },
+        "keeps_distance_feet": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/keeps_distance_feet"
+        },
+        "risks_opportunity_attacks": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/risks_opportunity_attacks"
+        },
+        "retreats_below_hit_points_percent": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/retreats_below_hit_points_percent"
+        },
+        "rations_resources": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/rations_resources"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The controller settings this class changes, so any can be left out. How a character's classes lay theirs over its controller is in base/docs/design/events.md, section 1."
+    },
+    "ability_score_improvement_levels": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "description": "The class levels that give an ability score improvement."
+    },
+    "skill_choices": {
+      "type": "object",
+      "required": [
+        "count",
+        "choose_from"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "choose_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "description": "How many skills the class's first level picks, and from which."
+    }
+  }
+}

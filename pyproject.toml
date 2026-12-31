@@ -10,7 +10,12 @@ version = "0.1.0"
 description = "Extensible D&D 5e character creator, encounter manager and fight simulator"
 readme = "README.md"
 requires-python = ">=3.15"
-dependencies = []
+# The program's own libraries, pinned: checking data files against their schemas
+# (base/docs/design/data_files.md). Building the classes from the data files is a step of its own
+# before the program runs, so its tools are in the "build" group below.
+dependencies = [
+    "jsonschema==4.26.0",
+]
 
 [dependency-groups]
 # The dev tools, pinned: the tests, their coverage and the linters (see [tool.tox] below).
@@ -20,6 +25,17 @@ dev = [
     "flake8==7.5.0",
     "pylint==4.2.1",
     "mypy==2.3.1",
+    # jsonschema's type hints, for mypy
+    "types-jsonschema==4.26.0.20261224",
+]
+# What builds the classes from the data files (tools/generated.py), pinned, since a new release
+# could change the classes it makes. The program itself needs neither: it only checks at start
+# that the classes are up to date. The tox envs, and a Docker image's build step, install these.
+build = [
+    "datamodel-code-generator[jinja2]==0.118.0",
+    # The generator fills its templates with Jinja2, so our copy of its template needs this
+    # version too.
+    "jinja2==3.1.6",
 ]
 
 [tool.setuptools.packages.find]
@@ -35,15 +51,21 @@ requires = ["tox>=4.21"]
 env_list = ["tests", "lint"]
 
 [tool.tox.env_run_base]
-dependency_groups = ["dev"]
+dependency_groups = ["dev", "build"]
+
+[tool.tox.env.clean]
+description = "take away the classes generated from the data files"
+commands = [["python", "-m", "tools.generated", "clean"]]
 
 [tool.tox.env.tests]
 description = "every test, in two stages, with the coverage floor, as GitHub runs them"
 # Two stages (Joseph, echo-house-sim issue #12): every test but the end_to_end ones first, then,
 # only if they all pass, the end_to_end ones (whole fights run and their results checked). The
 # second writes coverage.xml, a report for both stages, and fails under the fail_under floor in
-# [tool.coverage.report]; the first has no floor, since it covers only part of the code.
+# [tool.coverage.report]; the first has no floor, since it covers only part of the code. The
+# classes are built first, from the data files as they are now (tools/generated.py).
 commands = [
+    ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "pytest", "-m", "not end_to_end", "--cov=.", "--cov-report=",
      "--cov-fail-under=0"],
     ["python", "-m", "pytest", "-m", "end_to_end", "--cov=.", "--cov-append",
@@ -55,8 +77,12 @@ description = "the JSON layout, flake8, pylint and mypy in strict mode, as GitHu
 # Every linter runs even when one finds something, so one run shows them all (echo-house-sim issue
 # #11); tox still fails at the end.
 ignore_errors = true
+# The classes are built first, so mypy checks them and the code that uses them
+# (tools/generated.py), and every data file is checked (tools/check_datafiles.py).
 commands = [
+    ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "tools.json_format", "--check"],
+    ["python", "-m", "tools.check_datafiles"],
     ["python", "-m", "flake8", "."],
     ["python", "-m", "pylint", "--recursive=y", "."],
     ["python", "-m", "mypy", "."],
@@ -83,8 +109,12 @@ markers = [
     "fight: base/lib/fight.py and base/lib/controller.py: turns and the order choices are put in",
     "clock: base/lib/clock.py: time passing in order, dawn and checks for the unexpected",
     "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
+    # Data files
+    "datafiles: base/lib/datafiles/: merging, loading and checking data files, and their objects",
+    "generated: base/lib/generated.py and tools/generated.py: building the classes, checking them",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
+    "check_datafiles: tools/check_datafiles.py: checking every data file, as lint does",
     "timing: tools/time_events.py: how fast the event core runs",
 ]
 
@@ -92,7 +122,8 @@ markers = [
 # The coverage report that `tox -e tests` makes.
 branch = false
 parallel = true
-omit = ["*/test_*.py", "test_*.py", "*/conftest.py"]
+# generated/ holds the classes built from the data files, which aren't our code to test.
+omit = ["*/test_*.py", "test_*.py", "*/conftest.py", "generated/*"]
 
 [tool.coverage.report]
 show_missing = false
@@ -105,7 +136,8 @@ fail_under = 90
 # check turned off).
 # [.] rather than \. for a dot: pylint turns each \ in these patterns into /, so \.tox never matched
 # (and pylint linted .venv and .tox, the installed tools, too).
-ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache)(/.*)?$']
+# generated/ holds the classes built from the data files, which we don't write.
+ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache|generated)(/.*)?$']
 
 [tool.pylint.format]
 # Joseph, issue #11: lines up to 100 characters

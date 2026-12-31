@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an ability that takes a reaction adds.",
+  "type": "object",
+  "required": [
+    "spends"
+  ],
+  "properties": {
+    "spends": {
+      "enum": [
+        "reaction"
+      ]
+    }
+  }
+}

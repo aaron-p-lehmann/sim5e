@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What every creature has, from a goblin to Iver.",
+  "type": "object",
+  "required": [
+    "name",
+    "species",
+    "ability_scores",
+    "armor_class",
+    "controller",
+    "unarmed_strike",
+    "abilities",
+    "makes_death_saves"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "species": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/mixins/species.json"
+      },
+      "description": "A stack, with one species object for each class level, or for each hit die of a creature with no class levels."
+    },
+    "ability_scores": {
+      "type": "object",
+      "required": [
+        "strength",
+        "dexterity",
+        "constitution",
+        "intelligence",
+        "wisdom",
+        "charisma"
+      ],
+      "properties": {
+        "strength": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "dexterity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "constitution": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "intelligence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "wisdom": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "charisma": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        }
+      },
+      "additionalProperties": false
+    },
+    "armor_class": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "controller": {
+      "$ref": "base/datafiles/controllers/creature_controller.json",
+      "description": "How the simulator decides for it. A character's starts from Character's, with each class's settings from its levels."
+    },
+    "unarmed_strike": {
+      "$ref": "base/datafiles/mixins/melee_attack.json",
+      "description": "The attack the creature makes with its body. Every creature has the book's (PHB p.195); one with claws or the like replaces it."
+    },
+    "abilities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/mixins/ability.json"
+      },
+      "description": "What this one creature has that its species and classes don't give it."
+    },
+    "makes_death_saves": {
+      "type": "boolean"
+    }
+  }
+}
