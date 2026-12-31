@@ -7,7 +7,7 @@ import base.lib.attacks
 import base.lib.event_kinds
 import base.test.building
 
-pytestmark = [pytest.mark.attacks]
+pytestmark = [pytest.mark.event_kinds, pytest.mark.attacks]
 
 
 @pytest.mark.parametrize(
