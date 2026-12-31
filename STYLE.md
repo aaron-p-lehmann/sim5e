@@ -32,12 +32,18 @@ The first part holds for any language; the Python part adds what's specific to P
   *what* the variable is, not *how* it is used or *why*." The arguments go under an `Arguments:`
   heading, one indented entry each: the name, a colon and what it's for. That way every docstring
   looks the same.
+- Name a class that holds several of something `...Collection`, like `OrderCollection` for several
+  `Order`s, so the plural stays free for talking about more than one: "Calling this
+  "DamageChanges" makes talking about more than one DamageChange awkward."
 - Name a function that checks something like the question an `if` asks, "to make it clear that
   this is a checker": `should_` for a choice (`if self.should_retry():`) and `is_` for a fact
   (`is_empty`, `is_expired`).
 - Be explicit rather than clever: for example, test labels written out on each test file, not
   looked up through a dict-based alias, so you can see a test's labels where the test is, without
   looking anything up.
+- A function that runs a sequence of steps calls them in order, top to bottom, so the whole order
+  can be read in one place: "Not gonna lie, your code is confusing... I'm dancing all over trying
+  to figure out when the dice actually get rolled."
 - "Dead code is bad code."
 - Give a function one return: "You should also try to only have one return in a function." A
   chain of cases is an `if`/`elif`/`else` that sets one value, returned once at the end.
@@ -76,14 +82,22 @@ The first part holds for any language; the Python part adds what's specific to P
   An autoformatter can't make the judgment calls, like a one-line `if`, that are made by hand. One
   run to clean up existing code is fine.
 
+### Tools
+
+- Before writing code to build, check or clean something up, look for an existing command-line
+  tool, or a few in a row, that tox can run instead: "The more code we write, the more code we
+  have to test."
+- Pin the version of every tool and library the build uses, like a code generator and its
+  template engine, so a new release can't quietly change what the build makes.
+
 ### Data files (JSON)
 
 - Two-space indents in JSON and YAML, and four in code. This is Joseph's preference: "Four spaces
   in code, 2 in JSON or YAML."
 - A coordinate goes on one line, like `"at": [4.5, 6]`, because it is one value: splitting its x, y
   and z apart is like splitting a number's whole and decimal parts. So does each row of a table
-  copied from a book, like a class's spell slots by level, `"3": [4, 2, 0, 0, 0, 0, 0, 0, 0]`, so
-  the rows read like the book's. The layout tool tells a table by its shape: an object of two or
+  copied from a book, like a row of a printed rate table, `"zone_3": [4.5, 6.25, 8, 9.75]`, so
+  the rows read like the book's. A layout check tells a table by its shape: an object of two or
   more rows, each an array of only numbers, all the same length. A short array isn't kept on one
   line just for being short.
 - Don't bake in what should be passed in when the code runs (for example, a report doesn't fix its
@@ -97,6 +111,11 @@ The first part holds for any language; the Python part adds what's specific to P
 
 - Test each function on its own, so a failing test points at one function, and parametrize tests
   that differ only in their inputs and expected results, so one test body covers many cases.
+- A function tested only through the function that calls it counts as untested. When a function
+  works in steps, each step gets its own unit tests, beside the tests of the whole: "Your tests
+  are too high level... We need more unit tests." More unit tests than component tests, and more
+  component tests than end-to-end ones, because a failing unit test says where the bug is and an
+  end-to-end failure only says that there is one.
 - Don't write automated tests of individual settings files. Test how settings files are built in
   general, and check a file when it's loaded for use, raising a clear error then. "Data files
   aren't code, so we need to be very careful what parts of them we make tests for, if any. It's
@@ -117,6 +136,12 @@ The first part holds for any language; the Python part adds what's specific to P
   in a shared library, so the shared code works without any of them: users import the shared code,
   never the reverse. A user's own rules are tested in its own tests, and a check that both need
   goes in a test helper that both use.
+- A test checks only what the code promises, not what it happens to do today. Where an order
+  isn't part of the interface, compare the results without their order (as sets, for example), so
+  a change under the hood doesn't break the test: "While it's neat that they hear them in the
+  order they went in, that isn't something guaranteed by our interface. It isn't something we
+  should ever rely on." The same goes for code that uses another part of the code: it relies only
+  on what that part promises. "Test and build to the interface."
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
@@ -180,10 +205,16 @@ The first part holds for any language; the Python part adds what's specific to P
 - Unless there's a good reason not to, a class is a dataclass: "It makes it easier to see what
   attributes to expect and give you a good place to make it so there's no attributes added,
   later." A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
-  Make it frozen wherever it can be, and slotted only where it has to change: "I want the event
-  stuff to be as constant as possible, as well. They can't ALL be, I'm sure, but we should make
-  every effort."
+- Make a dataclass frozen wherever it can be: "Constant is always preferable," and "The fewer
+  mutable objects I pass around, the less likely I am to screw things up." When an object's
+  contents are gathered a piece at a time, gather them in lists first and build the frozen object
+  once they're all in, with tuples, frozensets and frozendicts in place of lists, sets and dicts.
+- Slot a dataclass, rather than freezing it, only where it has to change. An object that other
+  code answers by filling it in, like an event whose listeners set its result, is such a case:
+  slot it, rather than give a frozen object lists that exist only so it has somewhere to carry the
+  answers: "It's silly adding unnecessary lists to [pub/sub] events so that we have a place for
+  an immutable object to carry data."
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
-  `pytestmark = [pytest.mark.mara_banshee, pytest.mark.room_30, pytest.mark.present]`.
+  `pytestmark = [pytest.mark.checkout, pytest.mark.payment]`.
