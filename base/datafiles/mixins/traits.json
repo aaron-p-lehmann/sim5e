@@ -1,0 +1,13 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/traits.json"
+  ],
+  "speeds": {},
+  "senses": {},
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "languages": []
+}

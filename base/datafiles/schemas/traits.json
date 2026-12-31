@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Speeds, senses, defenses and languages, which a creature has of its own and gets from its species. The code joins a creature's own with its species', taking the higher of two speeds or senses of the same kind, so a species repeated in the stack adds nothing more.",
+  "type": "object",
+  "required": [
+    "speeds",
+    "senses",
+    "resistances",
+    "vulnerabilities",
+    "immunities",
+    "condition_immunities",
+    "languages"
+  ],
+  "properties": {
+    "speeds": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "walking",
+          "flying",
+          "swimming",
+          "climbing",
+          "burrowing"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "senses": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "blindsight",
+          "darkvision",
+          "tremorsense",
+          "truesight"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "resistances": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "vulnerabilities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "immunities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "condition_immunities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/condition.json"
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

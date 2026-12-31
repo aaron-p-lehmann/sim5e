@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A species, such as Human or Goblin, which a creature has one of for each class level, or for each hit die if it has no class levels.",
+  "type": "object",
+  "required": [
+    "ability_score_bonuses_by_level",
+    "abilities_by_level"
+  ],
+  "properties": {
+    "ability_score_bonuses_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "propertyNames": {
+          "$ref": "base/datafiles/schemas/ability_name.json"
+        },
+        "additionalProperties": {
+          "type": "integer"
+        }
+      }
+    },
+    "abilities_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "base/datafiles/mixins/ability.json"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One level of a class.",
+  "type": "object",
+  "required": [
+    "class_name",
+    "hit_die",
+    "choices",
+    "abilities_by_level",
+    "controller_settings",
+    "ability_score_improvement_levels",
+    "skill_choices"
+  ],
+  "properties": {
+    "class_name": {
+      "type": "string"
+    },
+    "hit_die": {
+      "enum": [
+        6,
+        8,
+        10,
+        12
+      ]
+    },
+    "choices": {
+      "type": "object",
+      "description": "What was chosen at this level."
+    },
+    "abilities_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "$ref": "base/datafiles/mixins/ability.json"
+        }
+      }
+    },
+    "controller_settings": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "target_preferences": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "nearest",
+              "lowest_hit_points",
+              "concentrating",
+              "last_attacker"
+            ]
+          },
+          "description": "Who to attack. Each preference in turn narrows the enemies to those it picks out, and one that picks out nobody is skipped, so a later one only breaks ties: [concentrating, lowest_hit_points] is the weakest concentrating caster, or the weakest enemy if nobody is concentrating."
+        },
+        "keeps_distance_feet": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How far from its nearest enemy it likes to stay."
+        },
+        "risks_opportunity_attacks": {
+          "type": "boolean"
+        },
+        "retreats_below_hit_points_percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "It leaves the fight below this share of its hit points; 0 never."
+        },
+        "rations_resources": {
+          "type": "boolean",
+          "description": "Whether it holds back limited uses, like spell slots, for later fights."
+        }
+      },
+      "description": "The controller settings this class changes, so any of them can be left out. The code lays each class's settings over the character's controller once, the class with the fewest levels first, so the one with the most goes last and wins; on a tie, the class with the most recent level goes last. The character's own file goes over them all. A class's target_preferences go in front of what's there, so the earlier ones become tie-breaks.",
+      "additionalProperties": false
+    },
+    "ability_score_improvement_levels": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 20
+      },
+      "description": "The class levels that give an ability score improvement."
+    },
+    "skill_choices": {
+      "type": "object",
+      "required": [
+        "count",
+        "choose_from"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "choose_from": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

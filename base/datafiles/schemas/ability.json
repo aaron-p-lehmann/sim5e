@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What every ability has.",
+  "type": "object",
+  "required": [
+    "name",
+    "improvements_by_level",
+    "uses",
+    "rules"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "improvements_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "uses": {
+      "type": "object",
+      "required": [
+        "count",
+        "recovers_on"
+      ],
+      "properties": {
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "recovers_on": {
+          "enum": [
+            "short_rest",
+            "long_rest",
+            "never"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/rule.json"
+      }
+    }
+  }
+}

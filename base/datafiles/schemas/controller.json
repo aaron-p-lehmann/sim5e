@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A behaviour controller's settings (events.md, section 1): every choice it can be asked, answered in its files, so a missing answer fails the check when the files load.",
+  "type": "object",
+  "required": [
+    "target_preferences",
+    "keeps_distance_feet",
+    "risks_opportunity_attacks",
+    "retreats_below_hit_points_percent",
+    "rations_resources"
+  ],
+  "properties": {
+    "target_preferences": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "nearest",
+          "lowest_hit_points",
+          "concentrating",
+          "last_attacker"
+        ]
+      },
+      "description": "Who to attack. Each preference in turn narrows the enemies to those it picks out, and one that picks out nobody is skipped, so a later one only breaks ties: [concentrating, lowest_hit_points] is the weakest concentrating caster, or the weakest enemy if nobody is concentrating."
+    },
+    "keeps_distance_feet": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How far from its nearest enemy it likes to stay."
+    },
+    "risks_opportunity_attacks": {
+      "type": "boolean"
+    },
+    "retreats_below_hit_points_percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "It leaves the fight below this share of its hit points; 0 never."
+    },
+    "rations_resources": {
+      "type": "boolean",
+      "description": "Whether it holds back limited uses, like spell slots, for later fights."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/creature.json"
+  ],
+  "name": "goblin",
+  "species": [
+    {
+      "inherits": [
+        "base/datafiles/species/goblin.json"
+      ]
+    },
+    {
+      "inherits": [
+        "base/datafiles/species/goblin.json"
+      ]
+    }
+  ],
+  "ability_scores": {
+    "strength": 8,
+    "dexterity": 14,
+    "constitution": 10,
+    "intelligence": 10,
+    "wisdom": 8,
+    "charisma": 8
+  },
+  "armor_class": 15,
+  "skill_proficiencies": [
+    "stealth"
+  ]
+}

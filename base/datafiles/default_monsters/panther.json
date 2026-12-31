@@ -1,0 +1,42 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/creature.json"
+  ],
+  "name": "panther",
+  "species": [
+    {
+      "inherits": [
+        "base/datafiles/species/panther.json"
+      ]
+    },
+    {
+      "inherits": [
+        "base/datafiles/species/panther.json"
+      ]
+    },
+    {
+      "inherits": [
+        "base/datafiles/species/panther.json"
+      ]
+    }
+  ],
+  "ability_scores": {
+    "strength": 14,
+    "dexterity": 15,
+    "constitution": 10,
+    "intelligence": 3,
+    "wisdom": 14,
+    "charisma": 7
+  },
+  "armor_class": 12,
+  "skill_proficiencies": [
+    "perception",
+    "stealth"
+  ],
+  "unarmed_strike": {
+    "inherits": [
+      "base/datafiles/natural_attacks/claw.json"
+    ],
+    "replace": true
+  }
+}

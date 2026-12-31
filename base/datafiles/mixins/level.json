@@ -1,0 +1,19 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "schema": [
+    "base/datafiles/schemas/level.json"
+  ],
+  "choices": {},
+  "abilities_by_level": {},
+  "controller_settings": {},
+  "ability_score_improvement_levels": [
+    4,
+    8,
+    12,
+    16,
+    19
+  ]
+}

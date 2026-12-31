@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a melee attack adds.",
+  "type": "object",
+  "required": [
+    "reach_feet"
+  ],
+  "properties": {
+    "reach_feet": {
+      "type": "integer",
+      "minimum": 5
+    }
+  }
+}

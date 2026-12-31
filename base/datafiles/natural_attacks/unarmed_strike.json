@@ -1,0 +1,14 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/melee_attack.json"
+  ],
+  "name": "unarmed strike",
+  "attack_ability_score": "strength",
+  "damage": [
+    {
+      "dice": "0d0",
+      "bonus": 1,
+      "damage_type": "bludgeoning"
+    }
+  ]
+}

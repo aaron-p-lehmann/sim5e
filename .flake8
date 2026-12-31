@@ -1,4 +1,5 @@
 [flake8]
 # `tox -e lint` runs it. flake8's own defaults, but lines up to 100 characters (Joseph, issue #11)
 max-line-length = 100
-exclude = .git,__pycache__,.venv,.tox,.pytest_cache
+# generated/ holds the classes built from the data files, which we don't write.
+exclude = .git,__pycache__,.venv,.tox,.pytest_cache,generated

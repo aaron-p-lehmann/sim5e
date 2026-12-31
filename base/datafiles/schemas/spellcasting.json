@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A spellcasting class's slots, and how its levels count toward a multiclass caster's slots.",
+  "type": "object",
+  "required": [
+    "spell_slots_by_level",
+    "caster_level_share",
+    "spellcasting_ability"
+  ],
+  "properties": {
+    "spell_slots_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minItems": 9,
+        "maxItems": 9
+      }
+    },
+    "caster_level_share": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "spellcasting_ability": {
+      "$ref": "base/datafiles/schemas/ability_name.json"
+    }
+  }
+}

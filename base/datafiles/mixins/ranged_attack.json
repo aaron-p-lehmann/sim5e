@@ -1,0 +1,9 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/attack_ability.json"
+  ],
+  "schema": [
+    "base/datafiles/schemas/ranged_attack.json"
+  ]
+}
