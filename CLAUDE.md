@@ -25,7 +25,12 @@ flake8 checks the mechanical parts of PEP 8.
 
 - Commit with the email `noreply@example.com` (the placeholder STYLE.md asks for).
 - Don't run the tests until you're ready to push. Then run `tox`, which runs the same check as
-  GitHub.
+  GitHub, so a problem shows up before it reaches the branch: "I want to be able to check this
+  stuff locally before it gets to the branch."
+- A fresh container may have an older uv that can't download the Python version that
+  pyproject.toml asks for. Install a current uv with pip in a virtual environment of its own, use
+  it to install that Python (`uv python install 3.15.3`), make a virtual environment on that
+  Python with tox in it, and run that tox.
 - Leave a review comment on the diff line for each judgment call you make, "until you get the hang
   of what sort of judgement I'm likely to apply". His answers are how the rules in STYLE.md grow.
 - Ask each question on the line of the code it's about, never on another line or thread about a
