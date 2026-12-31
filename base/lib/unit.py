@@ -99,7 +99,7 @@ class Unit(base.lib.events.Subscriber):
         target.board.publish(rolled)
         potential_hit = self.settle_attack(defense, roll, min(rolled.dice))
         self.publish_attack_outcome(potential_hit)
-        while potential_hit.reroll:
+        while potential_hit.reroll:  # Silvery Barbs
             rolled.dice = [potential_hit.die, self.dice.roll(20)]
             self.board.publish(rolled)
             rolled.dice = [min(rolled.dice)]
