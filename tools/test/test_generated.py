@@ -2,12 +2,14 @@
 each data file, emptying the folder before each build, and the command tox runs. Each test builds
 into its own folder, from small files it writes itself."""
 
+import inspect
 import json
 import pathlib
 
 import pytest
 
 import base.lib.datafiles.loader
+import base.lib.datafiles.objects
 import base.lib.datafiles.values
 import base.lib.generated
 import base.test.building
@@ -20,11 +22,6 @@ pytestmark = [pytest.mark.generated]
 
 FILES = tools.test.building.FILES
 FOLDERS = tools.test.building.FOLDERS
-
-
-def generated_text(root: pathlib.Path, name: str) -> str:
-    """The module generated for the data file at name."""
-    return (root / "generated" / name).with_suffix(".py").read_text(encoding="utf-8")
 
 
 def loader_for(
@@ -227,20 +224,25 @@ def test_write_schemas_writes_each_class_schema_and_marks_the_abstract_ones(
     assert (into / "base/datafiles/schemas/spell.json").exists()
 
 
-def test_build_makes_each_files_class_with_its_parents_as_bases(tmp_path: pathlib.Path) -> None:
-    """The sorcerer's class inherits Level and SimpleWeapons and gives their fields its own
-    defaults; Level, an abstract file's class, has abc.ABC as a base and an abstract __init__."""
+def test_build_makes_each_files_class_with_its_parents_as_bases(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The sorcerer's class has Level and SimpleWeapons as bases, and an object of it made with
+    nothing passed in has the file's merged values. Level, an abstract file's class, can't be
+    made at all."""
     base.test.building.write_files(tmp_path, FILES)
-    tools.test.building.build_in(tmp_path)
-    sorcerer = generated_text(tmp_path, "base/datafiles/classes/sorcerer.json")
-    assert "class Sorcerer(Level, SimpleWeapons):\n" in sorcerer
-    assert "    weapons: Sequence[str] = field(default_factory=lambda: ['club'])\n" in sorcerer
-    assert "    hit_die: Literal[6, 8] = 6\n" in sorcerer
-    level = generated_text(tmp_path, "base/datafiles/mixins/level.json")
-    assert "@dataclass(frozen=True, kw_only=True)\nclass Level(Proficiencies, ABC):\n" in level
-    assert "    hit_die: Literal[6, 8]\n" in level
-    assert "    @abstractmethod\n    def __init__(self) -> None:\n" in level
-    assert (tmp_path / "generated/__init__.py").exists()
+    tools.test.building.use_classes_built_in(tmp_path, monkeypatch)
+    sorcerer_class = base.lib.datafiles.objects.class_of("base/datafiles/classes/sorcerer.json")
+    level_class = base.lib.datafiles.objects.class_of("base/datafiles/mixins/level.json")
+    weapons_class = base.lib.datafiles.objects.class_of(
+        "base/datafiles/mixins/simple_weapons.json"
+    )
+    assert sorcerer_class.__bases__ == (level_class, weapons_class)
+    sorcerer = sorcerer_class()
+    assert (sorcerer.weapons, sorcerer.hit_die, sorcerer.spells) == (("club",), 6, ())
+    assert inspect.isabstract(level_class)
+    with pytest.raises(TypeError, match="Can't instantiate abstract class"):
+        level_class(weapons=(), hit_die=6, spells=())
 
 
 def test_build_takes_away_classes_from_files_that_are_gone(tmp_path: pathlib.Path) -> None:
