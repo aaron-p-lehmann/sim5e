@@ -135,8 +135,13 @@ leaves out what Character gives every character.
 
 "I think we need to have some "abstract" datafiles that will always be inherited." An abstract file
 says so with `"abstract": true`, which isn't inherited. It's never loaded on its own, only through
-the files that inherit it. Every other data file can be loaded and checked by itself, so `tox -e
-lint` loads and checks every file that isn't abstract, the linters' rule applied to data files.
+the files that inherit it. Its class is abstract too: a field the abstract file gives no value for
+has no default in its class, so the class can't be made without that value, which mypy flags as a
+missing argument and Python refuses when it runs. `tox -e lint` checks every data file, the linters'
+rule applied to data files: an abstract file against its schema for the values it gives, without
+requiring the fields it leaves to its children, and every other file in full. Every file,
+abstract or not, becomes a class that mypy checks: "I think you should create classes from all of
+the data files and lint all of them."
 
 "We lean hard into multiple inheritance." A part of a class, species or ability becomes a mixin of
 its own when it holds several things, when it's likely to be selected for later, or when it has
