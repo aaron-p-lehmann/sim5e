@@ -13,9 +13,7 @@ import echo.lib.attacks
 pytestmark = [pytest.mark.attacks]
 
 # Echo House's attack rules, here until data files hold them
-ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(
-    hit_margin=1, critical_from=20
-)
+ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(hit_margin=1)
 
 
 @pytest.mark.parametrize(

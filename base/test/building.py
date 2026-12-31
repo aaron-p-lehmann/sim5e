@@ -13,9 +13,7 @@ import base.lib.events
 import base.lib.fight
 import base.lib.unit
 
-BOOK_RULES = base.lib.attacks.AttackRules(
-    hit_margin=0, critical_from=20
-)
+BOOK_RULES = base.lib.attacks.AttackRules(hit_margin=0)
 
 # The attack's events before its outcome: the attack's modifiers on the attacker's board and the
 # defense's on the target's, then its dice on the attacker's board and the chosen die on the

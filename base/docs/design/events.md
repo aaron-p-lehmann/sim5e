@@ -279,7 +279,9 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   spell), the attack rules, and the roll's modifiers being gathered. On the attacker's board.
   Gathers the attack side before the die: the attack's bonus (ability, proficiency, a magic
   weapon), the attacker's advantage and disadvantage (Pack Tactics, a ranged attack with an enemy
-  next to you, long range), and dice rolled with the d20 (Bless).
+  next to you, long range), dice rolled with the d20 (Bless), and the critical range: it starts
+  at the book's 20, a rule that widens it (Improved Critical, for weapon attacks) appends its
+  own lower number, and the lowest wins, so ranges don't stack.
 - `defense_modifiers`: the attack's modifiers, and the armor class bonuses being gathered. On the
   target's board, right after `attack_modifiers`, since advantage decides how many d20s are
   rolled. Gathers the defense side before the die: armor class bonuses (cover) and advantage or
@@ -321,9 +323,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   more happens; a campaign with critical fumbles listens here.
 - `miss`: the outcome, a miss. On the attacker's board, then the target's, so the attacker's
   rules and the target's (Riposte) both hear it, each checking whose side its owner is on.
-- Simple attack rules are settings in the rules data files: the lowest margin that hits and the
-  critical range. A 1 always misses, so that's no setting ("it's always true"). A rule that needs
-  more listens to the attack's events, so base needs no hooks for it: "to leverage our pubsub to
+- Simple attack rules are settings in the rules data files: the lowest margin that hits. The
+  critical range belongs to the attacker, not the table, so it's gathered with the attack's
+  modifiers instead. A 1 always misses, so that's no setting ("it's always true"). A rule that
+  needs more listens to the attack's events, so base needs no hooks for it: "to leverage our pubsub to
   make the base as clean as possible." A campaign that confirms criticals or fumbles (Echo House)
   gives each unit subscriptions that roll again: one hears its own `potential_hit` when it's a
   critical hit and puts itself in the downgrades if the second roll misses; one hears `fumble`

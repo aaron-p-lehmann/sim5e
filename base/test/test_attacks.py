@@ -87,6 +87,43 @@ def test_a_critical_hit_a_rule_makes_plain_is_a_plain_hit() -> None:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class WidensOwnCriticalRange(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """A rule like Improved Critical: its owner's melee attacks are critical hits on a 19 or 20.
+    (The real one covers weapon attacks; a melee attack stands in for one here.)"""
+
+    def start(self) -> None:
+        self.listen(self.owner.board, base.lib.event_kinds.AttackModifiers, self.attack_modifiers)
+
+    def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
+        """Give the owner's melee attack a critical range from 19, and go on listening."""
+        if event.to_hit_attack.melee:
+            event.critical_from.append(19)
+        return True
+
+
+@pytest.mark.parametrize(
+    ("widened", "rolls", "events", "hit_points"),
+    [
+        # The 19 is a critical hit with no adjudication: the d8 is rolled twice, 6 + 2 + 3
+        (True, (19, 6, 2), base.test.building.CRITICAL_HIT_EVENTS, 20 - 11),
+        # Without the rule the 19 is adjudicated: 19 + 5 = 24 hits for 6 + 3
+        (False, (19, 6), base.test.building.HIT_EVENTS, 20 - 9),
+    ],
+)
+def test_a_rule_can_widen_the_critical_range(
+    widened: bool, rolls: tuple[int, ...], events: list[str], hit_points: int
+) -> None:
+    """A rule that widens its owner's critical range makes a 19 a critical hit."""
+    fight, log = base.test.building.new_fight(rolls)
+    attacker, target = fight.initiative
+    if widened:
+        attacker.add_subscription(WidensOwnCriticalRange(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == events
+    assert target.hit_points.current == hit_points
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class TakesTheHighestOfAnotherDie(base.lib.events.Subscription[base.lib.unit.Unit]):
     """A rule like Lucky on its owner's own roll: it rolls another d20 and makes every die the
     highest of them all, so the one chosen is that one, with disadvantage or without."""

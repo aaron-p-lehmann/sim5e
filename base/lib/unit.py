@@ -105,7 +105,8 @@ class Unit(base.lib.events.Subscriber):
         rules: base.lib.attacks.AttackRules,
     ) -> base.lib.event_kinds.AttackModifiers:
         """Gather the attack side of an attack roll's modifiers on this unit's board, before its
-        die is rolled. Returns the event, whose lists hold what rules gathered.
+        die is rolled: its bonuses, advantage and disadvantage, and its critical range. Returns
+        the event, whose lists hold what rules gathered.
 
         Arguments:
             target: who is attacked.
@@ -114,7 +115,7 @@ class Unit(base.lib.events.Subscriber):
         """
         gathering = base.lib.dice.RollGathering([to_hit_attack.attack_bonus], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, to_hit_attack, rules, gathering
+            self, target, to_hit_attack, rules, gathering, [base.lib.attacks.CRITICAL_FROM]
         )
         self.board.publish(modifiers)
         return modifiers
@@ -168,7 +169,7 @@ class Unit(base.lib.events.Subscriber):
         """
         if die == 1:
             outcome = base.lib.event_kinds.HitOutcome.MISS
-        elif defense.attack.rules.is_critical_die(die):
+        elif die >= defense.attack.lowest_critical():
             outcome = base.lib.event_kinds.HitOutcome.CRITICAL_HIT
         elif self.adjudicate(defense, roll, die):
             outcome = base.lib.event_kinds.HitOutcome.HIT

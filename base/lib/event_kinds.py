@@ -38,13 +38,32 @@ class TurnStart(base.lib.events.Event):
 @dataclasses.dataclass(frozen=True)
 class AttackModifiers(base.lib.events.Event):
     """The attack side's modifiers are gathered, before the die is rolled. On the attacker's
-    board only, where its rules (Bless, Pack Tactics) add to roll."""
+    board only, where its rules (Bless, Pack Tactics) add to roll, and rules that widen the
+    critical range (Improved Critical) add to critical_from.
+
+    Fields:
+        attacker: who attacks.
+        target: who is attacked.
+        to_hit_attack: what the attack is made with, so a rule can see whether it's one it
+            covers (Improved Critical covers weapon attacks).
+        rules: the fight's attack rules.
+        roll: the roll's modifiers being gathered.
+        critical_from: the lowest die that is a critical hit, as each rule says. It starts with
+            the book's 20; a rule appends its own lower number, and the lowest wins, so ranges
+            don't stack.
+    """
 
     attacker: base.lib.unit.Unit
     target: base.lib.unit.Unit
     to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
     roll: base.lib.dice.RollGathering
+    critical_from: list[int]
+
+    def lowest_critical(self) -> int:
+        """The lowest die that is a critical hit for this attack: the lowest number any rule
+        gave."""
+        return min(self.critical_from)
 
 
 @dataclasses.dataclass(frozen=True)

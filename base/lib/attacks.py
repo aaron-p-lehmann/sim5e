@@ -17,6 +17,12 @@ class ToHitAttack:
     damage: list[base.lib.damage.DamagePart]
 
 
+# The lowest die that is a critical hit, by the book. It starts each attack's gathering of its
+# critical range, and a rule that widens the range for its owner (Improved Critical) adds a lower
+# number there.
+CRITICAL_FROM = 20
+
+
 @dataclasses.dataclass(frozen=True)
 class AttackRules:
     """How an attack roll is settled, by the book: a margin of 0 or more hits, a 20 on the die is
@@ -30,23 +36,17 @@ class AttackRules:
     Fields:
         hit_margin: the lowest margin (the attack's total minus the armor class with its
             bonuses) that hits. The book's 0 means a tie hits.
-        critical_from: the lowest die that is a critical hit, 20 in the book. A feature that
-            widens the range (Improved Critical) lowers it.
     """
 
     hit_margin: int
-    critical_from: int
-
-    def is_critical_die(self, die: int) -> bool:
-        """True when the die is in the critical range, which always hits."""
-        return die >= self.critical_from
 
     def hits(self, die: int, margin: int) -> bool:
         """True when an attack with this die hits by this margin: the attack's total minus the
-        target's armor class with its bonuses. A 1 always misses, whatever the margin."""
+        target's armor class with its bonuses. A 1 always misses and a 20 always hits, whatever
+        the margin."""
         if die == 1:
             result = False
-        elif self.is_critical_die(die):
+        elif die == 20:
             result = True
         else:
             result = margin >= self.hit_margin
