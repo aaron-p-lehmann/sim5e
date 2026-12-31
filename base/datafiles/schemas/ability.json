@@ -42,7 +42,8 @@
             "never"
           ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "rules": {
       "type": "array",

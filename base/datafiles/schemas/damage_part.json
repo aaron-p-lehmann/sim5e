@@ -18,5 +18,6 @@
     "damage_type": {
       "type": "string"
     }
-  }
+  },
+  "additionalProperties": false
 }

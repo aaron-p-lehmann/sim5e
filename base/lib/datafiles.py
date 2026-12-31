@@ -297,6 +297,11 @@ def with_scheme(value: JsonValue) -> JsonValue:
     return result
 
 
+def all_of(paths: list[str]) -> JsonObject:
+    """A schema that an object meets when it meets every schema at paths."""
+    return {"allOf": [{"$ref": path} for path in paths]}
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Checker:
     """Checks merged data files against the schemas their ancestors name.
@@ -314,8 +319,7 @@ class Checker:
         if is_schema_file(name):
             schema = self.loader.read(name)
         else:
-            paths = self.loader.load(name).get(SCHEMA, [])
-            schema = {"allOf": [{"$ref": path} for path in paths]}
+            schema = all_of(self.loader.load(name).get(SCHEMA, []))
         return schema
 
     def registry(self, names: list[str]) -> referencing.Registry[JsonValue]:
@@ -353,12 +357,33 @@ class Checker:
                 leaving its required fields to the files that inherit it.
         """
         names = values.get(SCHEMA, [])
-        schema = with_scheme({"allOf": [{"$ref": path} for path in names]})
+        schema = with_scheme(all_of(names))
         validator = jsonschema.Draft202012Validator(schema, registry=self.registry(names))
-        return [
+        found = [
             f"{field}/{'/'.join(str(part) for part in error.absolute_path)}: {error.message}"
             for error in validator.iter_errors(checked_part(values))
             if required or error.validator != "required"
+        ]
+        found.extend(self.unknown_fields(values, field))
+        return found
+
+    def unknown_fields(self, values: JsonObject, field: str) -> list[str]:
+        """A problem for each field of values that none of the schemas named in their `schema`
+        lists in its `properties`, so a misspelled or stray field is an error. Each schema file
+        can't forbid other fields itself, since a data file meets several at once and each would
+        forbid the others' fields.
+
+        Arguments:
+            values: a merged file or object, with its `schema` list.
+            field: where values are, for the messages.
+        """
+        allowed: set[str] = set()
+        for name in values.get(SCHEMA, []):
+            allowed.update(self.loader.read(name).get("properties", {}))
+        return [
+            f"{field}/{key}: no schema it names lists this field"
+            for key in checked_part(values)
+            if key not in allowed
         ]
 
     def check(self, name: str) -> JsonObject:

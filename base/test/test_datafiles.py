@@ -270,6 +270,9 @@ SCHEMA_FILES = {
         ("sorcerer.json",
          {"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 6, "spells": [""]},
          "sorcerer.json/spells/0: '' should be non-empty"),
+        ("sorcerer.json",
+         {"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 6, "spels": []},
+         "sorcerer.json/spels: no schema it names lists this field"),
         ("iver.json",
          {"inherits": ["base/datafiles/mixins/character.json"], "levels": [{"hit_die": 6}]},
          "iver.json/levels/0: 'spells' is a required property"),
@@ -279,7 +282,8 @@ def test_check_names_the_file_and_field_that_fail(
     tmp_path: pathlib.Path, name: str, values: dict[str, object], message: str
 ) -> None:
     """A file is checked against the schemas its ancestors name, following `$ref`s to schema
-    files and to data files' schemas, both written as paths from the top folder."""
+    files and to data files' schemas, both written as paths from the top folder, and a field none
+    of those schemas lists is an error."""
     loader = write_files(tmp_path, {**SCHEMA_FILES, name: values})
     with pytest.raises(base.lib.datafiles.DataFileError, match=message):
         base.lib.datafiles.Checker(loader).check(name)
@@ -396,11 +400,16 @@ def test_build_makes_a_checked_file_into_an_object_of_its_class(
 ) -> None:
     """A file is loaded, checked and made into an object of the class built for it."""
     monkeypatch.setattr(base.lib.datafiles, "class_of", stand_in_classes)
+    level_schema = "base/datafiles/schemas/level.json"
+    character_schema = "base/datafiles/schemas/character.json"
     loader = write_files(
         tmp_path,
         {
-            "sorcerer.json": {"hit_die": 6, "spells": []},
+            level_schema: {"properties": {"hit_die": {}, "spells": {}}},
+            character_schema: {"properties": {"levels": {}, "speeds": {}, "title": {}}},
+            "sorcerer.json": {"schema": [level_schema], "hit_die": 6, "spells": []},
             "iver.json": {
+                "schema": [character_schema],
                 "levels": [{"inherits": ["sorcerer.json"]}],
                 "speeds": {},
                 "title": "Sir",
