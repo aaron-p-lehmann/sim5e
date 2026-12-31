@@ -93,8 +93,8 @@ The first part holds for any language; the Python part adds what's specific to P
   in code, 2 in JSON or YAML."
 - A coordinate goes on one line, like `"at": [4.5, 6]`, because it is one value: splitting its x, y
   and z apart is like splitting a number's whole and decimal parts. So does each row of a table
-  copied from a book, like a class's spell slots by level, `"3": [4, 2, 0, 0, 0, 0, 0, 0, 0]`, so
-  the rows read like the book's. The layout tool tells a table by its shape: an object of two or
+  copied from a book, like a row of a printed rate table, `"zone_3": [4.5, 6.25, 8, 9.75]`, so
+  the rows read like the book's. A layout check tells a table by its shape: an object of two or
   more rows, each an array of only numbers, all the same length. A short array isn't kept on one
   line just for being short.
 - Don't bake in what should be passed in when the code runs (for example, a report doesn't fix its
@@ -213,4 +213,4 @@ The first part holds for any language; the Python part adds what's specific to P
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
-  `pytestmark = [pytest.mark.mara_banshee, pytest.mark.room_30, pytest.mark.present]`.
+  `pytestmark = [pytest.mark.checkout, pytest.mark.payment]`.
