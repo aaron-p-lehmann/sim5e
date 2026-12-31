@@ -438,6 +438,24 @@ class Checker:
         found.extend(self.unknown_fields(values, field))
         return found
 
+    def field_names(self, schema: JsonObject, name: str) -> set[str]:
+        """Every field a schema lists in its `properties`, and in those of the schemas its `allOf`
+        takes in, inline or by `$ref` to another schema file.
+
+        Arguments:
+            schema: the schema, or a part of one inside `allOf`.
+            name: the schema file it's in, for the messages.
+        """
+        found = set(as_object(schema.get("properties", {}), name))
+        for part in as_list(schema.get("allOf", []), f"{name}/allOf"):
+            inner = as_object(part, f"{name}/allOf")
+            reference = inner.get("$ref")
+            if isinstance(reference, str):
+                found.update(self.field_names(self.loader.read(reference), reference))
+            else:
+                found.update(self.field_names(inner, name))
+        return found
+
     def unknown_fields(self, values: JsonObject, field: str) -> list[str]:
         """A problem for each field of values that none of the schemas named in their `schema`
         lists in its `properties`, so a misspelled or stray field is an error. Each schema file
@@ -450,7 +468,7 @@ class Checker:
         """
         allowed: set[str] = set()
         for name in schemas_of(values, field):
-            allowed.update(as_object(self.loader.read(name).get("properties", {}), name))
+            allowed.update(self.field_names(self.loader.read(name), name))
         return [
             f"{field}/{key}: no schema it names lists this field"
             for key in as_object(checked_part(values), field)
@@ -534,6 +552,16 @@ def make(kind: type, values: JsonObject, field: str) -> object:
     return made
 
 
+def is_built(hint: object) -> bool:
+    """True for a type that convert builds something for: a generated class, a list or a map.
+    A plain value, such as a string out of a list of names, passes through as it is."""
+    origin = typing.get_origin(hint)
+    return (isinstance(hint, type) and dataclasses.is_dataclass(hint)) or origin in (
+        collections.abc.Sequence,
+        collections.abc.Mapping,
+    )
+
+
 def convert(hint: object, value: JsonValue, field: str) -> object:
     """value as the type hint says: an object of a generated class, a tuple for a list and a
     frozendict for an object, so nothing made from a data file can change.
@@ -548,7 +576,7 @@ def convert(hint: object, value: JsonValue, field: str) -> object:
     result: object
     if origin is types.UnionType:
         kinds = [each for each in arguments if each is not types.NoneType]
-        if len(kinds) > 1:
+        if len(kinds) > 1 and any(is_built(each) for each in kinds):
             raise DataFileError(f"{field}: can't tell which of {hint} to make")
         result = None if value is None else convert(kinds[0], value, field)
     elif isinstance(value, dict) and INHERITS in value:

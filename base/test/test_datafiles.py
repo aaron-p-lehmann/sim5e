@@ -507,7 +507,40 @@ def test_freeze_fields_freezes_what_the_defaults_give() -> None:
     assert FreezesItsDefaults().spells == ("bless",)
 
 
-def test_convert_refuses_a_union_of_two_kinds() -> None:
-    """It can't tell which to make, so it says so rather than guess."""
+def test_convert_refuses_a_union_of_two_kinds_it_would_build_differently() -> None:
+    """With a list on one side, it can't tell which to make, so it says so rather than guess."""
     with pytest.raises(base.lib.datafiles.DataFileError, match="f.json/x: can't tell which"):
-        base.lib.datafiles.convert(int | str, "a", "f.json/x")
+        base.lib.datafiles.convert(collections.abc.Sequence[int] | str, [1], "f.json/x")
+
+
+def test_convert_passes_a_union_of_plain_values_through() -> None:
+    """An ability score's name or "spellcasting" is a string either way, so nothing is guessed."""
+    assert base.lib.datafiles.convert(int | str, "spellcasting", "f.json/x") == "spellcasting"
+
+
+def test_unknown_fields_follows_all_of_into_other_schema_files(tmp_path: pathlib.Path) -> None:
+    """A field that a schema takes in with `allOf`, inline or by `$ref`, is allowed; anything
+    else is named."""
+    loader = write_files(
+        tmp_path,
+        {
+            "base/datafiles/schemas/part.json": {"properties": {"hp": {}}},
+            "base/datafiles/schemas/whole.json": {
+                "properties": {"name": {}},
+                "allOf": [
+                    {"$ref": "base/datafiles/schemas/part.json"},
+                    {"properties": {"speed": {}}},
+                ],
+            },
+        },
+    )
+    values: JsonObject = {
+        "schema": ["base/datafiles/schemas/whole.json"],
+        "name": "Grik",
+        "hp": 7,
+        "speed": 30,
+        "colour": "green",
+    }
+    assert base.lib.datafiles.Checker(loader).unknown_fields(values, "w.json") == [
+        "w.json/colour: no schema it names lists this field"
+    ]

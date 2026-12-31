@@ -30,14 +30,7 @@
     "saving_throw_proficiencies": {
       "type": "array",
       "items": {
-        "enum": [
-          "strength",
-          "dexterity",
-          "constitution",
-          "intelligence",
-          "wisdom",
-          "charisma"
-        ]
+        "$ref": "base/datafiles/schemas/ability_name.json"
       }
     }
   }

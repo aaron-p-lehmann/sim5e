@@ -46,25 +46,25 @@
     "resistances": {
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "base/datafiles/schemas/damage_type.json"
       }
     },
     "vulnerabilities": {
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "base/datafiles/schemas/damage_type.json"
       }
     },
     "immunities": {
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "base/datafiles/schemas/damage_type.json"
       }
     },
     "condition_immunities": {
       "type": "array",
       "items": {
-        "type": "string"
+        "$ref": "base/datafiles/schemas/condition.json"
       }
     },
     "languages": {

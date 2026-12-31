@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DamagePart",
   "description": "One part of an attack's damage: its dice, a flat bonus and its damage type.",
   "type": "object",
   "required": [
@@ -16,7 +17,7 @@
       "type": "integer"
     },
     "damage_type": {
-      "type": "string"
+      "$ref": "base/datafiles/schemas/damage_type.json"
     }
   },
   "additionalProperties": false

@@ -15,14 +15,7 @@
       "additionalProperties": {
         "type": "object",
         "propertyNames": {
-          "enum": [
-            "strength",
-            "dexterity",
-            "constitution",
-            "intelligence",
-            "wisdom",
-            "charisma"
-          ]
+          "$ref": "base/datafiles/schemas/ability_name.json"
         },
         "additionalProperties": {
           "type": "integer"

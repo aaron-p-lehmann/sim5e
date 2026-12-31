@@ -8,14 +8,13 @@
   ],
   "properties": {
     "attack_ability_score": {
-      "enum": [
-        "strength",
-        "dexterity",
-        "constitution",
-        "intelligence",
-        "wisdom",
-        "charisma",
-        "spellcasting"
+      "anyOf": [
+        {
+          "$ref": "base/datafiles/schemas/ability_name.json"
+        },
+        {
+          "const": "spellcasting"
+        }
       ]
     },
     "damage": {

@@ -29,14 +29,7 @@
       "maximum": 1
     },
     "spellcasting_ability": {
-      "enum": [
-        "strength",
-        "dexterity",
-        "constitution",
-        "intelligence",
-        "wisdom",
-        "charisma"
-      ]
+      "$ref": "base/datafiles/schemas/ability_name.json"
     }
   }
 }

@@ -1,10 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Rule",
   "description": "A rule (base/docs/design/data_files.md, section 5): its name, then when, if and then, so it reads like a sentence. The pieces in if and then aren't written yet.",
   "type": "object",
   "required": [
     "name",
     "when",
+    "if",
     "then"
   ],
   "properties": {
