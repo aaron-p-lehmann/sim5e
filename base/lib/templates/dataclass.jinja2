@@ -1,7 +1,8 @@
-{#- datamodel-code-generator 0.118.0's own dataclass.jinja2 (MIT licence), with one change for
-    abstract data files (base/docs/design/data_files.md, section 4): a class whose extra template
+{#- datamodel-code-generator 0.118.0's own dataclass.jinja2 (MIT licence), with two changes. For
+    abstract data files (base/docs/design/data_files.md, section 4), a class whose extra template
     data says `abstract` gets abc.ABC as a base and an abstract __init__, so neither Python nor
-    mypy lets one be made. -#}
+    mypy lets one be made. And a class with no base gets a __post_init__ that freezes the lists
+    and dicts its defaults give, which its children inherit. -#}
 {% for decorator in decorators -%}
 {{ decorator }}
 {% endfor -%}
@@ -57,4 +58,10 @@ class {{ class_name }}:
     @abstractmethod
     def __init__(self) -> None:
         """Only the data files that inherit this one can be made."""
+{%- endif %}
+{%- if not base_class %}
+
+    def __post_init__(self) -> None:
+        """Freeze the lists and dicts the defaults give."""
+        freeze_fields(self)
 {%- endif %}

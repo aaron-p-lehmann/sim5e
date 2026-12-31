@@ -399,6 +399,27 @@ class Checker:
         return values
 
 
+def frozen(value: object) -> object:
+    """value with every list in it made a tuple and every dict a frozendict, at every depth."""
+    result: object
+    if isinstance(value, list):
+        result = tuple(frozen(item) for item in value)
+    elif isinstance(value, dict):
+        result = frozendict({key: frozen(item) for key, item in value.items()})
+    else:
+        result = value
+    return result
+
+
+def freeze_fields(made: object) -> None:
+    """Make every list and dict in made's fields a tuple or frozendict. Each generated class
+    calls it after `__init__`, so an object made with its class's defaults, which the tool writes
+    as lists and dicts, can't be changed either. made is frozen, so this goes around its
+    `__setattr__`, once, while it's being made."""
+    for each in dataclasses.fields(typing.cast(typing.Any, made)):
+        object.__setattr__(made, each.name, frozen(getattr(made, each.name)))
+
+
 def class_of(name: str) -> type:
     """The class generated for the data file at name."""
     module_name = ".".join([GENERATED_PACKAGE, *pathlib.PurePosixPath(name).with_suffix("").parts])

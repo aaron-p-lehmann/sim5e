@@ -103,9 +103,13 @@ def test_reference_counts_from_the_generated_schemas_own_folder(
     assert base.lib.generated.reference(target, written_at) == expected
 
 
-def test_class_schema_names_the_parents_and_the_files_own_fields(tmp_path: pathlib.Path) -> None:
-    """The level mixin's schema has its parent in `allOf` and the fields of the schema file it
-    names, with their `$ref`s rewritten and the schema files they name noted."""
+def test_class_schema_names_the_parents_and_gives_each_field_its_default(
+    tmp_path: pathlib.Path,
+) -> None:
+    """The level mixin's schema has its parent in `allOf`, the fields of the schema file it
+    names, with their `$ref`s rewritten and the schema files they name noted, and its inherited
+    field written again, each with the file's merged value as its default. It gives no hit die,
+    so that field has no default."""
     write_files(tmp_path, FILES)
     found: set[str] = set()
     loader = base.lib.datafiles.Loader(tmp_path)
@@ -115,38 +119,106 @@ def test_class_schema_names_the_parents_and_the_files_own_fields(tmp_path: pathl
         "type": "object",
         "allOf": [{"$ref": "proficiencies.json"}],
         "properties": {
+            "weapons": {"type": "array", "items": {"type": "string"}, "default": []},
             "hit_die": {"enum": [6, 8]},
-            "spells": {"type": "array", "items": {"$ref": "../schemas/spell.json"}},
+            "spells": {
+                "type": "array",
+                "items": {"$ref": "../schemas/spell.json"},
+                "default": [],
+            },
         },
-        "required": ["hit_die", "spells"],
+        "required": ["weapons", "hit_die", "spells"],
     }
     assert found == {"base/datafiles/schemas/spell.json"}
 
 
-def test_class_schema_of_a_file_with_no_fields_of_its_own_has_only_its_parents(
+def test_class_schema_of_a_file_with_no_fields_of_its_own_gives_its_parents_fields_defaults(
     tmp_path: pathlib.Path,
 ) -> None:
-    """The sorcerer's file names no schema, so its class adds no fields to its parents'."""
+    """The sorcerer's file names no schema, so its class writes again only the fields it gives
+    values for, through its parents, with those values as their defaults."""
     write_files(tmp_path, FILES)
     loader = base.lib.datafiles.Loader(tmp_path)
     schema = base.lib.generated.class_schema(loader, "base/datafiles/classes/sorcerer.json", set())
-    assert schema == {
-        "title": "Sorcerer",
-        "type": "object",
-        "allOf": [{"$ref": "../mixins/level.json"}, {"$ref": "../mixins/simple_weapons.json"}],
+    assert schema["allOf"] == [
+        {"$ref": "../mixins/level.json"},
+        {"$ref": "../mixins/simple_weapons.json"},
+    ]
+    assert {key: field["default"] for key, field in schema["properties"].items()} == {
+        "weapons": ["club"],
+        "hit_die": 6,
+        "spells": [],
     }
 
 
+def test_class_schema_gives_a_stack_no_default(tmp_path: pathlib.Path) -> None:
+    """A field holding objects that inherit is written again with no default, so it's given
+    when the object is made, by base.lib.datafiles.build."""
+    write_files(
+        tmp_path,
+        {
+            **FILES,
+            "base/datafiles/schemas/character.json": {
+                "type": "object",
+                "required": ["levels"],
+                "properties": {"levels": {"type": "array"}},
+            },
+            "iver.json": {
+                "schema": ["base/datafiles/schemas/character.json"],
+                "levels": [{"inherits": ["base/datafiles/classes/sorcerer.json"]}],
+            },
+        },
+    )
+    loader = base.lib.datafiles.Loader(tmp_path)
+    schema = base.lib.generated.class_schema(loader, "iver.json", set())
+    assert schema["properties"] == {"levels": {"type": "array"}}
+    assert schema["required"] == ["levels"]
+
+
+def test_class_schema_points_at_an_object_field_in_its_schema_file(tmp_path: pathlib.Path) -> None:
+    """A field that is an object with fields of its own is a `$ref` into its schema file, so
+    every class that writes it again shares one class for it."""
+    write_files(
+        tmp_path,
+        {
+            "base/datafiles/schemas/creature.json": {
+                "type": "object",
+                "properties": {
+                    "scores": {"type": "object", "properties": {"strength": {"type": "integer"}}}
+                },
+            },
+            "goblin.json": {
+                "schema": ["base/datafiles/schemas/creature.json"],
+                "scores": {"strength": 8},
+            },
+        },
+    )
+    found: set[str] = set()
+    loader = base.lib.datafiles.Loader(tmp_path)
+    schema = base.lib.generated.class_schema(loader, "goblin.json", found)
+    assert schema["properties"] == {
+        "scores": {
+            "$ref": "base/datafiles/schemas/creature.json#/properties/scores",
+            "default": {"strength": 8},
+        }
+    }
+    assert found == {"base/datafiles/schemas/creature.json"}
+
+
 def test_build_makes_each_files_class_with_its_parents_as_bases(tmp_path: pathlib.Path) -> None:
-    """The sorcerer's class inherits Level and SimpleWeapons and adds nothing; Level, an abstract
-    file's class, has abc.ABC as a base and an abstract __init__, and declares its fields."""
+    """The sorcerer's class inherits Level and SimpleWeapons and gives their fields its own
+    defaults; Level, an abstract file's class, has abc.ABC as a base and an abstract __init__,
+    and declares its fields."""
     write_files(tmp_path, FILES)
     base.lib.generated.build(tmp_path, FOLDERS)
     sorcerer = generated_text(tmp_path, "base/datafiles/classes/sorcerer.json")
-    assert "class Sorcerer(Level, SimpleWeapons):\n    pass\n" in sorcerer
+    assert "class Sorcerer(Level, SimpleWeapons):\n" in sorcerer
+    assert "    weapons: Sequence[str] = field(default_factory=lambda: ['club'])\n" in sorcerer
+    assert "    hit_die: Literal[6, 8] = 6\n" in sorcerer
     level = generated_text(tmp_path, "base/datafiles/mixins/level.json")
     assert "@dataclass(frozen=True, kw_only=True)\nclass Level(Proficiencies, ABC):\n" in level
-    assert "    hit_die: Literal[6, 8]\n    spells: Sequence[" in level
+    assert "    hit_die: Literal[6, 8]\n" in level
+    assert "    spells: Sequence[" in level
     assert "    @abstractmethod\n    def __init__(self) -> None:\n" in level
     assert (tmp_path / "generated/__init__.py").exists()
 

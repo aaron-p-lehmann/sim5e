@@ -114,26 +114,62 @@ def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonV
     return result
 
 
+def holds_inheriting(value: JsonValue) -> bool:
+    """True if value is, or holds, an object that inherits, like a stack's entries."""
+    result: bool
+    if isinstance(value, dict):
+        result = base.lib.datafiles.INHERITS in value or any(
+            holds_inheriting(item) for item in value.values()
+        )
+    elif isinstance(value, list):
+        result = any(holds_inheriting(item) for item in value)
+    else:
+        result = False
+    return result
+
+
 def class_schema(
     loader: base.lib.datafiles.Loader, name: str, found: set[str]
 ) -> JsonObject:
     """The schema the tool makes the class for the data file at name from: its parents in
-    `allOf`, and the fields of each schema file the file names in its own `schema`.
+    `allOf`, the fields of each schema file the file names in its own `schema`, and, as each
+    field's default, the file's merged value for it. An inherited field is written again in each
+    file that inherits it, so that file's class has its own default.
+
+    A field whose value holds an object that inherits, like a monster's species stack, is
+    written again with no default, so it must be given: the tool would make each entry as the
+    field's declared class, not as the entry's own, so `base.lib.datafiles.build` makes those.
 
     Arguments:
         loader: reads the files.
         name: the data file.
         found: the schema files named so far, which the fields' `$ref`s add to.
     """
-    values = loader.read(name)
+    own_schemas = loader.read(name).get(base.lib.datafiles.SCHEMA, [])
+    merged = loader.load(name)
     properties: JsonObject = {}
     required: list[str] = []
-    for schema_name in values.get(base.lib.datafiles.SCHEMA, []):
+    for schema_name in dict.fromkeys(merged.get(base.lib.datafiles.SCHEMA, [])):
         schema_file = loader.read(schema_name)
-        properties.update(with_references(schema_file.get("properties", {}), name, found))
-        required.extend(schema_file.get("required", []))
+        is_own = schema_name in own_schemas
+        for key in schema_file.get("properties", {}):
+            if is_own or key in merged:
+                field_schema = schema_file["properties"][key]
+                field: JsonObject
+                if "properties" in field_schema:
+                    # An object with fields of its own is pointed at in its schema file, not
+                    # copied, so it's one class wherever the field is written again.
+                    found.add(schema_name)
+                    field = {"$ref": f"{reference(schema_name, name)}#/properties/{key}"}
+                else:
+                    field = with_references(field_schema, name, found)
+                if key in merged and not holds_inheriting(merged[key]):
+                    field = {**field, "default": base.lib.datafiles.checked_part(merged[key])}
+                if key in merged or key in schema_file.get("required", []):
+                    required.append(key)
+                properties[key] = field
     schema: JsonObject = {"title": base.lib.datafiles.class_name(name), "type": "object"}
-    parents = values.get(base.lib.datafiles.INHERITS, [])
+    parents = loader.read(name).get(base.lib.datafiles.INHERITS, [])
     if parents:
         schema["allOf"] = [{"$ref": reference(parent, name)} for parent in parents]
     if properties:
@@ -188,7 +224,16 @@ def build(root: pathlib.Path, folders: tuple[str, ...] = DATA_FOLDERS) -> None:
             keyword_only=True,
             custom_template_dir=TEMPLATES,
             extra_template_data=collections.defaultdict(dict, abstract),
-            additional_imports=["abc.ABC", "abc.abstractmethod"],
+            additional_imports=[
+                "abc.ABC",
+                "abc.abstractmethod",
+                "base.lib.datafiles.freeze_fields",
+            ],
+            apply_default_values_for_required_fields=True,
+            keep_defaults_of_inherited_required_fields=True,
+            allof_class_hierarchy=datamodel_code_generator.AllOfClassHierarchy.Always,
+            allof_merge_mode=datamodel_code_generator.AllOfMergeMode.NoMerge,
+            deserialize_default_values=[datamodel_code_generator.DefaultValueType.Model],
             target_python_version=datamodel_code_generator.PythonVersion.PY_315,
             use_standard_collections=True,
             use_generic_container_types=True,

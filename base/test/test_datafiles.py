@@ -426,3 +426,34 @@ def test_class_of_names_a_file_with_no_class_built() -> None:
     """A file whose class wasn't generated, such as one written after the last build, says so."""
     with pytest.raises(base.lib.datafiles.DataFileError, match="no class built for it"):
         base.lib.datafiles.class_of("nowhere/no_such_file.json")
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ([1, [2, 3]], (1, (2, 3))),
+        ({"a": [1], "b": {"c": 2}}, frozendict({"a": (1,), "b": frozendict({"c": 2})})),
+        ("text", "text"),
+    ],
+)
+def test_frozen_makes_every_list_a_tuple_and_every_dict_a_frozendict(
+    value: object, expected: object
+) -> None:
+    """At every depth, and anything else is left as it is."""
+    assert base.lib.datafiles.frozen(value) == expected
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class FreezesItsDefaults:
+    """Stands in for a generated class, which freezes its fields after __init__."""
+
+    spells: collections.abc.Sequence[str] = dataclasses.field(default_factory=lambda: ["bless"])
+
+    def __post_init__(self) -> None:
+        """Freeze the lists the defaults give, as a generated class does."""
+        base.lib.datafiles.freeze_fields(self)
+
+
+def test_freeze_fields_freezes_what_the_defaults_give() -> None:
+    """An object made with its class's list default holds a tuple, so it can't be changed."""
+    assert FreezesItsDefaults().spells == ("bless",)
