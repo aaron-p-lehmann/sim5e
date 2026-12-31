@@ -35,18 +35,27 @@ def is_replacing(value: JsonValue, field: str) -> bool:
     return replace
 
 
-def without_replace(value: JsonValue) -> JsonValue:
+def without_replace(value: JsonValue, field: str) -> JsonValue:
     """value with `replace` taken out of every object in it, at any depth, since the key is the
-    merge's alone and means nothing once the merge is done."""
+    merge's alone and means nothing once the merge is done. Each `replace` it takes out must be
+    true or false, so a slip like `"replace": "yes"` is named wherever it is.
+
+    Arguments:
+        value: a value from the file being merged in.
+        field: where value is, for the message.
+    """
     result: JsonValue
     if isinstance(value, dict):
+        is_replacing(value, field)
         result = {
-            key: without_replace(item)
+            key: without_replace(item, f"{field}/{key}")
             for key, item in value.items()
             if key != base.lib.datafiles.values.REPLACE
         }
     elif isinstance(value, list):
-        result = [without_replace(item) for item in value]
+        result = [
+            without_replace(item, f"{field}/{index}") for index, item in enumerate(value)
+        ]
     else:
         result = value
     return result
@@ -64,16 +73,25 @@ def merge(earlier: JsonValue, later: JsonValue, field: str) -> JsonValue:
     """
     result: JsonValue
     if isinstance(earlier, dict) and isinstance(later, dict):
+        is_replacing(later, field)
         result = dict(earlier)
-        for key, value in later.items():
+        kept = {
+            key: value
+            for key, value in later.items()
+            if key != base.lib.datafiles.values.REPLACE
+        }
+        for key, value in kept.items():
             if key in result and not is_replacing(value, f"{field}/{key}"):
                 result[key] = merge(result[key], value, f"{field}/{key}")
             else:
-                result[key] = without_replace(value)
+                result[key] = without_replace(value, f"{field}/{key}")
     elif isinstance(earlier, list) and isinstance(later, list):
-        result = earlier + [without_replace(item) for item in later]
+        start = len(earlier)
+        result = earlier + [
+            without_replace(item, f"{field}/{start + index}") for index, item in enumerate(later)
+        ]
     elif earlier is None or later is None:
-        result = without_replace(later)
+        result = without_replace(later, field)
     elif isinstance(earlier, (dict, list)) or isinstance(later, (dict, list)):
         raise base.lib.datafiles.values.DataFileError(
             f"{field}: an object or a list can only be merged with its own kind"

@@ -32,7 +32,41 @@ def test_is_replacing_refuses_a_replace_that_is_not_true_or_false() -> None:
 def test_without_replace_takes_it_out_at_every_depth() -> None:
     """`replace` goes from every object, in lists too; nothing else does."""
     value: JsonValue = {"replace": True, "a": [{"replace": False, "b": 1}], "c": {"replace": True}}
-    assert base.lib.datafiles.merge.without_replace(value) == {"a": [{"b": 1}], "c": {}}
+    assert base.lib.datafiles.merge.without_replace(value, "f.json") == {
+        "a": [{"b": 1}],
+        "c": {},
+    }
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ({"pet": {"replace": "yes"}}, "f.json/pet/replace: give true or false"),
+        ({"list": [{"replace": 3}]}, "f.json/list/0/replace: give true or false"),
+    ],
+)
+def test_without_replace_refuses_a_replace_that_is_not_true_or_false(
+    value: JsonValue, message: str
+) -> None:
+    """A slip is named wherever the key is taken out, not only where it replaces something."""
+    with pytest.raises(base.lib.datafiles.values.DataFileError, match=message):
+        base.lib.datafiles.merge.without_replace(value, "f.json")
+
+
+@pytest.mark.parametrize(
+    ("earlier", "later", "message"),
+    [
+        ({}, {"pet": {"replace": "yes"}}, "f.json/pet/replace: give true or false"),
+        ({"list": [1]}, {"list": [{"replace": 3}]}, "f.json/list/1/replace: give true or false"),
+    ],
+)
+def test_merge_refuses_a_bad_replace_on_a_new_key_and_in_a_list(
+    earlier: JsonValue, later: JsonValue, message: str
+) -> None:
+    """A new key and a list item are refused as a key a parent already has is, each named by
+    where it ends up."""
+    with pytest.raises(base.lib.datafiles.values.DataFileError, match=message):
+        base.lib.datafiles.merge.merge(earlier, later, "f.json")
 
 
 @pytest.mark.parametrize(
@@ -69,6 +103,13 @@ def test_merge_lets_an_object_replace_what_was_there() -> None:
         "slot": {"inherits": ["b.json"]},
         "new": {"y": 2},
     }
+
+
+def test_merge_drops_a_false_replace_when_it_merges_an_object() -> None:
+    """`"replace": false` merges as usual, and the key doesn't end up in the result."""
+    earlier: JsonValue = {"slot": {"a": 1}}
+    later: JsonValue = {"slot": {"replace": False, "b": 2}}
+    assert base.lib.datafiles.merge.merge(earlier, later, "f.json") == {"slot": {"a": 1, "b": 2}}
 
 
 @pytest.mark.parametrize(
