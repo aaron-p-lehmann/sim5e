@@ -22,6 +22,10 @@ type JsonObject = base.lib.datafiles.values.JsonObject
 
 pytestmark = [pytest.mark.datafiles]
 
+type Distance = int
+type Preferences = collections.abc.Sequence[str]
+type PreferencesAgain = Preferences
+
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
 class StandsInForLevel:
@@ -120,8 +124,18 @@ def test_class_of_names_a_file_with_no_class_built() -> None:
 
 @pytest.mark.parametrize(
     ("hint", "expected"),
+    [(Distance, int), (PreferencesAgain, collections.abc.Sequence[str]), (str, str)],
+)
+def test_unaliased_looks_through_type_aliases(hint: object, expected: object) -> None:
+    """An alias of an alias is looked through too; a plain type stays as it is."""
+    assert base.lib.datafiles.objects.unaliased(hint) == expected
+
+
+@pytest.mark.parametrize(
+    ("hint", "expected"),
     [
         (StandsInForLevel, True),
+        (Preferences, True),
         (collections.abc.Sequence[str], True),
         (collections.abc.Mapping[str, int], True),
         (str, False),
@@ -141,6 +155,7 @@ def test_is_built_is_true_for_classes_lists_and_maps(hint: object, expected: boo
         (collections.abc.Sequence[str] | None, ["a"], ("a",)),
         (int | None, None, None),
         (int | str, "a", "a"),
+        (Preferences | None, ["a"], ("a",)),
         (int, 3, 3),
     ],
 )

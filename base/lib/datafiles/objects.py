@@ -61,9 +61,19 @@ def class_of(name: str) -> type:
     return kind
 
 
+def unaliased(hint: object) -> object:
+    """hint with any type alias looked through, at any depth of alias, so a field typed with the
+    generator's `type KeepsDistanceFeet = int` is an int."""
+    result = hint
+    while isinstance(result, typing.TypeAliasType):
+        result = result.__value__
+    return result
+
+
 def is_built(hint: object) -> bool:
     """True for a type that convert builds something for: a generated class, a list or a map. A
     plain value, such as a word in a list of names, passes through as it is."""
+    hint = unaliased(hint)
     origin = typing.get_origin(hint)
     return (isinstance(hint, type) and dataclasses.is_dataclass(hint)) or origin in (
         collections.abc.Sequence,
@@ -80,6 +90,7 @@ def convert(hint: object, value: JsonValue, field: str) -> object:
         value: the field's merged value.
         field: where the value is, for the messages.
     """
+    hint = unaliased(hint)
     origin = typing.get_origin(hint)
     arguments = typing.get_args(hint)
     result: object
