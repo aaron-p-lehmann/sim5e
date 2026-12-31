@@ -3,7 +3,7 @@
   "schema": [
     "base/datafiles/schemas/species.json"
   ],
-  "ability_score_increases": {},
+  "ability_score_bonuses_by_level": {},
   "languages": [],
   "abilities_by_level": {}
 }

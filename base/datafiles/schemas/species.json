@@ -3,25 +3,31 @@
   "description": "A species, which a creature has one of for each level.",
   "type": "object",
   "required": [
-    "ability_score_increases",
+    "ability_score_bonuses_by_level",
     "languages",
     "abilities_by_level"
   ],
   "properties": {
-    "ability_score_increases": {
+    "ability_score_bonuses_by_level": {
       "type": "object",
       "propertyNames": {
-        "enum": [
-          "strength",
-          "dexterity",
-          "constitution",
-          "intelligence",
-          "wisdom",
-          "charisma"
-        ]
+        "pattern": "^([1-9]|1[0-9]|20)$"
       },
       "additionalProperties": {
-        "type": "integer"
+        "type": "object",
+        "propertyNames": {
+          "enum": [
+            "strength",
+            "dexterity",
+            "constitution",
+            "intelligence",
+            "wisdom",
+            "charisma"
+          ]
+        },
+        "additionalProperties": {
+          "type": "integer"
+        }
       }
     },
     "languages": {
