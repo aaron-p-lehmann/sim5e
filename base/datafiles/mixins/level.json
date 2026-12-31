@@ -9,11 +9,5 @@
   ],
   "choices": {},
   "abilities_by_level": {},
-  "ability_score_improvement_levels": [
-    4,
-    8,
-    12,
-    16,
-    19
-  ]
+  "ability_score_improvement_levels": [4, 8, 12, 16, 19]
 }
