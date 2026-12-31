@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A species, which a creature has one of for each level.",
+  "description": "A species, such as Human or Goblin, which a creature has one of for each class level, or for each hit die if it has no class levels.",
   "type": "object",
   "required": [
     "ability_score_bonuses_by_level",

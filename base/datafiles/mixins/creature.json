@@ -7,7 +7,6 @@
     "base/datafiles/schemas/creature.json"
   ],
   "species": [],
-  "creature_types": [],
   "senses": {},
   "resistances": [],
   "vulnerabilities": [],

@@ -5,7 +5,6 @@
   "required": [
     "name",
     "species",
-    "creature_types",
     "ability_scores",
     "armor_class",
     "speeds",
@@ -28,14 +27,7 @@
       "items": {
         "$ref": "base/datafiles/mixins/species.json"
       },
-      "description": "A stack, with one species object for each level."
-    },
-    "creature_types": {
-      "type": "array",
-      "items": {
-        "$ref": "base/datafiles/mixins/monster_type.json"
-      },
-      "description": "A stack, with one monster type object for each hit die of a creature with no class levels."
+      "description": "A stack, with one species object for each class level, or for each hit die of a creature with no class levels."
     },
     "ability_scores": {
       "type": "object",

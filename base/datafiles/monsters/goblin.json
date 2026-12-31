@@ -3,15 +3,15 @@
     "base/datafiles/mixins/creature.json"
   ],
   "name": "goblin",
-  "creature_types": [
+  "species": [
     {
       "inherits": [
-        "base/datafiles/monster_types/goblin.json"
+        "base/datafiles/species/goblin.json"
       ]
     },
     {
       "inherits": [
-        "base/datafiles/monster_types/goblin.json"
+        "base/datafiles/species/goblin.json"
       ]
     }
   ],
@@ -32,9 +32,5 @@
   },
   "skill_proficiencies": [
     "stealth"
-  ],
-  "languages": [
-    "common",
-    "goblin"
   ]
 }
