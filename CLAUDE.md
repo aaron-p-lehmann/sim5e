@@ -17,7 +17,9 @@ flake8 checks the mechanical parts of PEP 8.
   here. Say what to change and where.
 - Never work on the old repos aaron-p-lehmann/sim or aaron-p-lehmann/echo-house-sim. You may read
   them for reference: "Just don't start writing to it. Don't copy stuff out of it without
-  permission, either."
+  permission, either." Don't base code or designs on echo-house-sim without asking Joseph first,
+  because its answers are often wrong: "echo-house-sim is far more likely to be wrong than it is
+  to be right. There's a reason why I decided to start over rather than refactor."
 
 ## While working
 
