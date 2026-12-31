@@ -15,16 +15,18 @@ pytestmark = [pytest.mark.json]
         ([4, 6], True),
         ([4.5, 6, 2], True),
         ([None, True], True),
-        ([4], False),
-        ([1, 2, 3, 4], False),
+        ([4], True),
+        ([4, 3, 3, 3, 2, 1, 1, 1, 1], True),
         (["a", "b"], False),
+        ([1, "b"], False),
+        ([[1, 2]], False),
     ],
 )
-def test_a_coordinate_is_two_or_three_numbers(
+def test_an_array_of_only_numbers_is_one_value(
     value: list[tools.json_format.JsonValue], expected: bool
 ) -> None:
-    """null and true/false count as numbers; any other item, or another length, doesn't."""
-    assert tools.json_format.is_coordinate(value) is expected
+    """null and true/false count as numbers; any other item doesn't."""
+    assert tools.json_format.is_one_value(value) is expected
 
 
 @pytest.mark.parametrize(
@@ -34,16 +36,17 @@ def test_a_coordinate_is_two_or_three_numbers(
         ([], "[]\n"),
         ("text", '"text"\n'),
         ({"at": [4.5, 6]}, '{\n  "at": [4.5, 6]\n}\n'),
+        ({"slots": [4, 3, 3, 3, 2]}, '{\n  "slots": [4, 3, 3, 3, 2]\n}\n'),
         ({"names": ["a", "b"]}, '{\n  "names": [\n    "a",\n    "b"\n  ]\n}\n'),
         ({"outer": {"inner": 1}}, '{\n  "outer": {\n    "inner": 1\n  }\n}\n'),
     ],
 )
 def test_dumps_writes_the_repo_layout(value: tools.json_format.JsonValue, expected: str) -> None:
-    """Two-space indents, a coordinate on one line, an item per line in any other array."""
+    """Two-space indents, an array of numbers on one line, an item per line in any other array."""
     assert tools.json_format.dumps(value) == expected
 
 
-def test_a_coordinate_too_long_for_the_line_gets_an_item_per_line() -> None:
+def test_an_array_of_numbers_too_long_for_the_line_gets_an_item_per_line() -> None:
     key = "k" * 90
     text = tools.json_format.dumps({key: [1.25, 2.25]})
     assert text == '{\n  "' + key + '": [\n    1.25,\n    2.25\n  ]\n}\n'
