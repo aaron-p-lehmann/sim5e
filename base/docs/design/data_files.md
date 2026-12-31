@@ -157,15 +157,16 @@ The mixins so far, each a file of its own:
   monster has no levels to get hit points from). "Unit" is kept for the object in a fight that
   holds a creature (section 2).
 - **Levels**: Level(ProficiencyBonus, ASI), the ability score improvement.
-- **Hit dice**: D12HitDice, D10HitDice, D8HitDice, D6HitDice, each giving its die's size. By the
-  book a character gets the die's maximum at first level, then a roll or the die's average at each
-  level after. A campaign can set every level to the maximum.
+- **Hit dice**: no mixin. Each holds one number, so Level has a `hit_die` field that each class
+  file sets, and each size gives monsters theirs. By the book a character gets the die's maximum at
+  first level, then a roll or the die's average at each level after. A campaign can set every level
+  to the maximum. If a rule ever picks classes by their hit die, hit-dice mixins can come back.
 - **Spell slots**: FullCaster (the wizard's and bard's slots by level), HalfCaster (the paladin's
   and ranger's).
 - **Proficiencies**: LightArmor, MediumArmor, HeavyArmor, Shields, SimpleWeapons, MartialWeapons,
   each with the list of what it makes the unit proficient in.
-- **Classes and subclasses**: for example Barbarian(Level, D12HitDice, LightArmor, MediumArmor,
-  Shields, SimpleWeapons, MartialWeapons) and Berserker(Barbarian). Each has `abilities_by_level`,
+- **Classes and subclasses**: for example Barbarian(Level, LightArmor, MediumArmor, Shields,
+  SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has `abilities_by_level`,
   a dictionary from a level to the array of abilities gained at it.
 - **Sizes and creature types**: Medium and the other sizes; Humanoid (what all humanoids share,
   such as their movement speeds) and the other creature types.
@@ -191,13 +192,13 @@ What each mixin adds. Each field is required, and its default lives in the mixin
   `immunities`, `condition_immunities`; `languages`; `abilities` (an array of abilities);
   `makes_death_saves`; `controller`.
 - **Character**: `levels` (an array of level objects, in the order taken).
-- **Monster**: `hit_dice_count` and `hit_die` (a goblin's 2d6). By the book a monster's hit points
-  are the dice's average; a campaign can set them to the maximum.
-- **Level**: `class_name`; `choices` (what was chosen at this level); `abilities_by_level`.
+- **Monster**: `hit_dice_count` (a goblin's 2, of its size's d6). By the book a monster's hit
+  points are the dice's average; a campaign can set them to the maximum.
+- **Level**: `class_name`; `hit_die`; `choices` (what was chosen at this level);
+  `abilities_by_level`.
   ProficiencyBonus adds `proficiency_bonus_by_level`, by character level. ASI adds
   `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8, 12, 16 and 19, and a
   fighter's file adds 6 and 14.
-- **Hit dice**: `hit_die`, the die's size.
 - **FullCaster and HalfCaster**: `spell_slots_by_level` (the slots of each spell level, by class
   level) and `caster_level_share` (1 for full casters, one half for half casters), which is how
   multiclassing adds up spell slots. The class file gives its own `spellcasting_ability`.
@@ -210,7 +211,8 @@ What each mixin adds. Each field is required, and its default lives in the mixin
   `abilities_by_level` merges level by level with its lists joined, so Berserker's level 3 holds
   the barbarian's level 3 abilities and Frenzy. A level that picks the subclass inherits the
   subclass's file, and it still counts as a barbarian level, because Berserker is a Barbarian.
-- **Sizes**: `size` and `space_feet` (how many feet across the unit takes up).
+- **Sizes**: `size`, `space_feet` (how many feet across the unit takes up) and `monster_hit_die`
+  (Tiny 4, Small 6, Medium 8, Large 10, Huge 12, Gargantuan 20).
 - **Creature types**: `creature_type`, and what all of that type share, such as `speeds`.
 - **Species**: `ability_score_increases`, `languages` and `abilities_by_level`.
 - **Ability**: `name`, `improvements_by_level`, `uses` (how many, and whether they come back on a
