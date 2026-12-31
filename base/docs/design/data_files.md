@@ -16,14 +16,14 @@ in `backticks` are proposed and can all change.
   shape below.
 - **Controllers**: their settings ([events.md](events.md), section 1). A character's controller
   starts from Character's controller and gets each class's settings through the character's levels,
-  then the character's own, then the fight's.
+  then the character's own, then the fight's. They come with the controllers themselves, after
+  rooms and motion.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
 - **Classes and subclasses**: each in its own data file, built from mixins (section 4), with
   what the class gains at each level.
-- **Species**: each in its own data file, built from a size and a creature type, with what it
-  gains at each level.
-- **Monster types**: each, such as Goblin, in its own data file, built from a size and a creature
-  type like a species, with the monster's stat block.
+- **Species**: each, such as Human or Goblin, in its own data file, built from a size and a
+  creature type, with what it gains at each level. A monster's kind is a species too: "I really
+  want to unify species and creature_type."
 - **Abilities**: each in its own data file, built from the kinds of ability it is (section 4), such
   as an opportunity attack being both a melee ability and a reaction.
 - **Characters**: each starts from Character, a Creature with levels (Character adds `levels`;
@@ -36,11 +36,13 @@ in `backticks` are proposed and can all change.
   known; the second: one more spell known), and which level of the class it is follows from its
   place in the stack. What every sorcerer gets at a level, like Font of Magic at 2, comes from the
   sorcerer's file. His `species` is a stack the same way, with one Human for each level.
-- **Monsters**: a creature with no class levels has a stack too, `creature_types`, with one object
-  for each hit die, each inheriting a monster type's file: "A goblin with 2 hit dice is a Creature
-  with 2 Goblin in its creature_types stack, just like how Iver is a Character with 2 Human in his
-  species stack." Goblin is Small, so those are 2d6. "That will keep the same paradigm with
-  monsters that we're doing with characters."
+- **Monsters**: a creature with no class levels has the same `species` stack, with one object for
+  each hit die, each inheriting a species file: a goblin with 2 hit dice is a Creature with 2 Goblin
+  in its species stack, "just like how Iver is a Character with 2 Human in his species stack."
+  Goblin is Small, so those are 2d6. "That will keep the same paradigm with monsters that we're
+  doing with characters." A monster's own file, such as `default_monsters/goblin.json`, holds the
+  stack and the stat block; a nameless goblin is made straight from it, and a named one, or one
+  that differs, inherits it.
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
@@ -89,15 +91,17 @@ fight's data file notes only the fight's name and the document it comes from.
   inheriting it. The event core's Unit already works this way.
 - The classes are generated before the linters and mypy run: "If we have the generator generate all
   the classes before the linter and mypy work, they'll be able to check them."
-  datamodel-code-generator makes them. Our loader's only part is writing, for each data file, a
-  schema whose `allOf` names its parents' generated schemas, holding the fields from the schema
-  files the file itself names and its merged values as `default`s; the tool turns `allOf` into base
-  classes, and with `--use-default` keeps the defaults. They're never checked in. Both tox envs
-  build them into a git-ignored folder first: the tests env so the tests can use them, and the lint
-  env so strict mypy can check the code that uses them. Each build empties that folder first, so
-  nothing runs against old classes, and a `clean` tox env empties it on its own. The program builds
-  them as a step of its own before it runs, and at start checks that they're up to date with the
-  data files, failing with a clear message if not.
+  datamodel-code-generator makes them, run by `tools/generated.py`. Our part is writing, for each
+  data file, a schema whose `allOf` names its parents' generated schemas, holding the fields from
+  the schema files the file itself names and its merged values as `default`s; the tool turns
+  `allOf` into base classes and keeps the defaults. They're never checked in. Both tox envs build
+  them into the git-ignored `generated` folder first: the tests env so the tests can use them, and
+  the lint env so strict mypy can check the code that uses them. Each build empties that folder
+  first, so nothing runs against old classes, and a `clean` tox env empties it on its own. The
+  program builds them as a step of its own before it runs, like compiling, and at start checks that
+  they're up to date with the data files and the build (`base/lib/generated.py`), failing with a
+  clear message if not. Only the build needs the generator and its template engine, so they're in
+  pyproject.toml's `build` dependency group rather than the program's own.
 - Every field in a schema is required, and the defaults live in the abstract files that add them,
   all in one place (STYLE.md). A goblin file that leaves out its speed gets it from Humanoid, and a
   file that inherits from nothing must give everything. Controller choices work the same way: the
@@ -114,11 +118,18 @@ own files do. A file can inherit from several files (a "goblin" that is also "un
 loader merges them in the array's order, each over the ones before it, and then the file itself
 over all of them. How two values merge depends on what kind of value they are:
 
-1. A plain value (a number, a word): the later file wins. A goblin that is also undead gets type
-   `undead`.
+1. A plain value (a number, a word, `null`): the later file wins. A goblin that is also undead gets
+   type `undead`. `null` counts as a plain value on either side, so a parent's `null` sentinel gives
+   way to a child's object or list, and the schema decides where `null` is allowed.
 2. A list, including `rules`: the lists are joined in order. The undead goblin keeps Nimble Escape
    and gains Undead Fortitude.
-3. An object: merged key by key, with these same rules.
+3. An object: merged key by key, with these same rules, unless the later one says
+   `"replace": true`. Then it takes the place of the earlier one whole, which is how a file swaps an
+   object a parent gave inline for one of its own. Without it, two inline objects that each inherit
+   would have their `inherits` lists joined, giving one object two parents. A creature with claws
+   replaces the unarmed strike Creature gives every creature:
+   `"unarmed_strike": {"inherits": ["base/datafiles/natural_attacks/claw.json"], "replace": true}`.
+   "Explicit is better than implicit." `replace` isn't inherited.
 4. Taking away something a parent gave: the file says so in a `remove` list. A goblin that lost
    Nimble Escape removes it rather than leaving it out. `remove` has the same shape as the file:
    under a list's key, the names of the items to take away (an item's `name`, or the item itself
@@ -142,15 +153,15 @@ rules. That's how a stack works: each of Iver's levels is an object that inherit
 file and adds his choices at that level, so it becomes an object of the sorcerer's class.
 
 An object like that has no file of its own to name a class after, so it's an object of its
-parent's class. An individual written in a fight's file works the same way: Grik, one goblin in
-that fight, is a Creature with two Goblin hit dice in its stack, each entry an object of Goblin's
-class:
+parent's class, and that parent can't be abstract, since nothing can be made of an abstract class
+alone. An individual written in a fight's file works the same way: Grik, one goblin in that fight,
+inherits the goblin's file, so he's an object of its class, with two Goblin hit dice in his species
+stack, and a Strength of his own:
 
 ```json
-{"inherits": ["base/datafiles/mixins/creature.json"],
+{"inherits": ["base/datafiles/default_monsters/goblin.json"],
  "name": "Grik",
- "creature_types": [{"inherits": ["base/datafiles/monsters/goblin.json"]},
-                    {"inherits": ["base/datafiles/monsters/goblin.json"]}]}
+ "ability_scores": {"strength": 12}}
 ```
 
 No inline object with several parents is expected. If one ever turns up, the generator makes a
@@ -181,31 +192,34 @@ characteristics of barbarians that don't include multiple things, are not shared
 classes, and aren't likely to be selected for, so they will be listed directly in the datafile."
 The mixins so far, each a file of its own:
 
-- **Creatures**: Creature (what every creature's file has, such as an array of species and the
-  `creature_types` stack) and Character(Creature) (adds an array of levels). A monster needs no
-  mixin of its own: it's a Creature whose hit dice come from its `creature_types`. "Unit" is kept
-  for the object in a fight that holds a creature (section 2).
-- **Levels**: Level(ProficiencyBonus, ASI), the ability score improvement.
+- **Creatures**: Creature(Proficiencies, Traits) (what every creature's file has, such as its
+  species stack) and Character(Creature) (adds the stack of levels and the proficiency bonus by
+  character level). A monster needs no mixin of its own: it's a Creature whose hit dice come from
+  its species stack. "Unit" is kept for the object in a fight that holds a creature (section 2).
+- **Traits**: speeds, senses, resistances, vulnerabilities, immunities and languages, which a
+  creature has of its own and gets from its species, so both inherit it.
+- **Levels**: Level(Proficiencies), with the class levels that give an ability score improvement.
 - **Hit dice**: no mixin. Each holds one number, so Level has a `hit_die` field that each class file
   sets, and each size has a `monster_hit_die`. A Creature works out its hit dice: with any class
-  levels, one die per level, of that level's class; with none, one die per `creature_types` entry,
-  of the `monster_hit_die` of that entry's size. By the book a character gets the die's maximum at
+  levels, one die per level, of that level's class; with none, one die per species entry, of the
+  `monster_hit_die` of that entry's size. By the book a character gets the die's maximum at
   first level, then a roll or the die's average at each level after. A campaign can set every level
   to the maximum. If a rule ever picks classes by their hit die, hit-dice mixins can come back.
 - **Spell slots**: FullCaster (the wizard's and bard's slots by level), HalfCaster (the paladin's
   and ranger's).
-- **Proficiencies**: LightArmor, MediumArmor, HeavyArmor, Shields, SimpleWeapons, MartialWeapons,
-  each with the list of what it makes the unit proficient in.
+- **Proficiencies**: Proficiencies (lists of armor, weapons, skills and saving throws, which
+  Creature and Level inherit), and LightArmor, MediumArmor, HeavyArmor, Shields, SimpleWeapons and
+  MartialWeapons, each inheriting it with the list of what it makes the unit proficient in.
 - **Classes and subclasses**: for example Barbarian(Level, LightArmor, MediumArmor, Shields,
   SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has
   `abilities_by_level`, a dictionary from a level to the array of abilities gained at it.
 - **Sizes and creature types**: Medium and the other sizes; Humanoid (what all humanoids share,
   such as their movement speeds) and the other creature types.
-- **Species**: for example Dwarf(Humanoid, Medium), with `abilities_by_level` like a class.
-- **Monster types**: for example Goblin(Humanoid, Small), with the goblin's stat block.
+- **Species**: Species(Traits), and for example Human(Species, Humanoid, Medium) and
+  Goblin(Species, Humanoid, Small), with `abilities_by_level` like a class.
 - **Abilities**: Ability (with `improvements_by_level`, when and how the ability improves),
-  ReactionAbility, AttackAbility, MeleeAbility(AttackAbility), RangedAbility(AttackAbility). For
-  example, AttackOfOpportunity(MeleeAbility, ReactionAbility).
+  ReactionAbility, AttackAbility, MeleeAttack(AttackAbility), RangedAttack(AttackAbility). For
+  example, AttackOfOpportunity(MeleeAttack, ReactionAbility).
 
 JSON object keys are always text, so a level dictionary's keys are `"1"` to `"20"`, and the schema
 lets no other key in.
@@ -213,45 +227,49 @@ lets no other key in.
 A character's file is then mostly stacks: Iver(Character) lists his species and his levels, each
 an object inheriting its file.
 
-### Fields of the mixins (proposed)
+### Fields of the mixins
 
 What each mixin adds. Each field is required, and its default lives in the mixin that adds it
-(section 2). Field names can all change.
+(section 2). The schema files in `base/datafiles/schemas/` hold their types.
 
-- **Creature**: `name`; `species` (an array of species objects, one for each level);
-  `ability_scores` (the six); `armor_class`; `speeds` (walking, flying, swimming, climbing,
-  burrowing, in feet); `senses`; `saving_throw_proficiencies`; `skill_proficiencies`; `resistances`,
-  `vulnerabilities`, `immunities`, `condition_immunities`; `languages`; `abilities` (an array of
-  abilities); `makes_death_saves`; `controller`; `creature_types` (an array of monster type objects,
-  one for each hit die of a creature with no class levels, so empty for a character). By the book a
-  monster's hit points are its dice's average; a campaign can set them to the maximum.
-- **Character**: `levels` (an array of level objects, in the order taken).
+- **Creature**: `name`; `species` (the stack: one species object for each class level, or for each
+  hit die of a creature with no class levels); `ability_scores` (the six); `armor_class`;
+  `unarmed_strike` (the book's, which a creature with claws replaces); `abilities` (what this one
+  creature has that its species and classes don't give it); `makes_death_saves` (false, so
+  monsters die at 0 hit points; Character makes it true). A `controller` comes with the controllers
+  themselves. By the book a monster's hit points are its dice's average; a campaign can set them to
+  the maximum.
+- **Character**: `levels` (the stack of level objects, in the order taken) and
+  `proficiency_bonus_by_level`, by character level.
+- **Traits**: `speeds` (walking, flying, swimming, climbing, burrowing, in feet); `senses`;
+  `resistances`, `vulnerabilities`, `immunities`, `condition_immunities`; `languages`.
+- **Proficiencies**: `armor_proficiencies`, `weapon_proficiencies`, `skill_proficiencies` and
+  `saving_throw_proficiencies`, each a list. Lists join, so a Barbarian's list is everything its
+  mixins give. Each armor and weapon will be a data file of its own (its armor class or damage, its
+  properties), which these lists name.
 - **Level**: `class_name`; `hit_die`; `choices` (what was chosen at this level);
-  `abilities_by_level`.
-  ProficiencyBonus adds `proficiency_bonus_by_level`, by character level. ASI adds
-  `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8, 12, 16 and 19, and a
-  fighter's file adds 6 and 14.
+  `abilities_by_level`; `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8,
+  12, 16 and 19, and a fighter's file adds 6 and 14; `skill_choices` (how many skills the class's
+  first level picks, and from which list), which each class gives.
 - **FullCaster and HalfCaster**: `spell_slots_by_level` (the slots of each spell level, by class
   level) and `caster_level_share` (1 for full casters, one half for half casters), which is how
   multiclassing adds up spell slots. The class file gives its own `spellcasting_ability`.
-- **Armor and weapon proficiencies**: `armor_proficiencies` and `weapon_proficiencies`, each a list.
-  Lists join, so a Barbarian's list is everything its mixins give. Each armor and weapon is a data
-  file of its own (its armor class or damage, its properties), which these lists name.
 - **Classes**: `saving_throw_proficiencies` (the two the class gives at first level),
-  `skill_choices` (how many skills, picked from which list), and `abilities_by_level`.
+  `skill_choices` and `abilities_by_level`.
 - **Subclasses**: nothing of their own beyond the class's fields. A subclass inherits its class, and
   `abilities_by_level` merges level by level with its lists joined, so Berserker's level 3 holds
   the barbarian's level 3 abilities and Frenzy. A level that picks the subclass inherits the
   subclass's file, and it still counts as a barbarian level, because Berserker is a Barbarian.
 - **Sizes**: `size`, `space_feet` (how many feet across the unit takes up) and `monster_hit_die`
   (Tiny 4, Small 6, Medium 8, Large 10, Huge 12, Gargantuan 20).
-- **Creature types**: `creature_type`, and what all of that type share, such as `speeds`.
-- **Species**: `ability_score_increases`, `languages` and `abilities_by_level`.
+- **Creature types**: `creature_type`.
+- **Species**: `ability_score_bonuses_by_level` and `abilities_by_level`, with its traits through
+  Traits.
 - **Ability**: `name`, `improvements_by_level`, `uses` (how many, and whether they come back on a
   short rest, a long rest or not at all) and `rules` (section 5). ReactionAbility adds `spends`
-  (the reaction). AttackAbility adds `attack_ability_score` (strength, dexterity or a spellcasting
-  ability) and `damage` (a list of damage parts). MeleeAbility adds `reach_feet`. RangedAbility
-  adds `normal_range_feet` and `long_range_feet`.
+  (the reaction). AttackAbility adds `attack_ability_score` (an ability score, or `spellcasting`)
+  and `damage` (a list of damage parts). MeleeAttack adds `reach_feet`. RangedAttack adds
+  `normal_range_feet` and `long_range_feet`.
 
 ## 5. How a rule is written
 
