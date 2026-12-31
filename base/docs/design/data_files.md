@@ -34,6 +34,10 @@ in `backticks` are proposed and can all change.
   known; the second: one more spell known), and which level of the class it is follows from its
   place in the stack. What every sorcerer gets at a level, like Font of Magic at 2, comes from the
   sorcerer's file.
+- **Monsters**: a creature with no class levels has a stack too, `creature_types`, with one object
+  for each hit die, each inheriting a creature type's file. A goblin lists Humanoid twice, so it
+  has 2 hit dice of its size's die, the d6 of a Small creature: "That will keep the same paradigm
+  with monsters that we're doing with characters."
 - **Settings of the core**: how deep events may nest.
 
 The book rules live in `base`; a campaign such as `echo` overrides what it house rules and adds
@@ -161,13 +165,15 @@ characteristics of barbarians that don't include multiple things, are not shared
 classes, and aren't likely to be selected for, so they will be listed directly in the datafile."
 The mixins so far, each a file of its own:
 
-- **Creatures**: Creature (what every creature's file has, such as an array of species),
-  Character(Creature) (adds an array of levels), Monster(Creature) (adds its hit dice, since a
-  monster has no levels to get hit points from). "Unit" is kept for the object in a fight that
-  holds a creature (section 2).
+- **Creatures**: Creature (what every creature's file has, such as an array of species and the
+  `creature_types` stack) and Character(Creature) (adds an array of levels). A monster needs no
+  mixin of its own: it's a Creature whose hit dice come from its `creature_types`. "Unit" is kept
+  for the object in a fight that holds a creature (section 2).
 - **Levels**: Level(ProficiencyBonus, ASI), the ability score improvement.
 - **Hit dice**: no mixin. Each holds one number, so Level has a `hit_die` field that each class
-  file sets, and each size gives monsters theirs. By the book a character gets the die's maximum at
+  file sets, and each size has a `monster_hit_die`. A Creature works out its hit dice: with any
+  class levels, one die per level, of that level's class; with none, one die per `creature_types`
+  entry, of its size's `monster_hit_die`. By the book a character gets the die's maximum at
   first level, then a roll or the die's average at each level after. A campaign can set every level
   to the maximum. If a rule ever picks classes by their hit die, hit-dice mixins can come back.
 - **Spell slots**: FullCaster (the wizard's and bard's slots by level), HalfCaster (the paladin's
@@ -199,10 +205,10 @@ What each mixin adds. Each field is required, and its default lives in the mixin
   `armor_class`; `speeds` (walking, flying, swimming, climbing, burrowing, in feet); `senses`;
   `saving_throw_proficiencies`; `skill_proficiencies`; `resistances`, `vulnerabilities`,
   `immunities`, `condition_immunities`; `languages`; `abilities` (an array of abilities);
-  `makes_death_saves`; `controller`.
+  `makes_death_saves`; `controller`; `creature_types` (an array of creature type objects, one
+  for each hit die of a creature with no class levels, so empty for a character). By the book a
+  monster's hit points are its dice's average; a campaign can set them to the maximum.
 - **Character**: `levels` (an array of level objects, in the order taken).
-- **Monster**: `hit_dice_count` (a goblin's 2, of its size's d6). By the book a monster's hit
-  points are the dice's average; a campaign can set them to the maximum.
 - **Level**: `class_name`; `hit_die`; `choices` (what was chosen at this level);
   `abilities_by_level`.
   ProficiencyBonus adds `proficiency_bonus_by_level`, by character level. ASI adds
