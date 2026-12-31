@@ -7,6 +7,7 @@
     "species",
     "ability_scores",
     "armor_class",
+    "controller",
     "unarmed_strike",
     "abilities",
     "makes_death_saves"
@@ -70,6 +71,10 @@
     "armor_class": {
       "type": "integer",
       "minimum": 0
+    },
+    "controller": {
+      "$ref": "base/datafiles/controllers/creature_controller.json",
+      "description": "How the simulator decides for it. A character's starts from Character's, with each class's settings from its levels."
     },
     "unarmed_strike": {
       "$ref": "base/datafiles/mixins/melee_attack.json",

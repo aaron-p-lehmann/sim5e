@@ -16,8 +16,8 @@ in `backticks` are proposed and can all change.
   shape below.
 - **Controllers**: their settings ([events.md](events.md), section 1). A character's controller
   starts from Character's controller and gets each class's settings through the character's levels,
-  then the character's own, then the fight's. They come with the controllers themselves, after
-  rooms and motion.
+  then the character's own, then the fight's. The code that reads them comes with the controllers
+  themselves, after rooms and motion.
 - **Fights**: the room, the units and where they start, anything fixed about the fight.
 - **Classes and subclasses**: each in its own data file, built from mixins (section 4), with
   what the class gains at each level.
@@ -236,8 +236,8 @@ What each mixin adds. Each field is required, and its default lives in the mixin
   hit die of a creature with no class levels); `ability_scores` (the six); `armor_class`;
   `unarmed_strike` (the book's, which a creature with claws replaces); `abilities` (what this one
   creature has that its species and classes don't give it); `makes_death_saves` (false, so
-  monsters die at 0 hit points; Character makes it true). A `controller` comes with the controllers
-  themselves. By the book a monster's hit points are its dice's average; a campaign can set them to
+  monsters die at 0 hit points; Character makes it true); `controller` (the creature controller,
+  which Character replaces with the character controller). By the book a monster's hit points are its dice's average; a campaign can set them to
   the maximum.
 - **Character**: `levels` (the stack of level objects, in the order taken) and
   `proficiency_bonus_by_level`, by character level.
@@ -250,7 +250,9 @@ What each mixin adds. Each field is required, and its default lives in the mixin
 - **Level**: `class_name`; `hit_die`; `choices` (what was chosen at this level);
   `abilities_by_level`; `ability_score_improvement_levels`, a list. Lists join, so base gives 4, 8,
   12, 16 and 19, and a fighter's file adds 6 and 14; `skill_choices` (how many skills the class's
-  first level picks, and from which list), which each class gives.
+  first level picks, and from which list), which each class gives; `controller_settings` (the
+  controller settings the class changes, laid over the character's controller as
+  [events.md](events.md) section 1 says).
 - **FullCaster and HalfCaster**: `spell_slots_by_level` (the slots of each spell level, by class
   level) and `caster_level_share` (1 for full casters, one half for half casters), which is how
   multiclassing adds up spell slots. The class file gives its own `spellcasting_ability`.

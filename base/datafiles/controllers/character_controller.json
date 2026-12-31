@@ -1,0 +1,6 @@
+{
+  "inherits": [
+    "base/datafiles/controllers/creature_controller.json"
+  ],
+  "rations_resources": true
+}

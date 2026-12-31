@@ -5,6 +5,12 @@
   ],
   "class_name": "sorcerer",
   "hit_die": 6,
+  "controller_settings": {
+    "keeps_distance_feet": 30,
+    "target_preferences": [
+      "concentrating"
+    ]
+  },
   "saving_throw_proficiencies": [
     "constitution",
     "charisma"

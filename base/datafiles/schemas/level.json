@@ -7,6 +7,7 @@
     "hit_die",
     "choices",
     "abilities_by_level",
+    "controller_settings",
     "ability_score_improvement_levels",
     "skill_choices"
   ],
@@ -38,6 +39,29 @@
           "$ref": "base/datafiles/mixins/ability.json"
         }
       }
+    },
+    "controller_settings": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "target_preferences": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/target_preferences"
+        },
+        "keeps_distance_feet": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/keeps_distance_feet"
+        },
+        "risks_opportunity_attacks": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/risks_opportunity_attacks"
+        },
+        "retreats_below_hit_points_percent": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/retreats_below_hit_points_percent"
+        },
+        "rations_resources": {
+          "$ref": "base/datafiles/schemas/controller.json#/properties/rations_resources"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The controller settings this class changes, so any can be left out. How a character's classes lay theirs over its controller is in base/docs/design/events.md, section 1."
     },
     "ability_score_improvement_levels": {
       "type": "array",

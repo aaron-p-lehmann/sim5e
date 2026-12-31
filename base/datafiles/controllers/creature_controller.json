@@ -1,0 +1,12 @@
+{
+  "schema": [
+    "base/datafiles/schemas/controller.json"
+  ],
+  "target_preferences": [
+    "nearest"
+  ],
+  "keeps_distance_feet": 0,
+  "risks_opportunity_attacks": false,
+  "retreats_below_hit_points_percent": 0,
+  "rations_resources": false
+}
