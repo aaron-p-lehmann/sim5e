@@ -28,9 +28,11 @@ with the same name, such as `test_unit.py`.
 
 ## Necessary tools
 
-Python 3.15 and [tox](https://tox.wiki/) (`pip install tox`). tox installs the project and its dev
-tools (the `dev` group in `pyproject.toml`: pytest, pytest-cov, flake8, pylint, mypy) and runs the
-checks, as `[tool.tox]` in `pyproject.toml` says. The first run installs; later runs reuse the
+Python 3.15 and [tox](https://tox.wiki/) (`pip install tox`). tox installs the project, its dev
+tools (the `dev` group in `pyproject.toml`: pytest, pytest-cov, flake8, pylint, mypy) and what
+builds the classes from the data files (the `build` group), and runs the checks, as `[tool.tox]` in
+`pyproject.toml` says. Both checks first build the classes into `generated/`, which is never
+checked in (base/docs/design/data_files.md, section 2). The first run installs; later runs reuse the
 install. From this folder:
 
 - `tox`: both of the checks below, the same as GitHub's `tests` check. GitHub runs `tox` on every
@@ -41,9 +43,10 @@ install. From this folder:
   which run whole fights and check their results.
 - `tox -e lint`: the linters. They check that every JSON file is in `tools/json_format.py`'s layout
   (two-space indents, a coordinate such as `[4, 6]` or a table's row on one line, since each is one
-  value), run flake8 and pylint on the Python files, and run mypy in strict mode (settings in
-  `.flake8` and in `pyproject.toml`). They aren't tests, but GitHub runs them in the same `tests`
-  check.
+  value), check every data file against its schemas, run flake8 and pylint on the Python files, and
+  run mypy in strict mode on them and the classes built from the data files (settings in `.flake8`
+  and in `pyproject.toml`). They aren't tests, but GitHub runs them in the same `tests` check.
+- `tox -e clean`: take the built classes away.
 - `tox exec -e tests -- python -m pytest tools/test/test_json_format.py` (or `-- python -m pylint
   tools`): one command with those tools, without running everything.
 
