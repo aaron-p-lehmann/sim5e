@@ -38,7 +38,8 @@ INHERITS = "inherits"
 REMOVE = "remove"
 ABSTRACT = "abstract"
 SCHEMA = "schema"
-OWN_KEYS = (INHERITS, REMOVE, ABSTRACT)
+REPLACE = "replace"
+OWN_KEYS = (INHERITS, REMOVE, ABSTRACT, REPLACE)
 LOADER_KEYS = (*OWN_KEYS, SCHEMA)
 
 # Where the classes are generated, as a package: base/datafiles/classes/sorcerer.json's class is
@@ -96,11 +97,34 @@ def class_name(name: str) -> str:
     return "".join(word.capitalize() for word in stem.split("_"))
 
 
+def is_replacing(value: JsonValue, field: str) -> bool:
+    """True for an object that says `"replace": true`, so it takes the place of what the files
+    before it gave under its key rather than merging with it.
+
+    Arguments:
+        value: a value inside the file being merged in.
+        field: where value is, for the message if its `replace` isn't true or false.
+    """
+    replace = value.get(REPLACE, False) if isinstance(value, dict) else False
+    if not isinstance(replace, bool):
+        raise DataFileError(f"{field}/{REPLACE}: give true or false")
+    return replace
+
+
+def without_replace(value: JsonValue) -> JsonValue:
+    """value without its `replace`, if it's an object, since that key is the merge's alone."""
+    result: JsonValue = value
+    if isinstance(value, dict):
+        result = {key: item for key, item in value.items() if key != REPLACE}
+    return result
+
+
 def merge(earlier: JsonValue, later: JsonValue, field: str) -> JsonValue:
     """Two values merged, later over earlier, by the rules in data_files.md, section 3: two objects
     key by key, two lists joined in order, anything else the later value. `null` counts as a plain
     value on either side, so a parent's `null` sentinel can give way to an object or a list, and
-    the schema decides where `null` is allowed.
+    the schema decides where `null` is allowed. An object inside later that says `"replace": true`
+    takes the place of what earlier has under its key, whole, without its `replace`.
 
     Arguments:
         earlier: the value so far, from the files merged before.
@@ -112,8 +136,10 @@ def merge(earlier: JsonValue, later: JsonValue, field: str) -> JsonValue:
     if isinstance(earlier, dict) and isinstance(later, dict):
         result = dict(earlier)
         for key, value in later.items():
-            if key in result:
-                result[key] = merge(result[key], value, f"{field}/{key}")
+            if is_replacing(value, f"{field}/{key}"):
+                result[key] = without_replace(value)
+            elif key in result:
+                result[key] = merge(result[key], without_replace(value), f"{field}/{key}")
             else:
                 result[key] = value
     elif isinstance(earlier, list) and isinstance(later, list):

@@ -61,6 +61,15 @@ def test_class_name_capitalizes_each_word_of_the_file_name(name: str, expected: 
         ({"a_key": 1, "b_key": 2}, {"b_key": 3, "c_key": 4}, {"a_key": 1, "b_key": 3, "c_key": 4}),
         ({"outer": {"inner": [1], "kept": 1}}, {"outer": {"inner": [2]}},
          {"outer": {"inner": [1, 2], "kept": 1}}),
+        ({"controller": {"inherits": ["character.json"], "keeps_distance": True}},
+         {"controller": {"inherits": ["barbarian.json"], "replace": True, "rages": True}},
+         {"controller": {"inherits": ["barbarian.json"], "rages": True}}),
+        ({"controller": {"inherits": ["character.json"], "keeps_distance": True}},
+         {"controller": {"inherits": ["character.json"], "replace": False, "rages": True}},
+         {"controller": {"inherits": ["character.json", "character.json"],
+                         "keeps_distance": True, "rages": True}}),
+        ({"spells": ["fire bolt"]}, {"spells": {"replace": True, "known": 2}},
+         {"spells": {"known": 2}}),
         (None, {"ability": "charisma"}, {"ability": "charisma"}),
         (None, [1], [1]),
         ({"ability": "charisma"}, None, None),
@@ -71,8 +80,24 @@ def test_merge_follows_the_rule_for_each_kind_of_value(
     earlier: JsonValue, later: JsonValue, merged: JsonValue
 ) -> None:
     """A plain value, `null` included: the later wins. Lists join in order. Objects merge key by
-    key, with the same rules inside."""
+    key, with the same rules inside, unless the later one says `"replace": true`, when it takes
+    the earlier value's place whole."""
     assert base.lib.datafiles.merge(earlier, later, "file.json") == merged
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [({"replace": True, "rages": True}, {"rages": True}), ([1], [1]), (2, 2)],
+)
+def test_without_replace_drops_only_that_key(value: JsonValue, expected: JsonValue) -> None:
+    """An object loses its `replace`; anything else comes back as it was."""
+    assert base.lib.datafiles.without_replace(value) == expected
+
+
+def test_merge_refuses_a_replace_that_is_not_true_or_false() -> None:
+    """A `replace` that isn't a yes or no is most likely a slip, so the message names it."""
+    with pytest.raises(base.lib.datafiles.DataFileError, match="file.json/slot/replace"):
+        base.lib.datafiles.merge({"slot": {}}, {"slot": {"replace": "yes"}}, "file.json")
 
 
 @pytest.mark.parametrize(("earlier", "later"), [({"rules": []}, {"rules": {}}), ([1], 2)])
@@ -637,6 +662,26 @@ def test_merge_line_merges_the_files_in_order(tmp_path: pathlib.Path) -> None:
          "b.json": {"speed": 25, "tags": ["b"]}},
     )
     assert loader.merge_line(["a.json", "b.json"]) == {"speed": 25, "tags": ["a", "b"]}
+
+
+def test_load_swaps_in_an_object_that_replaces_its_parents(tmp_path: pathlib.Path) -> None:
+    """A child's `"replace": true` object drops the parent's object, plain values included, so
+    only its own parents' values come through."""
+    loader = write_files(
+        tmp_path,
+        {"character_controller.json": {"keeps_distance": False},
+         "barbarian_controller.json": {"inherits": ["character_controller.json"],
+                                       "rages": False},
+         "character.json": {"controller": {"inherits": ["character_controller.json"],
+                                           "keeps_distance": True}},
+         "barbarian.json": {"inherits": ["character.json"],
+                            "controller": {"inherits": ["barbarian_controller.json"],
+                                           "replace": True, "rages": True}}},
+    )
+    assert loader.load("barbarian.json") == {
+        "controller": {"inherits": ["barbarian_controller.json"],
+                       "keeps_distance": False, "rages": True}
+    }
 
 
 def test_merge_in_takes_away_before_merging(tmp_path: pathlib.Path) -> None:
