@@ -103,10 +103,10 @@ fight's data file notes only the fight's name and the document it comes from.
   clear message if not. Only the build needs the generator and its template engine, so they're in
   pyproject.toml's `build` dependency group rather than the program's own.
 - Every field in a schema is required, and the defaults live in the abstract files that add them,
-  all in one place (STYLE.md). A goblin file that leaves out its speed gets it from Humanoid, and a
-  file that inherits from nothing must give everything. Controller choices work the same way: the
-  base controller files hold the simulator's answers, and a choice nobody answered fails the check
-  on the merged files rather than being asked in the middle of a fight.
+  all in one place (STYLE.md). A goblin file that leaves out its speed gets it from its Goblin
+  species, and a file that inherits from nothing must give everything. Controller choices work the
+  same way: the base controller files hold the simulator's answers, and a choice nobody answered
+  fails the check on the merged files rather than being asked in the middle of a fight.
 
 ## 3. Inheritance
 
@@ -213,8 +213,9 @@ The mixins so far, each a file of its own:
 - **Classes and subclasses**: for example Barbarian(Level, LightArmor, MediumArmor, Shields,
   SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has
   `abilities_by_level`, a dictionary from a level to the array of abilities gained at it.
-- **Sizes and creature types**: Medium and the other sizes; Humanoid (what all humanoids share,
-  such as their movement speeds) and the other creature types.
+- **Sizes and creature types**: Medium and the other sizes; Humanoid and the other creature types.
+  A species gives its own speeds, since species of one type differ (a dwarf walks 25 feet, a
+  wood elf 35).
 - **Species**: Species(Traits), and for example Human(Species, Humanoid, Medium) and
   Goblin(Species, Humanoid, Small), with `abilities_by_level` like a class.
 - **Abilities**: Ability (with `improvements_by_level`, when and how the ability improves),
@@ -235,10 +236,10 @@ What each mixin adds. Each field is required, and its default lives in the mixin
 - **Creature**: `name`; `species` (the stack: one species object for each class level, or for each
   hit die of a creature with no class levels); `ability_scores` (the six); `armor_class`;
   `unarmed_strike` (the book's, which a creature with claws replaces); `abilities` (what this one
-  creature has that its species and classes don't give it); `makes_death_saves` (false, so
-  monsters die at 0 hit points; Character makes it true); `controller` (the creature controller,
-  which Character replaces with the character controller). By the book a monster's hit points are its dice's average; a campaign can set them to
-  the maximum.
+  creature has that its species and classes don't give it); `makes_death_saves` (false, so monsters
+  die at 0 hit points; Character makes it true); `controller` (the creature controller, which
+  Character replaces with the character controller). By the book a monster's hit points are its
+  dice's average; a campaign can set them to the maximum.
 - **Character**: `levels` (the stack of level objects, in the order taken) and
   `proficiency_bonus_by_level`, by character level.
 - **Traits**: `speeds` (walking, flying, swimming, climbing, burrowing, in feet); `senses`;
