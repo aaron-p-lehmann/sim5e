@@ -23,7 +23,14 @@
       "exclusiveMinimum": 0
     },
     "monster_hit_die": {
-      "enum": [4, 6, 8, 10, 12, 20]
+      "enum": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        20
+      ]
     }
   }
 }

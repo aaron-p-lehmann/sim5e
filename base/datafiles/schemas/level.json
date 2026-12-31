@@ -15,7 +15,12 @@
       "type": "string"
     },
     "hit_die": {
-      "enum": [6, 8, 10, 12]
+      "enum": [
+        6,
+        8,
+        10,
+        12
+      ]
     },
     "choices": {
       "type": "object",
