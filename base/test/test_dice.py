@@ -26,6 +26,20 @@ def test_scripted_dice_refuse_a_roll_they_cannot_give(rolls: tuple[int, ...], me
         base.test.building.ScriptedDice(rolls).roll(8)
 
 
+def test_scripted_dice_give_a_good_roll_before_refusing_a_bad_one() -> None:
+    """A d8's 3 is given, then the 9 after it is refused."""
+    dice = base.test.building.ScriptedDice((3, 9))
+    assert dice.roll(8) == 3
+    with pytest.raises(ValueError, match="can't roll 9"):
+        dice.roll(8)
+
+
+def test_scripted_dice_refuse_a_bad_roll_whatever_comes_after() -> None:
+    """A d8's 9 is refused at once, though a good 3 comes after it."""
+    with pytest.raises(ValueError, match="can't roll 9"):
+        base.test.building.ScriptedDice((9, 3)).roll(8)
+
+
 @pytest.mark.parametrize(
     ("advantage", "disadvantage", "rolls", "expected"),
     [
