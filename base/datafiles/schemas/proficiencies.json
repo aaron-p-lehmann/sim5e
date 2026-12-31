@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The armor and weapons something makes its owner proficient in, by their data files' names.",
+  "type": "object",
+  "required": [
+    "armor_proficiencies",
+    "weapon_proficiencies"
+  ],
+  "properties": {
+    "armor_proficiencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "weapon_proficiencies": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

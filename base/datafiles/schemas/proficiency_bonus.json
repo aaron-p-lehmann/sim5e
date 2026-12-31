@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The proficiency bonus at each character level.",
+  "type": "object",
+  "required": [
+    "proficiency_bonus_by_level"
+  ],
+  "properties": {
+    "proficiency_bonus_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 2
+      }
+    }
+  }
+}

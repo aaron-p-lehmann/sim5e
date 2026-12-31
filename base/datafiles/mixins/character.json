@@ -1,0 +1,11 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/creature.json"
+  ],
+  "schema": [
+    "base/datafiles/schemas/character.json"
+  ],
+  "levels": [],
+  "makes_death_saves": true
+}

@@ -1,0 +1,18 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/creature.json"
+  ],
+  "species": [],
+  "creature_types": [],
+  "senses": {},
+  "saving_throw_proficiencies": [],
+  "skill_proficiencies": [],
+  "resistances": [],
+  "vulnerabilities": [],
+  "immunities": [],
+  "condition_immunities": [],
+  "languages": [],
+  "abilities": [],
+  "makes_death_saves": false
+}

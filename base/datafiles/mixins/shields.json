@@ -1,0 +1,9 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "armor_proficiencies": [
+    "shield"
+  ]
+}

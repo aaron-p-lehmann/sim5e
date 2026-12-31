@@ -1,0 +1,8 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/proficiencies.json"
+  ],
+  "armor_proficiencies": [],
+  "weapon_proficiencies": []
+}

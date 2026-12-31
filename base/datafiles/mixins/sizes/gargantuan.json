@@ -1,0 +1,9 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/size.json"
+  ],
+  "size": "gargantuan",
+  "space_feet": 20,
+  "monster_hit_die": 20
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a character adds to a creature: the class levels taken.",
+  "type": "object",
+  "required": [
+    "levels"
+  ],
+  "properties": {
+    "levels": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/mixins/level.json"
+      },
+      "description": "A stack, with one level object for each level taken, in order."
+    }
+  }
+}

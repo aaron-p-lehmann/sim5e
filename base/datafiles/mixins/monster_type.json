@@ -1,0 +1,7 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/monster_type.json"
+  ],
+  "abilities": []
+}

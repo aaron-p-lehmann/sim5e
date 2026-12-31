@@ -1,0 +1,12 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/ability.json"
+  ],
+  "improvements_by_level": {},
+  "uses": {
+    "count": null,
+    "recovers_on": "never"
+  },
+  "rules": []
+}

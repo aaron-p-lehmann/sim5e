@@ -1,0 +1,27 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/level.json",
+    "base/datafiles/mixins/light_armor.json",
+    "base/datafiles/mixins/medium_armor.json",
+    "base/datafiles/mixins/shields.json",
+    "base/datafiles/mixins/simple_weapons.json",
+    "base/datafiles/mixins/martial_weapons.json"
+  ],
+  "class_name": "barbarian",
+  "hit_die": 12,
+  "saving_throw_proficiencies": [
+    "strength",
+    "constitution"
+  ],
+  "skill_choices": {
+    "count": 2,
+    "choose_from": [
+      "animal handling",
+      "athletics",
+      "intimidation",
+      "nature",
+      "perception",
+      "survival"
+    ]
+  }
+}

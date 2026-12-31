@@ -1,0 +1,9 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/species.json"
+  ],
+  "ability_score_increases": {},
+  "languages": [],
+  "abilities_by_level": {}
+}

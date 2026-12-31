@@ -1,0 +1,31 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/level.json",
+    "base/datafiles/mixins/full_caster.json"
+  ],
+  "class_name": "sorcerer",
+  "hit_die": 6,
+  "saving_throw_proficiencies": [
+    "constitution",
+    "charisma"
+  ],
+  "skill_choices": {
+    "count": 2,
+    "choose_from": [
+      "arcana",
+      "deception",
+      "insight",
+      "intimidation",
+      "persuasion",
+      "religion"
+    ]
+  },
+  "weapon_proficiencies": [
+    "dagger",
+    "dart",
+    "sling",
+    "quarterstaff",
+    "light crossbow"
+  ],
+  "spellcasting_ability": "charisma"
+}

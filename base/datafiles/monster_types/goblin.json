@@ -1,0 +1,7 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/monster_type.json",
+    "base/datafiles/mixins/creature_types/humanoid.json",
+    "base/datafiles/mixins/sizes/small.json"
+  ]
+}
