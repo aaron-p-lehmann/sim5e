@@ -10,7 +10,12 @@ version = "0.1.0"
 description = "Extensible D&D 5e character creator, encounter manager and fight simulator"
 readme = "README.md"
 requires-python = ">=3.15"
-dependencies = []
+# The program's own libraries, pinned: checking data files against their schemas
+# (base/docs/design/data_files.md). Building the classes from the data files is a step of its own
+# before the program runs, so its tools are in the "build" group below.
+dependencies = [
+    "jsonschema==4.26.0",
+]
 
 [dependency-groups]
 # The dev tools, pinned: the tests, their coverage and the linters (see [tool.tox] below).
@@ -20,6 +25,17 @@ dev = [
     "flake8==7.5.0",
     "pylint==4.2.1",
     "mypy==2.3.1",
+    # jsonschema's type hints, for mypy
+    "types-jsonschema==4.26.0.20261224",
+]
+# What builds the classes from the data files (tools/generated.py), pinned, since a new release
+# could change the classes it makes. The program itself needs neither: it only checks at start
+# that the classes are up to date. The tox envs, and a Docker image's build step, install these.
+build = [
+    "datamodel-code-generator==0.118.0",
+    # The generator fills its templates with Jinja2, so our copy of its template needs this
+    # version too.
+    "jinja2==3.1.6",
 ]
 
 [tool.setuptools.packages.find]
@@ -35,7 +51,7 @@ requires = ["tox>=4.21"]
 env_list = ["tests", "lint"]
 
 [tool.tox.env_run_base]
-dependency_groups = ["dev"]
+dependency_groups = ["dev", "build"]
 
 [tool.tox.env.tests]
 description = "every test, in two stages, with the coverage floor, as GitHub runs them"
@@ -92,7 +108,8 @@ markers = [
 # The coverage report that `tox -e tests` makes.
 branch = false
 parallel = true
-omit = ["*/test_*.py", "test_*.py", "*/conftest.py"]
+# generated/ holds the classes built from the data files, which aren't our code to test.
+omit = ["*/test_*.py", "test_*.py", "*/conftest.py", "generated/*"]
 
 [tool.coverage.report]
 show_missing = false
@@ -105,7 +122,8 @@ fail_under = 90
 # check turned off).
 # [.] rather than \. for a dot: pylint turns each \ in these patterns into /, so \.tox never matched
 # (and pylint linted .venv and .tox, the installed tools, too).
-ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache)(/.*)?$']
+# generated/ holds the classes built from the data files, which we don't write.
+ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache|generated)(/.*)?$']
 
 [tool.pylint.format]
 # Joseph, issue #11: lines up to 100 characters
