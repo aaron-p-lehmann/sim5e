@@ -81,6 +81,8 @@ The first part holds for any language; the Python part adds what's specific to P
 - Before writing code to build, check or clean something up, look for an existing command-line
   tool, or a few in a row, that tox can run instead: "The more code we write, the more code we
   have to test."
+- Pin the version of every tool and library the build uses, like a code generator and its
+  template engine, so a new release can't quietly change what the build makes.
 
 ### Data files (JSON)
 
