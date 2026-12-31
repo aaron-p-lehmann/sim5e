@@ -41,6 +41,9 @@ The first part holds for any language; the Python part adds what's specific to P
 - Be explicit rather than clever: for example, test labels written out on each test file, not
   looked up through a dict-based alias, so you can see a test's labels where the test is, without
   looking anything up.
+- A function that runs a sequence of steps calls them in order, top to bottom, so the whole order
+  can be read in one place: "Not gonna lie, your code is confusing... I'm dancing all over trying
+  to figure out when the dice actually get rolled."
 - "Dead code is bad code."
 - Give a function one return: "You should also try to only have one return in a function." A
   chain of cases is an `if`/`elif`/`else` that sets one value, returned once at the end.
