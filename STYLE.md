@@ -212,8 +212,8 @@ The first part holds for any language; the Python part adds what's specific to P
 - Slot a dataclass, rather than freezing it, only where it has to change. An object that other
   code answers by filling it in, like an event whose listeners set its result, is such a case:
   slot it, rather than give a frozen object lists that exist only so it has somewhere to carry the
-  answers: "It's silly adding unnecessary lists to events so that we have a place for an
-  immutable object to carry data."
+  answers: "It's silly adding unnecessary lists to [pub/sub] events so that we have a place for
+  an immutable object to carry data."
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
