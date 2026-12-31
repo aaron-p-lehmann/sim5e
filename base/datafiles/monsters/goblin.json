@@ -27,9 +27,6 @@
   "speeds": {
     "walking": 30
   },
-  "senses": {
-    "darkvision": 60
-  },
   "skill_proficiencies": [
     "stealth"
   ]

@@ -4,6 +4,9 @@
     "base/datafiles/mixins/creature_types/humanoid.json",
     "base/datafiles/mixins/sizes/small.json"
   ],
+  "senses": {
+    "darkvision": 60
+  },
   "languages": [
     "common",
     "goblin"

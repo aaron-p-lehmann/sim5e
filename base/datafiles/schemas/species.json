@@ -4,7 +4,6 @@
   "type": "object",
   "required": [
     "ability_score_bonuses_by_level",
-    "languages",
     "abilities_by_level"
   ],
   "properties": {
@@ -28,12 +27,6 @@
         "additionalProperties": {
           "type": "integer"
         }
-      }
-    },
-    "languages": {
-      "type": "array",
-      "items": {
-        "type": "string"
       }
     },
     "abilities_by_level": {
