@@ -81,7 +81,10 @@ The first part holds for any language; the Python part adds what's specific to P
 - Two-space indents in JSON and YAML, and four in code. This is Joseph's preference: "Four spaces
   in code, 2 in JSON or YAML."
 - A coordinate goes on one line, like `"at": [4.5, 6]`, because it is one value: splitting its x, y
-  and z apart is like splitting a number's whole and decimal parts. A short array isn't kept on one
+  and z apart is like splitting a number's whole and decimal parts. So does each row of a table
+  copied from a book, like a class's spell slots by level, `"3": [4, 2, 0, 0, 0, 0, 0, 0, 0]`, so
+  the rows read like the book's. The layout tool tells a table by its shape: an object of two or
+  more rows, each an array of only numbers, all the same length. A short array isn't kept on one
   line just for being short.
 - Don't bake in what should be passed in when the code runs (for example, a report doesn't fix its
   date range or its recipients), so one file serves every run, and a run can be changed without

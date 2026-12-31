@@ -30,16 +30,36 @@ def test_a_coordinate_is_two_or_three_numbers(
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
+        ({"1": [2, 0], "2": [3, 0]}, True),
+        ({"1": [2, 0, 0], "2": [3, 0, 0], "3": [4, 2, 0]}, True),
+        ({"1": [2, 0]}, False),
+        ({"1": [2, 0], "2": [3]}, False),
+        ({"1": [2, 0], "2": ["a", "b"]}, False),
+        ({"1": [2, 0], "name": "slots"}, False),
+    ],
+)
+def test_a_table_is_two_or_more_rows_of_numbers_of_one_length(
+    value: dict[str, tools.json_format.JsonValue], expected: bool
+) -> None:
+    """One row, rows of different lengths, or any entry that isn't a row of numbers, isn't."""
+    assert tools.json_format.is_table(value) is expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
         ({}, "{}\n"),
         ([], "[]\n"),
         ("text", '"text"\n'),
         ({"at": [4.5, 6]}, '{\n  "at": [4.5, 6]\n}\n'),
+        ({"1": [2, 0, 0], "2": [3, 0, 0]}, '{\n  "1": [2, 0, 0],\n  "2": [3, 0, 0]\n}\n'),
+        ({"levels": [4, 8, 12, 16]}, '{\n  "levels": [\n    4,\n    8,\n    12,\n    16\n  ]\n}\n'),
         ({"names": ["a", "b"]}, '{\n  "names": [\n    "a",\n    "b"\n  ]\n}\n'),
         ({"outer": {"inner": 1}}, '{\n  "outer": {\n    "inner": 1\n  }\n}\n'),
     ],
 )
 def test_dumps_writes_the_repo_layout(value: tools.json_format.JsonValue, expected: str) -> None:
-    """Two-space indents, a coordinate on one line, an item per line in any other array."""
+    """Two-space indents, a coordinate or a table's row on one line, an item per line otherwise."""
     assert tools.json_format.dumps(value) == expected
 
 

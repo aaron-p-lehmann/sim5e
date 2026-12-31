@@ -40,9 +40,10 @@ install. From this folder:
   the end-to-end ones first, and then, only if they all pass, the tests labelled `end_to_end`,
   which run whole fights and check their results.
 - `tox -e lint`: the linters. They check that every JSON file is in `tools/json_format.py`'s layout
-  (two-space indents, a coordinate such as `[4, 6]` on one line, since it's one value), run flake8
-  and pylint on the Python files, and run mypy in strict mode (settings in `.flake8` and in
-  `pyproject.toml`). They aren't tests, but GitHub runs them in the same `tests` check.
+  (two-space indents, a coordinate such as `[4, 6]` or a table's row on one line, since each is one
+  value), run flake8 and pylint on the Python files, and run mypy in strict mode (settings in
+  `.flake8` and in `pyproject.toml`). They aren't tests, but GitHub runs them in the same `tests`
+  check.
 - `tox exec -e tests -- python -m pytest tools/test/test_json_format.py` (or `-- python -m pylint
   tools`): one command with those tools, without running everything.
 
