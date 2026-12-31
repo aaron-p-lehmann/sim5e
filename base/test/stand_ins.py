@@ -31,7 +31,7 @@ class RaisesArmorClassAsReaction(base.lib.effects.ReactionOption):
         used = (
             event.modifiers.target is owner
             and event.is_hit()
-            and not event.modifiers.rules.hits(event.die, raised_margin)
+            and raised_margin < event.modifiers.rules.hit_margin
         )
         if used:
             event.armor_class_bonuses.append(ARMOR_CLASS_RAISE)

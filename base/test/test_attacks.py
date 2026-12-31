@@ -18,14 +18,13 @@ import base.test.building
 pytestmark = [pytest.mark.attacks]
 
 
-@pytest.mark.parametrize(
-    ("die", "margin", "hits"),
-    [(10, 0, True), (10, -1, False), (20, -9, True), (1, 15, False)],
-)
-def test_the_book_rules_settle_a_hit(die: int, margin: int, hits: bool) -> None:
-    """A tie (a margin of 0) hits, a margin below 0 misses, a natural 20 hits and a natural 1
-    misses."""
-    base.test.building.check_hit(base.test.building.BOOK_RULES, die, margin, hits)
+def test_a_tie_hits_by_the_book() -> None:
+    """10 + 5 = 15 ties armor class 15, and the book's attacker wins a tie: 6 + 3."""
+    fight, log = base.test.building.new_fight((10, 6))
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.HIT_EVENTS
+    assert target.hit_points.current == 20 - 9
 
 
 def test_a_hit_publishes_the_attack_and_the_damage_and_takes_off_hit_points() -> None:

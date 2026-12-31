@@ -98,13 +98,6 @@ LONGSWORD = base.lib.attacks.ToHitAttack(
 )
 
 
-def check_hit(rules: base.lib.attacks.AttackRules, die: int, margin: int, hits: bool) -> None:
-    """Check that rules settle an attack with this die and this margin (its total minus the armor
-    class) the way the test expects. Base's tests and each campaign's use it on their own
-    rules."""
-    assert rules.hits(die, margin) is hits
-
-
 def describe_entry(entry: base.lib.event_log.LogEntry) -> tuple[str, str, int, str, str]:
     """An event log entry as plain values a test can compare: its kind, board, depth, the class
     of the subscription it's about (empty for a publication), and what else it says: the kind of

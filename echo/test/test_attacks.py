@@ -16,16 +16,6 @@ pytestmark = [pytest.mark.attacks]
 ECHO_HOUSE_RULES = base.lib.attacks.AttackRules(hit_margin=1)
 
 
-@pytest.mark.parametrize(
-    ("die", "margin", "hits"),
-    [(10, 0, False), (10, 1, True), (20, -9, True), (1, 15, False)],
-)
-def test_echo_house_rules_settle_a_hit(die: int, margin: int, hits: bool) -> None:
-    """The defender wins a tie (a margin of 0), a margin above 0 hits, and a natural 20 and
-    natural 1 work as in the book."""
-    base.test.building.check_hit(ECHO_HOUSE_RULES, die, margin, hits)
-
-
 def new_fight(
     attacker_rolls: tuple[int, ...],
 ) -> tuple[base.lib.fight.Fight, base.test.building.TestRecorder]:
@@ -38,6 +28,15 @@ def new_fight(
     attacker.add_subscription(echo.lib.attacks.ConfirmsFumbles(attacker))
     target = base.test.building.new_unit(core, "target", ())
     return base.lib.fight.Fight(core, ECHO_HOUSE_RULES, [attacker, target]), log
+
+
+def test_the_defender_wins_a_tie() -> None:
+    """10 + 5 = 15 ties armor class 15, so the attack misses."""
+    fight, log = new_fight((10,))
+    attacker, target = fight.initiative
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.MISS_EVENTS
+    assert target.hit_points.current == 20
 
 
 def test_a_confirmed_natural_20_is_a_critical_hit() -> None:

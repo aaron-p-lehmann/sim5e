@@ -26,7 +26,8 @@ CRITICAL_FROM = 20
 @dataclasses.dataclass(frozen=True)
 class AttackRules:
     """How an attack roll is settled, by the book: a margin of 0 or more hits, a 20 on the die is
-    a critical hit and always hits, a 1 always misses, and there are no critical fumbles.
+    a critical hit and always hits, a 1 always misses, and there are no critical fumbles. The
+    attack settles a 1 and a critical die itself, before any margin; this holds what's left.
 
     Simple settings are fields, which a campaign's data file sets (Echo House's defender wins
     ties, so its hit_margin is 1). A rule that needs more than a setting, such as rolling again to
@@ -39,15 +40,3 @@ class AttackRules:
     """
 
     hit_margin: int
-
-    def hits(self, die: int, margin: int) -> bool:
-        """True when an attack with this die hits by this margin: the attack's total minus the
-        target's armor class with its bonuses. A 1 always misses and a 20 always hits, whatever
-        the margin."""
-        if die == 1:
-            result = False
-        elif die == 20:
-            result = True
-        else:
-            result = margin >= self.hit_margin
-        return result

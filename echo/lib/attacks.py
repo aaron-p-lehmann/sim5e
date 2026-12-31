@@ -18,7 +18,8 @@ def is_confirming_hit(
 ) -> bool:
     """Make the confirming roll and say whether it hits: a new d20 with the first roll's
     advantage or disadvantage, plus the first roll's bonuses, against the armor class the first
-    roll's defense gathered, settled by the fight's rules. Nothing is published for it.
+    roll's defense gathered, by the fight's hit margin. It isn't an attack roll, so a 1
+    or a 20 on it is like any other die. Nothing is published for it.
 
     Arguments:
         attacker: who rolls, with its own dice.
@@ -27,7 +28,7 @@ def is_confirming_hit(
     """
     die = roll.roll_d20(attacker.dice)
     armor_class = defense.attack.target.stats.armor_class + sum(defense.armor_class_bonuses)
-    return defense.attack.rules.hits(die, die + roll.bonus() - armor_class)
+    return die + roll.bonus() - armor_class >= defense.attack.rules.hit_margin
 
 
 @dataclasses.dataclass(frozen=True)

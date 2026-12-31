@@ -134,7 +134,7 @@ class AttackAdjudication(base.lib.events.Event):
 
     def is_hit(self) -> bool:
         """True if the attack hits as things stand now."""
-        return self.modifiers.rules.hits(self.die, self.margin())
+        return self.margin() >= self.modifiers.rules.hit_margin
 
 
 class HitOutcome(enum.Enum):
