@@ -166,8 +166,8 @@ The mixins so far, each a file of its own:
 - **Proficiencies**: LightArmor, MediumArmor, HeavyArmor, Shields, SimpleWeapons, MartialWeapons,
   each with the list of what it makes the unit proficient in.
 - **Classes and subclasses**: for example Barbarian(Level, LightArmor, MediumArmor, Shields,
-  SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has `abilities_by_level`,
-  a dictionary from a level to the array of abilities gained at it.
+  SimpleWeapons, MartialWeapons), with `hit_die` 12, and Berserker(Barbarian). Each has
+  `abilities_by_level`, a dictionary from a level to the array of abilities gained at it.
 - **Sizes and creature types**: Medium and the other sizes; Humanoid (what all humanoids share,
   such as their movement speeds) and the other creature types.
 - **Species**: for example Dwarf(Humanoid, Medium), with `abilities_by_level` like a class.
