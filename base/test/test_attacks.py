@@ -194,10 +194,11 @@ class AsksForARerollOnce(base.lib.events.Subscription[base.lib.unit.Unit]):
         return not used
 
 
-# What the reroll publishes after the first hit's PotentialHit: its own adjudication, then a miss
-REROLL_MISS_EVENTS = base.test.building.MISS_EVENTS[4:]
-# Or its own adjudication, then a hit and its damage
-REROLL_HIT_EVENTS = base.test.building.HIT_EVENTS[4:]
+# What the reroll publishes after the first hit's PotentialHit: its die on the attacker's board
+# and the lower die on the target's, its own adjudication, then a miss
+REROLL_MISS_EVENTS = base.test.building.MISS_EVENTS[2:]
+# Or the same dice and adjudication, then a hit and its damage
+REROLL_HIT_EVENTS = base.test.building.HIT_EVENTS[2:]
 
 
 @pytest.mark.parametrize(
@@ -213,8 +214,8 @@ def test_a_reroll_settles_the_attack_again_from_the_lower_die(
     attacker_rolls: tuple[int, ...], reroll_events: list[str], hit_points: int
 ) -> None:
     """The first 12 + 5 = 17 hits armor class 15, and the target's rule asks for a reroll. The
-    attacker rolls one d20 and settles the attack again from the lower die, with the same
-    modifiers and no new dice events."""
+    attacker rolls one d20, both boards get a chance at the dice again, and the attack is settled
+    again from the lower die, with the same modifiers."""
     fight, log = base.test.building.new_fight(attacker_rolls)
     attacker, target = fight.initiative
     target.add_subscription(AsksForARerollOnce(target))
@@ -393,6 +394,18 @@ def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
     assert isinstance(miss, base.lib.event_kinds.Miss)
     # 12 + 5 = 17 against armor class 15 + 5 = 20
     assert miss.potential_hit.outcome is base.lib.event_kinds.HitOutcome.MISS
+
+
+def test_the_attackers_rule_gets_a_chance_at_the_rerolls_die() -> None:
+    """The reroll's 3 would miss, but the attacker's rule rolls 18 and makes it 18. The lower of
+    that and the first 12 is 12, so the attack hits again for 6 + 3."""
+    fight, log = base.test.building.new_fight((12, 5, 3, 18, 6))
+    attacker, target = fight.initiative
+    target.add_subscription(AsksForARerollOnce(target))
+    attacker.add_subscription(TakesTheHighestOfAnotherDie(attacker))
+    attacker.attack(fight, target, base.test.building.LONGSWORD)
+    assert log.kind_names() == base.test.building.HIT_EVENTS[:8] + REROLL_HIT_EVENTS
+    assert target.hit_points.current == 20 - 9
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)

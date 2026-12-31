@@ -311,10 +311,11 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   sword) act before the target's (Silvery Barbs, adamantine armor) see what they did. A rule that
   makes a critical hit a plain one (adamantine armor, a confirming roll that misses) puts itself
   in the event's downgrades. A rule that makes the attacker roll again and use the lower die
-  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20, settles a new
-  `potential_hit` from the lower die with the same modifiers, and publishes that, so another
-  reroll can follow; the reroll's die gets no `attack_check_or_save`. Savage Attacks and Brutal
-  Critical will listen here too. Then the attacker deals the damage, which carries the
+  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20 and publishes it as an
+  `attack_check_or_save` on its own board, then the lower of it and the first die on the
+  target's, so Lucky gets the same two chances; then it settles a new `potential_hit` from that
+  die with the same modifiers, and publishes that, so another reroll can follow. Savage Attacks
+  and Brutal Critical will listen here too. Then the attacker deals the damage, which carries the
   `potential_hit` as its cause. There's no `hit` event beyond it. Rules the attacker adds once a
   hit is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
   attacker's code, with no listening. Riders (grapple, a poison save) and Stunning Strike follow

@@ -66,13 +66,14 @@ class Unit(base.lib.events.Subscriber):
 
         1. Gather the attack's modifiers on this unit's board, and the defense's on the
            target's.
-        2. Roll the d20s the modifiers call for, give this unit's rules and then the target's a
-           chance at them, and take the die.
+        2. Roll the d20s the modifiers call for, give this unit's rules a chance at them and
+           choose one, then give the target's rules a chance at that die.
         3. Settle the outcome from the die: a 1 misses, a die in the critical range is a critical
            hit, and any other die is adjudicated.
         4. Publish the outcome: a hit as a PotentialHit, a miss as a Miss (after a Fumble, on a
-           1). While a rule hearing the PotentialHit asks for a reroll, roll one d20, keep the
-           lower of it and the die, and settle and publish again.
+           1). While a rule hearing the PotentialHit asks for a reroll, roll one d20 and give
+           this unit's rules a chance at it, then give the target's rules a chance at the lower
+           of it and the die, and settle and publish again.
         5. Deal the damage if it hit, doubling its dice on a critical hit.
 
         Arguments:
@@ -87,11 +88,13 @@ class Unit(base.lib.events.Subscriber):
         modifiers = self.gather_attack_modifiers(target, to_hit_attack, fight.rules)
         defense = self.gather_defense_modifiers(modifiers)
         roll = base.lib.dice.RollModifiers.gathered(modifiers.roll)
-        die = self.roll_attack_die(target, roll)
+        die = self.choose_attack_die(roll, roll.roll_d20s(self.dice))
+        die = self.offer_attack_die(target, roll, die)
         potential_hit = self.settle_attack(defense, roll, die)
         self.publish_attack_outcome(potential_hit)
         while potential_hit.is_rerolled():
-            die = min(potential_hit.die, self.dice.roll(20))
+            rerolled = self.choose_attack_die(roll, [self.dice.roll(20)])
+            die = self.offer_attack_die(target, roll, min(potential_hit.die, rerolled))
             potential_hit = self.settle_attack(defense, roll, die)
             self.publish_attack_outcome(potential_hit)
         if potential_hit.is_hit():
@@ -130,24 +133,33 @@ class Unit(base.lib.events.Subscriber):
         modifiers.target.board.publish(defense)
         return defense
 
-    def roll_attack_die(self, target: Unit, roll: base.lib.dice.RollModifiers) -> int:
-        """Roll an attack's d20s and return the die it's settled from. The dice go to this
-        unit's board, where its rules (Lucky) can change them, then this unit chooses one as
-        advantage and disadvantage say; the chosen die goes to the target's board, where its
-        rules (Lucky) can change it, and the lowest value there is the die.
+    def choose_attack_die(self, roll: base.lib.dice.RollModifiers, d20s: list[int]) -> int:
+        """Publish an attack's d20s on this unit's board, where its rules (Lucky) can change
+        them, then return the one this unit chooses, as advantage and disadvantage say.
 
         Arguments:
-            target: who is attacked. Its board hears the chosen die.
-            roll: the roll's modifiers, fixed. They say how many d20s to roll and which to
-                choose.
+            roll: the roll's modifiers, fixed. They say which die to choose.
+            d20s: the d20s as they came up: the one or two the modifiers call for, or a reroll's
+                one.
         """
-        attack_roll = base.lib.dice.D20RollKind.ATTACK_ROLL
         rolled = base.lib.event_kinds.AttackCheckOrSave(
-            self, attack_roll, roll, roll.roll_d20s(self.dice)
+            self, base.lib.dice.D20RollKind.ATTACK_ROLL, roll, d20s
         )
         self.board.publish(rolled)
+        return roll.chosen(rolled.dice)
+
+    def offer_attack_die(self, target: Unit, roll: base.lib.dice.RollModifiers, die: int) -> int:
+        """Publish the die this unit chose on the target's board, where its rules (Lucky) can
+        change it, then return the die the attack is settled from: the lowest value there, since
+        every rule on that board is on the target's side.
+
+        Arguments:
+            target: who is attacked.
+            roll: the roll's modifiers, fixed.
+            die: the die this unit chose.
+        """
         chosen = base.lib.event_kinds.AttackCheckOrSave(
-            self, attack_roll, roll, [roll.chosen(rolled.dice)]
+            self, base.lib.dice.D20RollKind.ATTACK_ROLL, roll, [die]
         )
         target.board.publish(chosen)
         return min(chosen.dice)
