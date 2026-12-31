@@ -23,6 +23,13 @@ parts by mistake; those get sorted out later.
   from 10 feet gets advantage. Echo House's prone file inherits `base`'s, removes the two distance
   rules, and adds one rule whose test is `any_of` within 5 feet or a melee attack.
 
+## Hit points
+
+- **Full hit points at every level.** Every character and monster gets its hit die's maximum at
+  each level: "in my game all characters and monsters get full HP, unless specifically noted
+  otherwise on particular creatures" (book: the maximum at first level, then a roll or the
+  average). A creature whose file says otherwise keeps what its file says.
+
 ## Rests and lasting spells
 
 - **A night watch is 2 hours, a long rest 8 hours, and a short rest 1 hour.** A check for the
