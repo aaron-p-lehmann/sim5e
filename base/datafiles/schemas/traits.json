@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Speeds, senses, defenses and languages, which a creature has of its own and gets from its species.",
+  "type": "object",
+  "required": [
+    "speeds",
+    "senses",
+    "resistances",
+    "vulnerabilities",
+    "immunities",
+    "condition_immunities",
+    "languages"
+  ],
+  "properties": {
+    "speeds": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "walking",
+          "flying",
+          "swimming",
+          "climbing",
+          "burrowing"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "In feet."
+    },
+    "senses": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "blindsight",
+          "darkvision",
+          "tremorsense",
+          "truesight"
+        ]
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "How far each reaches, in feet."
+    },
+    "resistances": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "vulnerabilities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "immunities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_type.json"
+      }
+    },
+    "condition_immunities": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/condition.json"
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

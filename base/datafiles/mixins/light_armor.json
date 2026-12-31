@@ -1,0 +1,11 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "armor_proficiencies": [
+    "padded",
+    "leather",
+    "studded leather"
+  ]
+}

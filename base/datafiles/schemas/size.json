@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A size: how much room it takes, and the hit die a monster of this size gets.",
+  "type": "object",
+  "required": [
+    "size",
+    "space_feet",
+    "monster_hit_die"
+  ],
+  "properties": {
+    "size": {
+      "enum": [
+        "tiny",
+        "small",
+        "medium",
+        "large",
+        "huge",
+        "gargantuan"
+      ]
+    },
+    "space_feet": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "monster_hit_die": {
+      "enum": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        20
+      ]
+    }
+  }
+}

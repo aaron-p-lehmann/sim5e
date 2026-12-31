@@ -1,3 +1,3 @@
 # echo/datafiles/schemas
 
-The schemas for Echo House's own data files, built on the schemas in `base/datafiles/schemas`.
+Plain JSON Schema files for the fields Echo House's own mixins add, if it needs any.

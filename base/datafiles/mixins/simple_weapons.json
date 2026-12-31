@@ -1,0 +1,22 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/proficiencies.json"
+  ],
+  "weapon_proficiencies": [
+    "club",
+    "dagger",
+    "greatclub",
+    "handaxe",
+    "javelin",
+    "light hammer",
+    "mace",
+    "quarterstaff",
+    "sickle",
+    "spear",
+    "light crossbow",
+    "dart",
+    "shortbow",
+    "sling"
+  ]
+}

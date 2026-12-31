@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an ability that makes an attack adds.",
+  "type": "object",
+  "required": [
+    "attack_ability_score",
+    "damage"
+  ],
+  "properties": {
+    "attack_ability_score": {
+      "anyOf": [
+        {
+          "$ref": "base/datafiles/schemas/ability_name.json"
+        },
+        {
+          "const": "spellcasting"
+        }
+      ]
+    },
+    "damage": {
+      "type": "array",
+      "items": {
+        "$ref": "base/datafiles/schemas/damage_part.json"
+      }
+    }
+  }
+}

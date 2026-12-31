@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a ranged attack adds.",
+  "type": "object",
+  "required": [
+    "normal_range_feet",
+    "long_range_feet"
+  ],
+  "properties": {
+    "normal_range_feet": {
+      "type": "integer",
+      "minimum": 5
+    },
+    "long_range_feet": {
+      "type": "integer",
+      "minimum": 5
+    }
+  }
+}
