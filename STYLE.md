@@ -185,9 +185,15 @@ The first part holds for any language; the Python part adds what's specific to P
 - Unless there's a good reason not to, a class is a dataclass: "It makes it easier to see what
   attributes to expect and give you a good place to make it so there's no attributes added,
   later." A dataclass is frozen or slotted, "so we don't accidentally add attributes to it."
-  Make it frozen wherever it can be, and slotted only where it has to change: "I want the event
-  stuff to be as constant as possible, as well. They can't ALL be, I'm sure, but we should make
-  every effort."
+- Make a dataclass frozen wherever it can be: "Constant is always preferable," and "The fewer
+  mutable objects I pass around, the less likely I am to screw things up." When an object's
+  contents are gathered a piece at a time, gather them in lists first and build the frozen object
+  once they're all in, with tuples, frozensets and frozendicts in place of lists, sets and dicts.
+- Slot a dataclass, rather than freezing it, only where it has to change. An object that other
+  code answers by filling it in, like an event whose listeners set its result, is such a case:
+  slot it, rather than give a frozen object lists that exist only so it has somewhere to carry the
+  answers: "It's silly adding unnecessary lists to events so that we have a place for an
+  immutable object to carry data."
 - A class that implements a Protocol names it as a base class, so the code says so and mypy checks
   the class where it's defined: "Explicit is better than implicit."
 - Mark tests with explicit labels, written out on each test file, like
