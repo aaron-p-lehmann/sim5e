@@ -311,9 +311,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   sword) act before the target's (Silvery Barbs, adamantine armor) see what they did. A rule that
   makes a critical hit a plain one (adamantine armor, a confirming roll that misses) puts itself
   in the event's downgrades. A rule that makes the attacker roll again and use the lower die
-  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20 and publishes it as an
-  `attack_check_or_save` on its own board, then the lower of it and the first die on the
-  target's, so Lucky gets the same two chances; then it settles a new `potential_hit` from that
+  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20 and publishes it with
+  the first die as an `attack_check_or_save` on its own board, takes the lower, and publishes
+  that on the target's, so Lucky gets the same two chances (an attacker's Lucky can choose its
+  own die over both, as with disadvantage, per Sage Advice); then it settles a new `potential_hit` from that
   die with the same modifiers, and publishes that, so another reroll can follow. Savage Attacks
   and Brutal Critical will listen here too. Then the attacker deals the damage, which carries the
   `potential_hit` as its cause. There's no `hit` event beyond it. Rules the attacker adds once a

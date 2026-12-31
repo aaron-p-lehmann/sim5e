@@ -215,7 +215,7 @@ def test_a_reroll_settles_the_attack_again_from_the_lower_die(
 ) -> None:
     """The first 12 + 5 = 17 hits armor class 15, and the target's rule asks for a reroll. The
     attacker rolls one d20, both boards get a chance at the dice again, and the attack is settled
-    again from the lower die, with the same modifiers."""
+    again from the lower of it and the first die, with the same modifiers."""
     fight, log = base.test.building.new_fight(attacker_rolls)
     attacker, target = fight.initiative
     target.add_subscription(AsksForARerollOnce(target))
@@ -397,8 +397,9 @@ def test_a_rule_that_raises_armor_class_settles_the_attack_once() -> None:
 
 
 def test_the_attackers_rule_gets_a_chance_at_the_rerolls_die() -> None:
-    """The reroll's 3 would miss, but the attacker's rule rolls 18 and makes it 18. The lower of
-    that and the first 12 is 12, so the attack hits again for 6 + 3."""
+    """The reroll's dice are the first 12 and a new 3, of which the lower is used, but the
+    attacker's rule rolls 18 and makes both 18, as Lucky lets its user choose among all three
+    dice. 18 + 5 hits again for 6 + 3."""
     fight, log = base.test.building.new_fight((12, 5, 3, 18, 6))
     attacker, target = fight.initiative
     target.add_subscription(AsksForARerollOnce(target))
