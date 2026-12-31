@@ -1,7 +1,6 @@
 """Tests of base/lib/dice.py, and of the scripted dice in base/test/building.py that the other
 tests roll."""
 
-import dataclasses
 import random
 
 import pytest
@@ -27,15 +26,6 @@ def test_scripted_dice_refuse_a_roll_they_cannot_give(rolls: tuple[int, ...], me
         base.test.building.ScriptedDice(rolls).roll(8)
 
 
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class GivesAdvantageOrDisadvantage(base.lib.events.Subscription[base.lib.events.Subscriber]):
-    """A source of advantage or disadvantage that listens for nothing, so a test can build
-    RollModifiers by hand."""
-
-    def start(self) -> None:
-        """Nothing to listen for."""
-
-
 @pytest.mark.parametrize(
     ("advantage", "disadvantage", "rolls", "expected"),
     [
@@ -49,10 +39,36 @@ def test_roll_d20_takes_the_die_that_advantage_and_disadvantage_call_for(
     advantage: bool, disadvantage: bool, rolls: tuple[int, ...], expected: int
 ) -> None:
     """Every die rolled is used up, and the right one is kept."""
-    source = GivesAdvantageOrDisadvantage(base.lib.events.Subscriber())
-    roll = base.lib.dice.RollModifiers(
+    dice = base.test.building.ScriptedDice(rolls)
+    assert roll_modifiers(advantage, disadvantage).roll_d20(dice) == expected
+    assert next(dice.remaining, None) is None
+
+
+def roll_modifiers(advantage: bool, disadvantage: bool) -> base.lib.dice.RollModifiers:
+    """Modifiers with no bonus, given advantage or disadvantage, or both, by a stand-in source."""
+    source = base.test.building.ListensForNothing(base.lib.events.Subscriber())
+    return base.lib.dice.RollModifiers(
         (), (source,) if advantage else (), (source,) if disadvantage else ()
     )
-    dice = base.test.building.ScriptedDice(rolls)
-    assert roll.roll_d20(dice) == expected
-    assert next(dice.remaining, None) is None
+
+
+@pytest.mark.parametrize(
+    ("advantage", "disadvantage", "count"),
+    [(False, False, 1), (True, True, 1), (True, False, 2), (False, True, 2)],
+)
+def test_roll_d20s_rolls_two_only_with_advantage_or_disadvantage_alone(
+    advantage: bool, disadvantage: bool, count: int
+) -> None:
+    dice = base.test.building.ScriptedDice((7, 15))
+    assert roll_modifiers(advantage, disadvantage).roll_d20s(dice) == [7, 15][:count]
+
+
+@pytest.mark.parametrize(
+    ("advantage", "disadvantage", "expected"),
+    [(False, False, 15), (True, True, 15), (True, False, 15), (False, True, 3)],
+)
+def test_chosen_takes_the_lowest_only_with_disadvantage_alone(
+    advantage: bool, disadvantage: bool, expected: int
+) -> None:
+    """From 7, 15 and 3, as a rule like Lucky might leave them."""
+    assert roll_modifiers(advantage, disadvantage).chosen([7, 15, 3]) == expected

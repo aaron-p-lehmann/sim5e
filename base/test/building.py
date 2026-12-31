@@ -8,6 +8,7 @@ import base.lib.attacks
 import base.lib.controller
 import base.lib.damage
 import base.lib.dice
+import base.lib.event_kinds
 import base.lib.event_log
 import base.lib.events
 import base.lib.fight
@@ -186,3 +187,38 @@ def new_fight(
     target = new_unit(core, "target", target_rolls)
     fight = base.lib.fight.Fight(core, BOOK_RULES, [attacker, target])
     return fight, log
+
+
+def published(log: TestRecorder) -> list[tuple[str, str]]:
+    """Each publication's kind of event and the board it went on, in order, for a test to
+    compare."""
+    return [(type(entry.event).__name__, entry.board_id) for entry in log.publications()]
+
+
+def longsword_defense(
+    attacker: base.lib.unit.Unit, target: base.lib.unit.Unit, critical_from: int = 20
+) -> base.lib.event_kinds.DefenseModifiers:
+    """The modifiers of a longsword attack from attacker on target, built by hand with nothing
+    gathered, and the defense that holds them."""
+    modifiers = base.lib.event_kinds.AttackModifiers(
+        attacker,
+        target,
+        LONGSWORD,
+        BOOK_RULES,
+        base.lib.dice.RollGathering([5], [], []),
+        [critical_from],
+    )
+    return base.lib.event_kinds.DefenseModifiers(modifiers, [])
+
+
+# The roll's modifiers for a longsword with nothing else: +5, no advantage or disadvantage
+LONGSWORD_ROLL = base.lib.dice.RollModifiers((5,), (), ())
+
+
+@dataclasses.dataclass(frozen=True, slots=True, eq=False)
+class ListensForNothing(base.lib.events.Subscription[base.lib.events.Subscriber]):
+    """A subscription that listens for nothing, for a test that needs one to put in an event's
+    list, such as a source of advantage or a rule asking for a reroll."""
+
+    def start(self) -> None:
+        """Nothing to listen for."""
