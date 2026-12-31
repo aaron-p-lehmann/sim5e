@@ -5,6 +5,7 @@ checks on Echo House's own rules."""
 import pytest
 
 import base.lib.attacks
+import base.lib.dice
 import base.lib.event_kinds
 import base.lib.fight
 import base.test.building
@@ -74,3 +75,23 @@ def test_a_natural_1_is_a_fumble_only_when_a_second_roll_misses(
     events = base.test.building.NATURAL_ONE_EVENTS
     assert log.kind_names() == events[:5] + confirmed + events[5:]
     assert target.hit_points.current == 20
+
+
+@pytest.mark.parametrize(
+    ("advantage", "disadvantage", "die", "hits"),
+    # 3 + 5 = 8 misses armor class 15; 18 + 5 = 23 hits
+    [(True, False, 3, False), (False, True, 18, True)],
+)
+def test_the_confirming_roll_is_one_die_whatever_the_first_roll_had(
+    advantage: bool, disadvantage: bool, die: int, hits: bool
+) -> None:
+    """Advantage or disadvantage on the first roll doesn't carry over: the attacker's dice hold
+    one roll, and the confirmation keeps it."""
+    fight, _ = new_fight((die,))
+    attacker, target = fight.initiative
+    source = base.test.building.ListensForNothing(attacker)
+    roll = base.lib.dice.RollModifiers(
+        (5,), (source,) if advantage else (), (source,) if disadvantage else ()
+    )
+    defense = base.test.building.longsword_defense(attacker, target)
+    assert echo.lib.attacks.is_confirming_hit(attacker, defense, roll) is hits
