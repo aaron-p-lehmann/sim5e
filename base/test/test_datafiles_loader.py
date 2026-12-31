@@ -194,10 +194,30 @@ def test_resolve_combines_inheriting_objects_at_any_depth(tmp_path: pathlib.Path
         "plain": {"a": 1},
         "levels": [{"inherits": ["sorcerer.json"], "spells": ["Sleep"]}],
     }
-    assert loader.resolve(value, "iver.json") == {
+    assert loader.resolve(value, "iver.json", ("iver.json",)) == {
         "plain": {"a": 1},
         "levels": [{"inherits": ["sorcerer.json"], "hit_die": 6, "spells": ["Sleep"]}],
     }
+
+
+@pytest.mark.parametrize(
+    ("files", "message"),
+    [
+        ({"a.json": {"child": {"inherits": ["a.json"]}}},
+         r"a.json: inherits from itself through \['a.json'\]"),
+        ({"a.json": {"child": {"inherits": ["b.json"]}},
+          "b.json": {"child": {"inherits": ["a.json"]}}},
+         r"a.json: inherits from itself through \['a.json', 'b.json'\]"),
+    ],
+)
+def test_resolve_names_an_object_that_inherits_a_file_it_is_inside(
+    tmp_path: pathlib.Path, files: dict[str, object], message: str
+) -> None:
+    """An object inheriting the file it's in, or two files whose objects inherit each other,
+    would merge without end; each is named as a loop."""
+    loader = loader_for(tmp_path, files)
+    with pytest.raises(base.lib.datafiles.values.DataFileError, match=message):
+        loader.resolve(loader.read("a.json"), "a.json", ("a.json",))
 
 
 def test_load_merges_a_file_two_parents_share_once(tmp_path: pathlib.Path) -> None:

@@ -166,26 +166,40 @@ class Loader:
             base.lib.datafiles.merge.merge(kept, own_values(values), field), field
         )
 
-    def resolve(self, value: JsonValue, field: str) -> JsonValue:
+    def resolve(self, value: JsonValue, field: str, inheriting: tuple[str, ...]) -> JsonValue:
         """value with every object inside it that inherits combined with what it inherits, at
         any depth. Each such object keeps its `inherits`.
 
         Arguments:
             value: a value from a merged file.
             field: where it is, for the messages.
+            inheriting: the files on the way down to value: the file being loaded, and the
+                ancestors of each inheriting object value sits inside. So an object that
+                inherits a file it's already inside, however far down, is named as a loop
+                (see ancestors) rather than merged without end.
         """
         inherits = base.lib.datafiles.values.INHERITS
         result: JsonValue
         if isinstance(value, dict) and inherits in value:
-            whole = self.combined(value, field, ())
+            whole = self.combined(value, field, inheriting)
+            inside = (*inheriting, *self.ancestors(parents_of(value, field), inheriting))
             result = {
                 inherits: value[inherits],
-                **{key: self.resolve(item, f"{field}/{key}") for key, item in whole.items()},
+                **{
+                    key: self.resolve(item, f"{field}/{key}", inside)
+                    for key, item in whole.items()
+                },
             }
         elif isinstance(value, dict):
-            result = {key: self.resolve(item, f"{field}/{key}") for key, item in value.items()}
+            result = {
+                key: self.resolve(item, f"{field}/{key}", inheriting)
+                for key, item in value.items()
+            }
         elif isinstance(value, list):
-            result = [self.resolve(item, f"{field}/{index}") for index, item in enumerate(value)]
+            result = [
+                self.resolve(item, f"{field}/{index}", inheriting)
+                for index, item in enumerate(value)
+            ]
         else:
             result = value
         return result
@@ -195,4 +209,4 @@ class Loader:
         inherit merged too. The file's own `inherits`, `remove`, `replace` and `abstract` are
         gone; its `schema` holds every schema file its ancestors name."""
         whole = self.combined(self.read(name), name, (name,))
-        return base.lib.datafiles.values.as_object(self.resolve(whole, name), name)
+        return base.lib.datafiles.values.as_object(self.resolve(whole, name, (name,)), name)
