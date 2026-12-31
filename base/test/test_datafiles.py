@@ -1,33 +1,51 @@
 """Tests of base/lib/datafiles.py: merging what a file inherits, taking away what it removes,
-and checking a merged file against its merged schema. The merging tests read small files they
-write themselves; the schema tests use base's own schemas."""
+merging the objects inside a file that inherit, checking a merged file against the schemas its
+ancestors name, and making an object from it. Each test reads small files it writes itself, and
+the object tests use small dataclasses of their own in place of generated ones."""
 
+import collections.abc
+import dataclasses
 import json
 import pathlib
 
 import pytest
 
 import base.lib.datafiles
-import generated.base.attack_rules
-import generated.base.unit
 
 pytestmark = [pytest.mark.datafiles]
 
-ROOT = pathlib.Path(__file__).parent.parent.parent
-SCHEMAS = "base/datafiles/schemas"
-
 
 def write_files(folder: pathlib.Path, files: dict[str, object]) -> base.lib.datafiles.Loader:
-    """Write each file, by its name, into folder, and return a loader that reads from it."""
+    """Write each file, by its path, into folder, and return a loader that reads from it."""
     for name, values in files.items():
-        (folder / name).write_text(json.dumps(values), encoding="utf-8")
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(values), encoding="utf-8")
     return base.lib.datafiles.Loader(folder)
 
 
-def base_data_files() -> base.lib.datafiles.DataFiles:
-    """The repo's data files, checked against base's merged schemas."""
-    loader = base.lib.datafiles.Loader(ROOT)
-    return base.lib.datafiles.DataFiles(loader, base.lib.datafiles.merged_schemas(loader, SCHEMAS))
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("base/datafiles/schemas/creature.json", True),
+        ("base/datafiles/mixins/creature.json", False),
+    ],
+)
+def test_is_schema_file_goes_by_the_schemas_folder(name: str, expected: bool) -> None:
+    """A file in a schemas folder is plain JSON Schema; any other is a data file."""
+    assert base.lib.datafiles.is_schema_file(name) is expected
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("base/datafiles/mixins/ability_score_improvement.json", "AbilityScoreImprovement"),
+        ("base/datafiles/classes/sorcerer.json", "Sorcerer"),
+    ],
+)
+def test_class_name_capitalizes_each_word_of_the_file_name(name: str, expected: str) -> None:
+    """The class is named for the file, its words joined and capitalized."""
+    assert base.lib.datafiles.class_name(name) == expected
 
 
 @pytest.mark.parametrize(
@@ -49,10 +67,44 @@ def test_merge_follows_the_rule_for_each_kind_of_value(
     assert base.lib.datafiles.merge(earlier, later, "file.json") == merged
 
 
-def test_merge_refuses_an_object_over_a_list() -> None:
-    """No rule merges an object with a list, so the message names where they met."""
-    with pytest.raises(base.lib.datafiles.DataFileError, match="file.json/rules"):
-        base.lib.datafiles.merge({"rules": []}, {"rules": {}}, "file.json")
+@pytest.mark.parametrize(("earlier", "later"), [({"rules": []}, {"rules": {}}), ([1], 2)])
+def test_merge_refuses_values_of_different_kinds(earlier: object, later: object) -> None:
+    """No rule merges an object with a list, or either with a plain value, so the message names
+    where they met."""
+    with pytest.raises(base.lib.datafiles.DataFileError, match="file.json"):
+        base.lib.datafiles.merge(earlier, later, "file.json")
+
+
+@pytest.mark.parametrize(
+    ("remove", "message"),
+    [
+        ({"rules": ["Pack Tactics"]}, r"rules: removed, but no ancestor gave \['Pack Tactics'\]"),
+        ({"senses": ["darkvision"]}, "senses: removed, but no ancestor gave it"),
+        ({"rules": {"name": "Nimble Escape"}}, "rules: remove a list's items by name"),
+        ({"speeds": {"flying": ["fast"]}}, "speeds/flying: removed, but no ancestor gave it"),
+    ],
+)
+def test_check_given_refuses_what_no_ancestor_gave(
+    remove: dict[str, object], message: str
+) -> None:
+    """A removal that matches nothing is most likely a misspelling, so it's an error naming the
+    field; so is one in the wrong shape."""
+    given = {"rules": [{"name": "Nimble Escape"}], "speeds": {"walking": 30}}
+    with pytest.raises(base.lib.datafiles.DataFileError, match=message):
+        base.lib.datafiles.check_given(given, remove, "file.json")
+
+
+def test_take_away_removes_items_by_name_and_inside_objects() -> None:
+    """remove names a list's items by their name, or as plain words, and reaches into objects."""
+    values = {
+        "rules": [{"name": "Nimble Escape"}, {"name": "Darkvision"}],
+        "senses": {"kinds": ["darkvision", "smell"]},
+    }
+    remove = {"rules": ["Darkvision"], "senses": {"kinds": ["darkvision"]}}
+    assert base.lib.datafiles.take_away(values, remove) == {
+        "rules": [{"name": "Nimble Escape"}],
+        "senses": {"kinds": ["smell"]},
+    }
 
 
 def test_parents_merge_in_their_order_and_the_file_over_them(tmp_path: pathlib.Path) -> None:
@@ -74,17 +126,22 @@ def test_parents_merge_in_their_order_and_the_file_over_them(tmp_path: pathlib.P
 
 
 def test_a_file_two_parents_share_is_merged_once(tmp_path: pathlib.Path) -> None:
-    """Both parents start from the unit file, so its list would come twice if each parent brought
-    its own copy."""
+    """Both parents start from the creature file, so its list would come twice if each parent
+    brought its own copy."""
     loader = write_files(
         tmp_path,
         {
-            "unit.json": {"rules": ["Opportunity Attack"]},
-            "goblin.json": {"inherits": ["unit.json"], "rules": ["Nimble Escape"]},
-            "undead.json": {"inherits": ["unit.json"], "rules": ["Undead Fortitude"]},
+            "creature.json": {"rules": ["Opportunity Attack"]},
+            "goblin.json": {"inherits": ["creature.json"], "rules": ["Nimble Escape"]},
+            "undead.json": {"inherits": ["creature.json"], "rules": ["Undead Fortitude"]},
             "zombie_goblin.json": {"inherits": ["goblin.json", "undead.json"]},
         },
     )
+    assert loader.ancestors(["goblin.json", "undead.json"], ()) == [
+        "creature.json",
+        "goblin.json",
+        "undead.json",
+    ]
     assert loader.load("zombie_goblin.json")["rules"] == [
         "Opportunity Attack",
         "Nimble Escape",
@@ -92,48 +149,67 @@ def test_a_file_two_parents_share_is_merged_once(tmp_path: pathlib.Path) -> None
     ]
 
 
-def test_remove_takes_away_items_by_name_inside_objects_too(tmp_path: pathlib.Path) -> None:
-    """remove names a list's items by their name, or as plain words, and reaches into objects."""
+def test_a_file_removes_what_its_own_ancestors_gave(tmp_path: pathlib.Path) -> None:
+    """The goblin zombie takes Nimble Escape out by name; it came from goblin, its parent."""
     loader = write_files(
         tmp_path,
         {
-            "goblin.json": {
-                "rules": [{"name": "Nimble Escape"}, {"name": "Darkvision"}],
-                "senses": {"kinds": ["darkvision", "smell"]},
-            },
-            "blind_goblin.json": {
-                "inherits": ["goblin.json"],
-                "remove": {"rules": ["Darkvision"], "senses": {"kinds": ["darkvision"]}},
+            "goblin.json": {"rules": ["Nimble Escape", "Darkvision"]},
+            "undead.json": {"rules": ["Undead Fortitude"]},
+            "zombie_goblin.json": {
+                "inherits": ["goblin.json", "undead.json"],
+                "remove": {"rules": ["Nimble Escape"]},
             },
         },
     )
-    assert loader.load("blind_goblin.json") == {
-        "rules": [{"name": "Nimble Escape"}],
-        "senses": {"kinds": ["smell"]},
-    }
+    assert loader.load("zombie_goblin.json")["rules"] == ["Darkvision", "Undead Fortitude"]
 
 
-@pytest.mark.parametrize(
-    ("remove", "message"),
-    [
-        ({"rules": ["Pack Tactics"]}, r"rules: removed, but nothing gave \['Pack Tactics'\]"),
-        ({"senses": ["darkvision"]}, "senses: removed, but nothing gave it"),
-        ({"rules": {"name": "Nimble Escape"}}, "rules: remove a list's items by name"),
-    ],
-)
-def test_remove_refuses_what_no_parent_gave(
-    tmp_path: pathlib.Path, remove: dict[str, object], message: str
-) -> None:
-    """A removal that matches nothing is most likely a misspelling, so it's an error."""
+def test_a_file_cant_remove_what_a_sibling_parent_gave(tmp_path: pathlib.Path) -> None:
+    """undead comes after goblin on the zombie's line, but goblin isn't undead's ancestor, so
+    undead's removal of Nimble Escape is an error."""
     loader = write_files(
         tmp_path,
         {
             "goblin.json": {"rules": ["Nimble Escape"]},
-            "other.json": {"inherits": ["goblin.json"], "remove": remove},
+            "undead.json": {"rules": ["Undead Fortitude"], "remove": {"rules": ["Nimble Escape"]}},
+            "zombie_goblin.json": {"inherits": ["goblin.json", "undead.json"]},
         },
     )
-    with pytest.raises(base.lib.datafiles.DataFileError, match=message):
-        loader.load("other.json")
+    with pytest.raises(base.lib.datafiles.DataFileError, match="undead.json/rules: removed"):
+        loader.load("zombie_goblin.json")
+
+
+def test_abstract_and_the_files_own_keys_are_not_inherited(tmp_path: pathlib.Path) -> None:
+    """A child of an abstract file isn't abstract, and the merged values hold neither file's
+    `abstract`, `inherits` or `remove`, while `schema` lists join."""
+    loader = write_files(
+        tmp_path,
+        {
+            "level.json": {"abstract": True, "schema": ["level_schema.json"], "hit_die": 8},
+            "sorcerer.json": {"inherits": ["level.json"], "hit_die": 6},
+        },
+    )
+    assert loader.is_abstract("level.json")
+    assert not loader.is_abstract("sorcerer.json")
+    assert loader.load("sorcerer.json") == {"schema": ["level_schema.json"], "hit_die": 6}
+
+
+def test_an_object_inside_a_file_inherits_and_keeps_its_parents(tmp_path: pathlib.Path) -> None:
+    """Each of a character's levels inherits the sorcerer's file and adds its choices; the merged
+    object keeps its `inherits`, which says what class it's an object of."""
+    loader = write_files(
+        tmp_path,
+        {
+            "sorcerer.json": {"hit_die": 6, "spells": ["Fire Bolt"]},
+            "character.json": {
+                "levels": [{"inherits": ["sorcerer.json"], "spells": ["Shield"]}],
+            },
+        },
+    )
+    assert loader.load("character.json") == {
+        "levels": [{"inherits": ["sorcerer.json"], "hit_die": 6, "spells": ["Fire Bolt", "Shield"]}]
+    }
 
 
 @pytest.mark.parametrize(
@@ -154,55 +230,190 @@ def test_a_file_that_cant_be_merged_is_named(
         loader.load("loop.json")
 
 
-def test_a_schema_inherits_its_parents_fields_and_requirements() -> None:
-    """Shield's schema starts from the reaction option's: it needs the parent's name and its own
-    setting, and keeps the parent's refusal of fields it doesn't list."""
-    shield = base.lib.datafiles.merged_schemas(base.lib.datafiles.Loader(ROOT), SCHEMAS)["shield"]
-    assert shield["required"] == ["name", "use_when_hit"]
-    assert shield["additionalProperties"] is False
+SCHEMA_FILES = {
+    "base/datafiles/schemas/level.json": {
+        "type": "object",
+        "required": ["hit_die", "spells"],
+        "properties": {
+            "hit_die": {"enum": [6, 8, 10, 12]},
+            "spells": {"type": "array", "items": {"$ref": "base/datafiles/schemas/spell.json"}},
+        },
+    },
+    "base/datafiles/schemas/spell.json": {"type": "string", "minLength": 1},
+    "base/datafiles/schemas/character.json": {
+        "type": "object",
+        "required": ["levels"],
+        "properties": {
+            "levels": {"type": "array", "items": {"$ref": "base/datafiles/mixins/level.json"}}
+        },
+    },
+    "base/datafiles/mixins/level.json": {
+        "abstract": True,
+        "schema": ["base/datafiles/schemas/level.json"],
+        "spells": [],
+    },
+    "base/datafiles/mixins/character.json": {
+        "abstract": True,
+        "schema": ["base/datafiles/schemas/character.json"],
+        "levels": [],
+    },
+}
 
 
-def test_a_file_is_read_as_its_schemas_dataclass_with_inherited_values() -> None:
-    """Echo House's attack rules give only what they change; the rest comes from the book's."""
-    rules = base_data_files().load_as(
-        "echo/datafiles/rules/attack_rules.json", generated.base.attack_rules.AttackRules
-    )
-    assert rules == generated.base.attack_rules.AttackRules(
-        ties_hit=False, critical_from=20, natural_one_misses=True, critical_fumbles=True
-    )
-
-
-def test_a_file_is_refused_as_another_schemas_dataclass() -> None:
-    """A unit file can't be read as attack rules, even where a dataclass would take it."""
-    message = "names the unit schema, not attack_rules"
+@pytest.mark.parametrize(
+    ("name", "values", "message"),
+    [
+        ("sorcerer.json", {"inherits": ["base/datafiles/mixins/level.json"]},
+         "sorcerer.json/: 'hit_die' is a required property"),
+        ("sorcerer.json", {"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 7},
+         "sorcerer.json/hit_die: 7 is not one of"),
+        ("sorcerer.json",
+         {"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 6, "spells": [""]},
+         "sorcerer.json/spells/0: '' should be non-empty"),
+        ("iver.json",
+         {"inherits": ["base/datafiles/mixins/character.json"], "levels": [{"hit_die": 6}]},
+         "iver.json/levels/0: 'spells' is a required property"),
+    ],
+)
+def test_check_names_the_file_and_field_that_fail(
+    tmp_path: pathlib.Path, name: str, values: dict[str, object], message: str
+) -> None:
+    """A file is checked against the schemas its ancestors name, following `$ref`s to schema
+    files and to data files' schemas, both written as paths from the top folder."""
+    loader = write_files(tmp_path, {**SCHEMA_FILES, name: values})
     with pytest.raises(base.lib.datafiles.DataFileError, match=message):
-        base_data_files().load_as(
-            "base/test/datafiles/swordsman.json", generated.base.attack_rules.AttackRules
-        )
+        base.lib.datafiles.Checker(loader).check(name)
+
+
+def test_check_reports_every_problem_with_inner_objects_checked_too(
+    tmp_path: pathlib.Path,
+) -> None:
+    """A level inside a character is checked against its own ancestors' schemas as well as the
+    character's, and every problem is listed, not just the first."""
+    loader = write_files(
+        tmp_path,
+        {
+            **SCHEMA_FILES,
+            "sorcerer.json": {"inherits": ["base/datafiles/mixins/level.json"], "hit_die": 6},
+            "iver.json": {
+                "inherits": ["base/datafiles/mixins/character.json"],
+                "levels": [{"inherits": ["sorcerer.json"], "hit_die": 5, "spells": [""]}],
+            },
+        },
+    )
+    with pytest.raises(base.lib.datafiles.DataFileError) as raised:
+        base.lib.datafiles.Checker(loader).check("iver.json")
+    assert str(raised.value).count("iver.json/levels/0") == 4
+
+
+def test_check_passes_an_abstract_file_without_its_childrens_fields(
+    tmp_path: pathlib.Path,
+) -> None:
+    """The level mixin gives no hit die, which the files that inherit it give, so it passes."""
+    loader = write_files(tmp_path, SCHEMA_FILES)
+    checker = base.lib.datafiles.Checker(loader)
+    assert checker.check("base/datafiles/mixins/level.json") == {
+        "schema": ["base/datafiles/schemas/level.json"],
+        "spells": [],
+    }
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class AbstractLevel:
+    """Stands in for a generated mixin's class, which a stack's field asks for."""
+
+    hit_die: int
+    spells: collections.abc.Sequence[str]
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class SorcererLevel(AbstractLevel):
+    """Stands in for the generated class of a file that inherits the level mixin."""
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class CharacterWithStack:
+    """Stands in for a generated class with a stack, a map and a field that can be empty."""
+
+    levels: collections.abc.Sequence[AbstractLevel]
+    speeds: collections.abc.Mapping[str, int]
+    title: str | None
+
+
+def stand_in_classes(name: str) -> type:
+    """class_of for the stand-ins, so no generated class is needed."""
+    return {
+        "sorcerer.json": SorcererLevel,
+        "fighter.json": CharacterWithStack,
+        "iver.json": CharacterWithStack,
+    }[name]
+
+
+def test_make_builds_stacks_as_their_parents_class_and_freezes_lists_and_maps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A level that inherits the sorcerer's file becomes a SorcererLevel where an AbstractLevel is
+    asked for, a list becomes a tuple and an object a frozendict."""
+    monkeypatch.setattr(base.lib.datafiles, "class_of", stand_in_classes)
+    values = {
+        "schema": ["character.json"],
+        "levels": [{"inherits": ["sorcerer.json"], "hit_die": 6, "spells": ["Shield"]}],
+        "speeds": {"walking": 30},
+        "title": None,
+    }
+    made = base.lib.datafiles.make(CharacterWithStack, values, "iver.json")
+    assert made == CharacterWithStack(
+        levels=(SorcererLevel(hit_die=6, spells=("Shield",)),),
+        speeds=frozendict({"walking": 30}),
+        title=None,
+    )
 
 
 @pytest.mark.parametrize(
     ("values", "message"),
     [
-        ({"hit_point_maximum": 20}, "file.json: \\(the file\\): 'name' is a required property"),
-        ({"name": "goblin", "hit_point_maximum": 0}, "file.json: hit_point_maximum: 0 is less"),
-        ({"name": "goblin", "hit_point_maximum": 7, "reactions": [{"name": "Shield"}]},
-         "file.json: reactions/0: .* is not valid under any of the given schemas"),
-        ({"schema": "goblin"}, "file.json: no schema called 'goblin'"),
+        ({"levels": [], "speeds": {}, "title": None, "colour": "red"},
+         r"iver.json: CharacterWithStack has no field \['colour'\]"),
+        ({"levels": [], "speeds": {}}, "iver.json: .*missing 1 required keyword-only argument"),
+        ({"levels": [{"inherits": ["fighter.json"]}], "speeds": {}, "title": None},
+         "iver.json/levels/0: CharacterWithStack isn't a"),
+        ({"levels": [{"inherits": ["sorcerer.json", "fighter.json"]}], "speeds": {}, "title": None},
+         "iver.json/levels/0: an object inheriting several files"),
     ],
 )
-def test_a_file_that_fails_its_schema_is_named_with_the_field(
-    tmp_path: pathlib.Path, values: dict[str, object], message: str
+def test_make_names_the_field_it_cant_fill(
+    monkeypatch: pytest.MonkeyPatch, values: dict[str, object], message: str
 ) -> None:
-    """A unit that inherits base's defaults but leaves out its name, gives too few hit points, or
-    a reaction without its setting, fails with the file and the field named; so does a file
-    naming a schema there isn't."""
-    (tmp_path / "base/datafiles/units").mkdir(parents=True)
-    (tmp_path / "base/datafiles/units/unit.json").write_text(
-        (ROOT / "base/datafiles/units/unit.json").read_text(encoding="utf-8"), encoding="utf-8"
-    )
-    write_files(tmp_path, {"file.json": {"inherits": ["base/datafiles/units/unit.json"], **values}})
-    schemas = base.lib.datafiles.merged_schemas(base.lib.datafiles.Loader(ROOT), SCHEMAS)
-    data_files = base.lib.datafiles.DataFiles(base.lib.datafiles.Loader(tmp_path), schemas)
+    """A field the class doesn't have, one it needs but isn't given, a level of the wrong class
+    and an object with several parents each fail with the file and the field named."""
+    monkeypatch.setattr(base.lib.datafiles, "class_of", stand_in_classes)
     with pytest.raises(base.lib.datafiles.DataFileError, match=message):
-        data_files.load_as("file.json", generated.base.unit.Unit)
+        base.lib.datafiles.make(CharacterWithStack, values, "iver.json")
+
+
+def test_build_makes_a_checked_file_into_an_object_of_its_class(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file is loaded, checked and made into an object of the class built for it."""
+    monkeypatch.setattr(base.lib.datafiles, "class_of", stand_in_classes)
+    loader = write_files(
+        tmp_path,
+        {
+            "sorcerer.json": {"hit_die": 6, "spells": []},
+            "iver.json": {
+                "levels": [{"inherits": ["sorcerer.json"]}],
+                "speeds": {},
+                "title": "Sir",
+            },
+        },
+    )
+    made = base.lib.datafiles.build(base.lib.datafiles.Checker(loader), "iver.json")
+    assert made == CharacterWithStack(
+        levels=(SorcererLevel(hit_die=6, spells=()),), speeds=frozendict(), title="Sir"
+    )
+
+
+def test_class_of_names_a_file_with_no_class_built() -> None:
+    """A file whose class wasn't generated, such as one written after the last build, says so."""
+    with pytest.raises(base.lib.datafiles.DataFileError, match="no class built for it"):
+        base.lib.datafiles.class_of("nowhere/no_such_file.json")

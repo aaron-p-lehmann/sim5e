@@ -1,43 +1,175 @@
-"""Tests of tools/generated.py and the build it runs (base/lib/generated.py): building the
-dataclasses from merged schemas, and emptying the folder before each build. Each test builds
-into its own folder, from a copy of base's schemas."""
+"""Tests of base/lib/generated.py and the tools that run it (tools/generated.py,
+tools/check_datafiles.py): writing the schema each class is made from, building a class for each
+data file, emptying the folder before each build, and checking that the classes are up to date.
+Each test builds into its own folder, from small files it writes itself."""
 
+import collections.abc
+import json
 import pathlib
-import shutil
 
 import pytest
 
+import base.lib.datafiles
 import base.lib.generated
+import tools.check_datafiles
 import tools.generated
 
 pytestmark = [pytest.mark.generated]
 
-ROOT = pathlib.Path(__file__).parent.parent.parent
+FOLDERS = ("base/datafiles",)
+
+FILES: dict[str, dict[str, object]] = {
+    "base/datafiles/schemas/level.json": {
+        "type": "object",
+        "required": ["hit_die", "spells"],
+        "properties": {
+            "hit_die": {"enum": [6, 8]},
+            "spells": {"type": "array", "items": {"$ref": "base/datafiles/schemas/spell.json"}},
+        },
+    },
+    "base/datafiles/schemas/spell.json": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}},
+    },
+    "base/datafiles/schemas/proficiencies.json": {
+        "type": "object",
+        "required": ["weapons"],
+        "properties": {"weapons": {"type": "array", "items": {"type": "string"}}},
+    },
+    "base/datafiles/mixins/proficiencies.json": {
+        "abstract": True,
+        "schema": ["base/datafiles/schemas/proficiencies.json"],
+        "weapons": [],
+    },
+    "base/datafiles/mixins/level.json": {
+        "abstract": True,
+        "inherits": ["base/datafiles/mixins/proficiencies.json"],
+        "schema": ["base/datafiles/schemas/level.json"],
+        "spells": [],
+    },
+    "base/datafiles/mixins/simple_weapons.json": {
+        "abstract": True,
+        "inherits": ["base/datafiles/mixins/proficiencies.json"],
+        "weapons": ["club"],
+    },
+    "base/datafiles/classes/sorcerer.json": {
+        "inherits": [
+            "base/datafiles/mixins/level.json",
+            "base/datafiles/mixins/simple_weapons.json",
+        ],
+        "hit_die": 6,
+    },
+}
 
 
-def copy_schemas(folder: pathlib.Path) -> None:
-    """Copy base's schemas into folder, at the same path as in the repo."""
-    shutil.copytree(ROOT / "base/datafiles/schemas", folder / "base/datafiles/schemas")
+def write_files(folder: pathlib.Path, files: collections.abc.Mapping[str, object]) -> None:
+    """Write each file, by its path, into folder."""
+    for name, values in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(values), encoding="utf-8")
 
 
-def test_build_makes_a_module_for_each_schema_with_inherited_fields(
+def generated_text(root: pathlib.Path, name: str) -> str:
+    """The module generated for the data file at name."""
+    return (root / "generated" / name).with_suffix(".py").read_text(encoding="utf-8")
+
+
+def test_data_file_names_leave_out_schema_files(tmp_path: pathlib.Path) -> None:
+    """Only data files become classes; schema files are read through them."""
+    write_files(tmp_path, FILES)
+    assert base.lib.generated.data_file_names(tmp_path, FOLDERS) == [
+        "base/datafiles/classes/sorcerer.json",
+        "base/datafiles/mixins/level.json",
+        "base/datafiles/mixins/proficiencies.json",
+        "base/datafiles/mixins/simple_weapons.json",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("target", "written_at", "expected"),
+    [
+        ("base/datafiles/mixins/level.json", "base/datafiles/classes/sorcerer.json",
+         "../mixins/level.json"),
+        ("base/datafiles/mixins/level.json", "base/datafiles/mixins/creature.json", "level.json"),
+    ],
+)
+def test_reference_counts_from_the_generated_schemas_own_folder(
+    target: str, written_at: str, expected: str
+) -> None:
+    """The tool reads a `$ref` relative to the schema it's in, so a path from the top folder is
+    rewritten from there."""
+    assert base.lib.generated.reference(target, written_at) == expected
+
+
+def test_class_schema_names_the_parents_and_the_files_own_fields(tmp_path: pathlib.Path) -> None:
+    """The level mixin's schema has its parent in `allOf` and the fields of the schema file it
+    names, with their `$ref`s rewritten and the schema files they name noted."""
+    write_files(tmp_path, FILES)
+    found: set[str] = set()
+    loader = base.lib.datafiles.Loader(tmp_path)
+    schema = base.lib.generated.class_schema(loader, "base/datafiles/mixins/level.json", found)
+    assert schema == {
+        "title": "Level",
+        "type": "object",
+        "allOf": [{"$ref": "proficiencies.json"}],
+        "properties": {
+            "hit_die": {"enum": [6, 8]},
+            "spells": {"type": "array", "items": {"$ref": "../schemas/spell.json"}},
+        },
+        "required": ["hit_die", "spells"],
+    }
+    assert found == {"base/datafiles/schemas/spell.json"}
+
+
+def test_class_schema_of_a_file_with_no_fields_of_its_own_has_only_its_parents(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Shield's schema inherits the reaction option's name, so its dataclass has both fields."""
-    copy_schemas(tmp_path)
-    base.lib.generated.build(tmp_path)
-    shield = (tmp_path / "generated/base/shield.py").read_text(encoding="utf-8")
-    assert "    name: Literal['Shield']\n    use_when_hit: bool\n" in shield
+    """The sorcerer's file names no schema, so its class adds no fields to its parents'."""
+    write_files(tmp_path, FILES)
+    loader = base.lib.datafiles.Loader(tmp_path)
+    schema = base.lib.generated.class_schema(loader, "base/datafiles/classes/sorcerer.json", set())
+    assert schema == {
+        "title": "Sorcerer",
+        "type": "object",
+        "allOf": [{"$ref": "../mixins/level.json"}, {"$ref": "../mixins/simple_weapons.json"}],
+    }
+
+
+def test_build_makes_each_files_class_with_its_parents_as_bases(tmp_path: pathlib.Path) -> None:
+    """The sorcerer's class inherits Level and SimpleWeapons and adds nothing; Level, an abstract
+    file's class, has abc.ABC as a base and an abstract __init__, and declares its fields."""
+    write_files(tmp_path, FILES)
+    base.lib.generated.build(tmp_path, FOLDERS)
+    sorcerer = generated_text(tmp_path, "base/datafiles/classes/sorcerer.json")
+    assert "class Sorcerer(Level, SimpleWeapons):\n    pass\n" in sorcerer
+    level = generated_text(tmp_path, "base/datafiles/mixins/level.json")
+    assert "@dataclass(frozen=True, kw_only=True)\nclass Level(Proficiencies, ABC):\n" in level
+    assert "    hit_die: Literal[6, 8]\n    spells: Sequence[" in level
+    assert "    @abstractmethod\n    def __init__(self) -> None:\n" in level
     assert (tmp_path / "generated/__init__.py").exists()
 
 
-def test_build_takes_away_classes_from_schemas_that_are_gone(tmp_path: pathlib.Path) -> None:
-    """A module left from an old schema doesn't survive the next build."""
-    copy_schemas(tmp_path)
+def test_build_takes_away_classes_from_files_that_are_gone(tmp_path: pathlib.Path) -> None:
+    """A module left from an old data file doesn't survive the next build."""
+    write_files(tmp_path, FILES)
     (tmp_path / "generated/base").mkdir(parents=True)
-    (tmp_path / "generated/base/old_schema.py").write_text("", encoding="utf-8")
-    base.lib.generated.build(tmp_path)
-    assert not (tmp_path / "generated/base/old_schema.py").exists()
+    (tmp_path / "generated/base/old_file.py").write_text("", encoding="utf-8")
+    base.lib.generated.build(tmp_path, FOLDERS)
+    assert not (tmp_path / "generated/base/old_file.py").exists()
+
+
+def test_classes_are_current_until_a_data_file_changes(tmp_path: pathlib.Path) -> None:
+    """Right after a build the classes are current; once a file changes, the start-up check
+    refuses them, saying how to rebuild."""
+    write_files(tmp_path, FILES)
+    base.lib.generated.build(tmp_path, FOLDERS)
+    base.lib.generated.check_current(tmp_path, FOLDERS)
+    write_files(tmp_path, {"base/datafiles/classes/sorcerer.json": {"hit_die": 8}})
+    assert not base.lib.generated.is_current(tmp_path, FOLDERS)
+    with pytest.raises(base.lib.datafiles.DataFileError, match="tools.generated build"):
+        base.lib.generated.check_current(tmp_path, FOLDERS)
 
 
 @pytest.mark.parametrize(
@@ -52,8 +184,38 @@ def test_main_cleans_or_builds_as_asked(
 ) -> None:
     """clean leaves no generated folder, build leaves one, and anything else is refused, changing
     nothing."""
-    copy_schemas(tmp_path)
-    base.lib.generated.build(tmp_path)
+    write_files(tmp_path, FILES)
+    base.lib.generated.build(tmp_path, FOLDERS)
     monkeypatch.chdir(tmp_path)
     assert tools.generated.main(arguments) == status
-    assert (tmp_path / "generated/base/unit.py").exists() is left
+    assert (tmp_path / "generated/__init__.py").exists() is left
+
+
+def test_check_datafiles_lists_every_file_that_fails(tmp_path: pathlib.Path) -> None:
+    """The level mixin passes without the hit die it leaves to its children; a sorcerer with a
+    hit die the schema doesn't allow fails, naming the file and the field."""
+    write_files(tmp_path, FILES)
+    assert not tools.check_datafiles.problems(tmp_path, FOLDERS)
+    write_files(
+        tmp_path,
+        {"base/datafiles/classes/sorcerer.json": {**FILES["base/datafiles/classes/sorcerer.json"],
+                                                  "hit_die": 7}},
+    )
+    found = tools.check_datafiles.problems(tmp_path, FOLDERS)
+    assert len(found) == 1
+    assert found[0].startswith("base/datafiles/classes/sorcerer.json/hit_die: 7 is not one of")
+
+
+@pytest.mark.parametrize(("hit_die", "status"), [(6, 0), (7, 1)])
+def test_check_datafiles_main_fails_only_when_a_file_does(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, hit_die: int, status: int
+) -> None:
+    """The lint step's exit code: 0 when every file passes, 1 when any fails."""
+    write_files(tmp_path, FILES)
+    write_files(
+        tmp_path,
+        {"base/datafiles/classes/sorcerer.json": {**FILES["base/datafiles/classes/sorcerer.json"],
+                                                  "hit_die": hit_die}},
+    )
+    monkeypatch.chdir(tmp_path)
+    assert tools.check_datafiles.main() == status

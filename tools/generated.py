@@ -1,8 +1,8 @@
-"""Empty or build the dataclasses made from the schemas (base/lib/generated.py), for tox: its
+"""Empty or build the classes generated from the data files (base/lib/generated.py), for tox: its
 clean env empties them, and its tests and lint envs build them first, so the tests and mypy use
-classes from the schemas as they are now.
+classes from the data files as they are now.
 
-    python3 -m tools.generated clean   take the built dataclasses away
+    python3 -m tools.generated clean   take the built classes away
     python3 -m tools.generated build   empty the folder, then build them
 """
 

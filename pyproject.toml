@@ -13,9 +13,8 @@ requires-python = ">=3.15"
 # The program's own libraries, pinned: reading data files (base/docs/design/data_files.md). The
 # dataclasses are built when the program starts, so the generator is one of them.
 dependencies = [
-    "datamodel-code-generator==0.118.0",
+    "datamodel-code-generator[jinja2]==0.118.0",
     "jsonschema==4.26.0",
-    "dacite==1.9.3",
 ]
 
 [dependency-groups]
@@ -46,7 +45,7 @@ env_list = ["tests", "lint"]
 dependency_groups = ["dev"]
 
 [tool.tox.env.clean]
-description = "take away the dataclasses built from the schemas"
+description = "take away the classes generated from the data files"
 commands = [["python", "-m", "tools.generated", "clean"]]
 
 [tool.tox.env.tests]
@@ -55,7 +54,7 @@ description = "every test, in two stages, with the coverage floor, as GitHub run
 # only if they all pass, the end_to_end ones (whole fights run and their results checked). The
 # second writes coverage.xml, a report for both stages, and fails under the fail_under floor in
 # [tool.coverage.report]; the first has no floor, since it covers only part of the code.
-# The dataclasses are built first, from the schemas as they are now (tools/generated.py).
+# The classes are built first, from the data files as they are now (tools/generated.py).
 commands = [
     ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "pytest", "-m", "not end_to_end", "--cov=.", "--cov-report=",
@@ -69,10 +68,13 @@ description = "the JSON layout, flake8, pylint and mypy in strict mode, as GitHu
 # Every linter runs even when one finds something, so one run shows them all (echo-house-sim issue
 # #11); tox still fails at the end.
 ignore_errors = true
-# The dataclasses are built first, so mypy checks the code that uses them (tools/generated.py).
+# The classes are built first, so mypy checks them and the code that uses them
+# (tools/generated.py), and every data file is checked against its schemas
+# (tools/check_datafiles.py).
 commands = [
     ["python", "-m", "tools.generated", "build"],
     ["python", "-m", "tools.json_format", "--check"],
+    ["python", "-m", "tools.check_datafiles"],
     ["python", "-m", "flake8", "."],
     ["python", "-m", "pylint", "--recursive=y", "."],
     ["python", "-m", "mypy", "."],
@@ -100,10 +102,11 @@ markers = [
     "clock: base/lib/clock.py: time passing in order, dawn and checks for the unexpected",
     "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
     # The data-file prototype (not for merging)
-    "datafiles: base/lib/datafiles.py and from_files.py: inheritance, schemas, files to objects",
+    "datafiles: base/lib/datafiles.py: inheritance, schemas, files to objects",
     # Tools for working on the repo
     "json: tools/json_format.py: the repo's JSON layout",
-    "generated: tools/generated.py: building and emptying the dataclasses",
+    "generated: base/lib/generated.py, tools/generated.py: building and emptying the classes",
+    "check_datafiles: tools/check_datafiles.py: checking every data file",
     "timing: tools/time_events.py: how fast the event core runs",
 ]
 
@@ -111,7 +114,8 @@ markers = [
 # The coverage report that `tox -e tests` makes.
 branch = false
 parallel = true
-omit = ["*/test_*.py", "test_*.py", "*/conftest.py"]
+# generated/ holds the classes built from the data files, which aren't our code to test.
+omit = ["*/test_*.py", "test_*.py", "*/conftest.py", "generated/*"]
 
 [tool.coverage.report]
 show_missing = false
@@ -124,7 +128,7 @@ fail_under = 90
 # check turned off).
 # [.] rather than \. for a dot: pylint turns each \ in these patterns into /, so \.tox never matched
 # (and pylint linted .venv and .tox, the installed tools, too).
-# generated/ holds the dataclasses built from the schemas, which we don't write.
+# generated/ holds the classes built from the data files, which we don't write.
 ignore-paths = ['^([.]git|[.]venv|[.]tox|[.]pytest_cache|generated)(/.*)?$']
 
 [tool.pylint.format]

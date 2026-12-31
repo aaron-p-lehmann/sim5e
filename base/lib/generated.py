@@ -1,11 +1,15 @@
-"""The dataclasses built from the schemas (base/docs/design/data_files.md, section 2). They're
-built when the program starts, from the merged schemas, into the git-ignored `generated` folder,
-and never checked in: "Checking in generated code is bad." Each build empties the folder first,
-so nothing runs against old classes. A schema becomes a module of the same name, and each object
-in it a dataclass named by its `title`: the unit schema is generated.base.unit, its unit
-generated.base.unit.Unit."""
+"""The classes generated from the data files (base/docs/design/data_files.md, section 2). Every data
+file becomes its own frozen dataclass, made by datamodel-code-generator: for each file, the loader
+writes a schema whose `allOf` names its parents' schemas, so the tool makes the parents' classes
+its bases, and an abstract file's schema holds the fields from the schema files it names. They're
+built into the git-ignored `generated` folder, never checked in: "Checking in generated code is
+bad." Each build empties the folder first, and writes down what it was built from, so the program
+can check at start that the classes are up to date with the data files."""
 
+import collections
+import hashlib
 import json
+import os
 import pathlib
 import shutil
 import tempfile
@@ -14,41 +18,185 @@ import datamodel_code_generator
 
 import base.lib.datafiles
 
-# Where the dataclasses go, from the repo's top folder. Both are packages, so the code imports
-# generated.base.unit like any other module.
-FOLDER = "generated"
-BASE_FOLDER = "generated/base"
+type JsonValue = base.lib.datafiles.JsonValue
+type JsonObject = base.lib.datafiles.JsonObject
+
+# Where the classes go, from the repo's top folder, and the file that says what they were built
+# from.
+FOLDER = base.lib.datafiles.GENERATED_PACKAGE
+BUILT_FROM = f"{FOLDER}/built_from.txt"
+
+# The folders whose data files become classes, from the repo's top folder.
+DATA_FOLDERS = ("base/datafiles", "echo/datafiles")
+
+# datamodel-code-generator's own dataclass template, with abstract classes added.
+TEMPLATES = pathlib.Path(__file__).parent / "templates"
 
 
 def empty(root: pathlib.Path) -> None:
-    """Take away every dataclass built before, so a build or a check never sees old ones."""
+    """Take away every class built before, so a build or a check never sees old ones."""
     shutil.rmtree(root / FOLDER, ignore_errors=True)
 
 
-def build(root: pathlib.Path) -> None:
-    """Empty the folder, then build a dataclass module from each of base's merged schemas.
+def file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
+    """Every JSON file in folders, data files and schema files, by its path from root, in order."""
+    return sorted(
+        path.relative_to(root).as_posix()
+        for folder in folders
+        for path in (root / folder).rglob("*.json")
+    )
+
+
+def data_file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
+    """The data files in folders, which each become a class, leaving out the schema files."""
+    return [
+        name for name in file_names(root, folders) if not base.lib.datafiles.is_schema_file(name)
+    ]
+
+
+def fingerprint(root: pathlib.Path, folders: tuple[str, ...]) -> str:
+    """A digest of every file in folders, its name and what it holds, so any change to a data
+    file or schema file changes it."""
+    digest = hashlib.sha256()
+    for name in file_names(root, folders):
+        digest.update(name.encode())
+        digest.update((root / name).read_bytes())
+    return digest.hexdigest()
+
+
+def is_current(root: pathlib.Path, folders: tuple[str, ...] = DATA_FOLDERS) -> bool:
+    """True if the classes were built from the files in folders as they are now."""
+    built_from = root / BUILT_FROM
+    return built_from.exists() and built_from.read_text(encoding="utf-8") == fingerprint(
+        root, folders
+    )
+
+
+def check_current(root: pathlib.Path, folders: tuple[str, ...] = DATA_FOLDERS) -> None:
+    """Raise with a clear message unless the classes are up to date, which the program checks
+    when it starts, so it never runs against classes from old data files."""
+    if not is_current(root, folders):
+        raise base.lib.datafiles.DataFileError(
+            "the classes are older than the data files: run python3 -m tools.generated build"
+        )
+
+
+def reference(target: str, written_at: str) -> str:
+    """The `$ref` to target, a file's path from the top folder, as it's written in the generated
+    schema at written_at, which the tool reads relative to its own folder."""
+    folder = pathlib.PurePosixPath(written_at).parent.as_posix()
+    return os.path.relpath(target, folder)
+
+
+def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonValue:
+    """value with every `$ref` in it rewritten for the generated schema at written_at, and each
+    schema file it names added to found, so that file is written out too.
 
     Arguments:
-        root: the repo's top folder, which the schemas' paths and the folder are counted from.
+        value: part of a schema, whose `$ref`s are paths from the top folder.
+        written_at: where the generated schema holding it goes.
+        found: the schema files named so far.
+    """
+    result: JsonValue
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            if key == "$ref":
+                if base.lib.datafiles.is_schema_file(item):
+                    found.add(item)
+                result[key] = reference(item, written_at)
+            else:
+                result[key] = with_references(item, written_at, found)
+    elif isinstance(value, list):
+        result = [with_references(item, written_at, found) for item in value]
+    else:
+        result = value
+    return result
+
+
+def class_schema(
+    loader: base.lib.datafiles.Loader, name: str, found: set[str]
+) -> JsonObject:
+    """The schema the tool makes the class for the data file at name from: its parents in
+    `allOf`, and the fields of each schema file the file names in its own `schema`.
+
+    Arguments:
+        loader: reads the files.
+        name: the data file.
+        found: the schema files named so far, which the fields' `$ref`s add to.
+    """
+    values = loader.read(name)
+    properties: JsonObject = {}
+    required: list[str] = []
+    for schema_name in values.get(base.lib.datafiles.SCHEMA, []):
+        schema_file = loader.read(schema_name)
+        properties.update(with_references(schema_file.get("properties", {}), name, found))
+        required.extend(schema_file.get("required", []))
+    schema: JsonObject = {"title": base.lib.datafiles.class_name(name), "type": "object"}
+    parents = values.get(base.lib.datafiles.INHERITS, [])
+    if parents:
+        schema["allOf"] = [{"$ref": reference(parent, name)} for parent in parents]
+    if properties:
+        schema["properties"] = properties
+        schema["required"] = required
+    return schema
+
+
+def write_schemas(root: pathlib.Path, folders: tuple[str, ...], into: pathlib.Path) -> JsonObject:
+    """Write a class schema for each data file in folders, and each schema file their fields
+    name, into the folder into, at the same paths as in the repo. Returns the tool's extra
+    template data, which marks the abstract files' classes."""
+    loader = base.lib.datafiles.Loader(root)
+    found: set[str] = set()
+    abstract: JsonObject = {}
+    for name in data_file_names(root, folders):
+        write_json(into / name, class_schema(loader, name, found))
+        if loader.is_abstract(name):
+            abstract[base.lib.datafiles.class_name(name)] = {"abstract": True}
+    written: set[str] = set()
+    while found - written:
+        schema_name = sorted(found - written)[0]
+        written.add(schema_name)
+        schema = with_references(loader.read(schema_name), schema_name, found)
+        write_json(into / schema_name, schema)
+    return abstract
+
+
+def write_json(path: pathlib.Path, values: JsonValue) -> None:
+    """values written as JSON at path, making its folders."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(values), encoding="utf-8")
+
+
+def build(root: pathlib.Path, folders: tuple[str, ...] = DATA_FOLDERS) -> None:
+    """Empty the folder, then build a frozen dataclass for each data file in folders, and write
+    down what they were built from.
+
+    Arguments:
+        root: the repo's top folder, which the files' paths and the folder are counted from.
+        folders: the folders whose data files become classes.
     """
     empty(root)
-    loader = base.lib.datafiles.Loader(root)
-    schemas = base.lib.datafiles.merged_schemas(loader, "base/datafiles/schemas")
-    with tempfile.TemporaryDirectory() as merged_folder:
-        for name, schema in schemas.items():
-            path = pathlib.Path(merged_folder) / f"{name}.json"
-            path.write_text(json.dumps(schema), encoding="utf-8")
+    with tempfile.TemporaryDirectory() as schema_folder:
+        abstract = write_schemas(root, folders, pathlib.Path(schema_folder))
         datamodel_code_generator.generate(
-            pathlib.Path(merged_folder),
+            pathlib.Path(schema_folder),
             input_file_type=datamodel_code_generator.InputFileType.JsonSchema,
-            output=root / BASE_FOLDER,
+            output=root / FOLDER,
             output_model_type=datamodel_code_generator.DataModelType.DataclassesDataclass,
-            dataclass_arguments={"frozen": True, "slots": True, "kw_only": True},
+            frozen_dataclasses=True,
+            keyword_only=True,
+            custom_template_dir=TEMPLATES,
+            extra_template_data=collections.defaultdict(dict, abstract),
+            additional_imports=["abc.ABC", "abc.abstractmethod"],
             target_python_version=datamodel_code_generator.PythonVersion.PY_315,
             use_standard_collections=True,
+            use_generic_container_types=True,
             use_union_operator=True,
             use_title_as_name=True,
+            enum_field_as_literal=datamodel_code_generator.LiteralType.All,
             disable_timestamp=True,
             formatters=[datamodel_code_generator.Formatter.BUILTIN],
         )
-    (root / FOLDER / "__init__.py").write_text("", encoding="utf-8")
+    (root / FOLDER / "__init__.py").touch()
+    (root / BUILT_FROM).write_text(fingerprint(root, folders), encoding="utf-8")

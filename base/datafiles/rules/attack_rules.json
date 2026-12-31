@@ -1,7 +1,0 @@
-{
-  "schema": "attack_rules",
-  "ties_hit": true,
-  "critical_from": 20,
-  "natural_one_misses": true,
-  "critical_fumbles": false
-}
