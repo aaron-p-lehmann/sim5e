@@ -144,7 +144,11 @@ def test_class_schema_of_a_file_with_no_fields_of_its_own_gives_its_parents_fiel
         {"$ref": "../mixins/level.json"},
         {"$ref": "../mixins/simple_weapons.json"},
     ]
-    assert {key: field["default"] for key, field in schema["properties"].items()} == {
+    fields = base.lib.datafiles.as_object(schema["properties"], "properties")
+    defaults = {
+        key: base.lib.datafiles.as_object(field, key)["default"] for key, field in fields.items()
+    }
+    assert defaults == {
         "weapons": ["club"],
         "hit_die": 6,
         "spells": [],

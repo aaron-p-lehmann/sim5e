@@ -12,6 +12,9 @@ import pytest
 
 import base.lib.datafiles
 
+type JsonValue = base.lib.datafiles.JsonValue
+type JsonObject = base.lib.datafiles.JsonObject
+
 pytestmark = [pytest.mark.datafiles]
 
 
@@ -60,7 +63,7 @@ def test_class_name_capitalizes_each_word_of_the_file_name(name: str, expected: 
     ],
 )
 def test_merge_follows_the_rule_for_each_kind_of_value(
-    earlier: object, later: object, merged: object
+    earlier: JsonValue, later: JsonValue, merged: JsonValue
 ) -> None:
     """A plain value: the later wins. Lists join in order. Objects merge key by key, with the same
     rules inside."""
@@ -68,7 +71,7 @@ def test_merge_follows_the_rule_for_each_kind_of_value(
 
 
 @pytest.mark.parametrize(("earlier", "later"), [({"rules": []}, {"rules": {}}), ([1], 2)])
-def test_merge_refuses_values_of_different_kinds(earlier: object, later: object) -> None:
+def test_merge_refuses_values_of_different_kinds(earlier: JsonValue, later: JsonValue) -> None:
     """No rule merges an object with a list, or either with a plain value, so the message names
     where they met."""
     with pytest.raises(base.lib.datafiles.DataFileError, match="file.json"):
@@ -84,23 +87,21 @@ def test_merge_refuses_values_of_different_kinds(earlier: object, later: object)
         ({"speeds": {"flying": ["fast"]}}, "speeds/flying: removed, but no ancestor gave it"),
     ],
 )
-def test_check_given_refuses_what_no_ancestor_gave(
-    remove: dict[str, object], message: str
-) -> None:
+def test_check_given_refuses_what_no_ancestor_gave(remove: JsonObject, message: str) -> None:
     """A removal that matches nothing is most likely a misspelling, so it's an error naming the
     field; so is one in the wrong shape."""
-    given = {"rules": [{"name": "Nimble Escape"}], "speeds": {"walking": 30}}
+    given: JsonObject = {"rules": [{"name": "Nimble Escape"}], "speeds": {"walking": 30}}
     with pytest.raises(base.lib.datafiles.DataFileError, match=message):
         base.lib.datafiles.check_given(given, remove, "file.json")
 
 
 def test_take_away_removes_items_by_name_and_inside_objects() -> None:
     """remove names a list's items by their name, or as plain words, and reaches into objects."""
-    values = {
+    values: JsonObject = {
         "rules": [{"name": "Nimble Escape"}, {"name": "Darkvision"}],
         "senses": {"kinds": ["darkvision", "smell"]},
     }
-    remove = {"rules": ["Darkvision"], "senses": {"kinds": ["darkvision"]}}
+    remove: JsonObject = {"rules": ["Darkvision"], "senses": {"kinds": ["darkvision"]}}
     assert base.lib.datafiles.take_away(values, remove, values) == {
         "rules": [{"name": "Nimble Escape"}],
         "senses": {"kinds": ["smell"]},
@@ -110,8 +111,8 @@ def test_take_away_removes_items_by_name_and_inside_objects() -> None:
 def test_take_away_leaves_a_copy_a_sibling_parent_gave() -> None:
     """Only as many copies go as the file's own ancestors gave, from the end, so another
     parent's Common stays."""
-    merged = {"languages": ["common", "goblin", "common"]}
-    given = {"languages": ["common"]}
+    merged: JsonObject = {"languages": ["common", "goblin", "common"]}
+    given: JsonObject = {"languages": ["common"]}
     assert base.lib.datafiles.take_away(merged, {"languages": ["common"]}, given) == {
         "languages": ["common", "goblin"]
     }
@@ -127,7 +128,7 @@ def test_take_away_leaves_a_copy_a_sibling_parent_gave() -> None:
     ],
 )
 def test_without_last_drops_the_last_matching_items(
-    items: list[object], count: int, expected: list[object]
+    items: list[JsonValue], count: int, expected: list[JsonValue]
 ) -> None:
     """Items match by being the name or by having it as their `name`; with none left to match,
     the rest stay."""
@@ -406,7 +407,7 @@ def test_make_builds_stacks_as_their_parents_class_and_freezes_lists_and_maps(
     """A level that inherits the sorcerer's file becomes a SorcererLevel where an AbstractLevel is
     asked for, a list becomes a tuple and an object a frozendict."""
     monkeypatch.setattr(base.lib.datafiles, "class_of", stand_in_classes)
-    values = {
+    values: JsonObject = {
         "schema": ["character.json"],
         "levels": [{"inherits": ["sorcerer.json"], "hit_die": 6, "spells": ["Shield"]}],
         "speeds": {"walking": 30},
@@ -433,7 +434,7 @@ def test_make_builds_stacks_as_their_parents_class_and_freezes_lists_and_maps(
     ],
 )
 def test_make_names_the_field_it_cant_fill(
-    monkeypatch: pytest.MonkeyPatch, values: dict[str, object], message: str
+    monkeypatch: pytest.MonkeyPatch, values: JsonObject, message: str
 ) -> None:
     """A field the class doesn't have, one it needs but isn't given, a level of the wrong class
     and an object with several parents each fail with the file and the field named."""

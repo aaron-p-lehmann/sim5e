@@ -101,7 +101,7 @@ def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonV
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key == "$ref":
+            if key == "$ref" and isinstance(item, str):
                 if base.lib.datafiles.is_schema_file(item):
                     found.add(item)
                 result[key] = reference(item, written_at)
@@ -128,6 +128,31 @@ def holds_inheriting(value: JsonValue) -> bool:
     return result
 
 
+def field_schema(
+    schema_name: str, key: str, value: JsonValue, name: str, found: set[str]
+) -> JsonObject:
+    """The schema of the field key, as the schema file schema_name gives it in value, written
+    for the class schema of the data file at name. A field that is an object with fields of its
+    own is pointed at in its schema file, not copied, so it's one class wherever the field is
+    written again; any other is copied, so its type reads plainly in the class.
+
+    Arguments:
+        schema_name: the schema file that lists the field.
+        key: the field.
+        value: the field's schema in that file.
+        name: the data file whose class schema it goes in, which its `$ref`s count from.
+        found: the schema files named so far, which the field's `$ref`s add to.
+    """
+    field = base.lib.datafiles.as_object(value, f"{schema_name}/{key}")
+    result: JsonObject
+    if "properties" in field:
+        found.add(schema_name)
+        result = {"$ref": f"{reference(schema_name, name)}#/properties/{key}"}
+    else:
+        result = base.lib.datafiles.as_object(with_references(field, name, found), name)
+    return result
+
+
 def class_schema(
     loader: base.lib.datafiles.Loader, name: str, found: set[str]
 ) -> JsonObject:
@@ -145,31 +170,25 @@ def class_schema(
         name: the data file.
         found: the schema files named so far, which the fields' `$ref`s add to.
     """
-    own_schemas = loader.read(name).get(base.lib.datafiles.SCHEMA, [])
+    own_schemas = base.lib.datafiles.schemas_of(loader.read(name), name)
     merged = loader.load(name)
     properties: JsonObject = {}
-    required: list[str] = []
-    for schema_name in dict.fromkeys(merged.get(base.lib.datafiles.SCHEMA, [])):
+    required: list[JsonValue] = []
+    for schema_name in dict.fromkeys(base.lib.datafiles.schemas_of(merged, name)):
         schema_file = loader.read(schema_name)
-        is_own = schema_name in own_schemas
-        for key in schema_file.get("properties", {}):
-            if is_own or key in merged:
-                field_schema = schema_file["properties"][key]
-                field: JsonObject
-                if "properties" in field_schema:
-                    # An object with fields of its own is pointed at in its schema file, not
-                    # copied, so it's one class wherever the field is written again.
-                    found.add(schema_name)
-                    field = {"$ref": f"{reference(schema_name, name)}#/properties/{key}"}
-                else:
-                    field = with_references(field_schema, name, found)
+        wanted = base.lib.datafiles.as_names(schema_file.get("required", []), schema_name)
+        for key, value in base.lib.datafiles.as_object(
+            schema_file.get("properties", {}), schema_name
+        ).items():
+            if schema_name in own_schemas or key in merged:
+                field = field_schema(schema_name, key, value, name, found)
                 if key in merged and not holds_inheriting(merged[key]):
-                    field = {**field, "default": base.lib.datafiles.checked_part(merged[key])}
-                if key in merged or key in schema_file.get("required", []):
+                    field["default"] = base.lib.datafiles.checked_part(merged[key])
+                if key in merged or key in wanted:
                     required.append(key)
                 properties[key] = field
     schema: JsonObject = {"title": base.lib.datafiles.class_name(name), "type": "object"}
-    parents = loader.read(name).get(base.lib.datafiles.INHERITS, [])
+    parents = base.lib.datafiles.parents_of(loader.read(name), name)
     if parents:
         schema["allOf"] = [{"$ref": reference(parent, name)} for parent in parents]
     if properties:
@@ -178,13 +197,15 @@ def class_schema(
     return schema
 
 
-def write_schemas(root: pathlib.Path, folders: tuple[str, ...], into: pathlib.Path) -> JsonObject:
+def write_schemas(
+    root: pathlib.Path, folders: tuple[str, ...], into: pathlib.Path
+) -> dict[str, dict[str, bool]]:
     """Write a class schema for each data file in folders, and each schema file their fields
     name, into the folder into, at the same paths as in the repo. Returns the tool's extra
     template data, which marks the abstract files' classes."""
     loader = base.lib.datafiles.Loader(root)
     found: set[str] = set()
-    abstract: JsonObject = {}
+    abstract: dict[str, dict[str, bool]] = {}
     for name in data_file_names(root, folders):
         write_json(into / name, class_schema(loader, name, found))
         if loader.is_abstract(name):

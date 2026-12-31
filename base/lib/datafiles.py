@@ -24,7 +24,10 @@ import jsonschema
 import referencing
 import referencing.jsonschema
 
-type JsonValue = typing.Any
+if typing.TYPE_CHECKING:
+    import _typeshed
+
+type JsonValue = None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
 type JsonObject = dict[str, JsonValue]
 
 # The keys the loader reads itself. `inherits`, `remove` and `abstract` belong to the one file or
@@ -48,6 +51,34 @@ SCHEME = "sim5e:"
 class DataFileError(Exception):
     """A data file or schema file that can't be read, merged, checked or made into an object. The
     message names the file and, where there is one, the field."""
+
+
+def as_object(value: JsonValue, field: str) -> JsonObject:
+    """value, once it's sure it is an object."""
+    if not isinstance(value, dict):
+        raise DataFileError(f"{field}: give an object")
+    return value
+
+
+def as_list(value: JsonValue, field: str) -> list[JsonValue]:
+    """value, once it's sure it is a list."""
+    if not isinstance(value, list):
+        raise DataFileError(f"{field}: give a list")
+    return value
+
+
+def as_names(value: JsonValue, field: str) -> list[str]:
+    """value, once it's sure it is a list of strings, such as paths or names."""
+    names = as_list(value, field)
+    strings = [each for each in names if isinstance(each, str)]
+    if len(strings) != len(names):
+        raise DataFileError(f"{field}: give a list of strings")
+    return strings
+
+
+def schemas_of(values: JsonObject, field: str) -> list[str]:
+    """The schema files a merged file or object names in `schema`."""
+    return as_names(values.get(SCHEMA, []), f"{field}/{SCHEMA}")
 
 
 def is_schema_file(name: str) -> bool:
@@ -112,7 +143,8 @@ def check_given(given: JsonObject, remove: JsonObject, field: str) -> None:
         if isinstance(names, dict) and isinstance(current, dict):
             check_given(current, names, f"{field}/{key}")
         elif isinstance(names, list) and isinstance(current, list):
-            missing = [name for name in names if not any(is_named(item, name) for item in current)]
+            wanted = as_names(names, f"{field}/{key}")
+            missing = [name for name in wanted if not any(is_named(item, name) for item in current)]
             if missing:
                 raise DataFileError(f"{field}/{key}: removed, but no ancestor gave {missing}")
         else:
@@ -150,12 +182,13 @@ def take_away(values: JsonObject, remove: JsonObject, given: JsonObject) -> Json
     for key, names in remove.items():
         current = result[key]
         if isinstance(names, dict):
-            result[key] = take_away(current, names, given[key])
+            result[key] = take_away(as_object(current, key), names, as_object(given[key], key))
         else:
-            for name in names:
-                count = sum(1 for item in given[key] if is_named(item, name))
-                current = without_last(current, name, count)
-            result[key] = current
+            kept = as_list(current, key)
+            for name in as_names(names, key):
+                count = sum(1 for item in as_list(given[key], key) if is_named(item, name))
+                kept = without_last(kept, name, count)
+            result[key] = kept
     return result
 
 
@@ -164,7 +197,7 @@ def parents_of(values: JsonObject, field: str) -> list[str]:
     parents = values.get(INHERITS, [])
     if not isinstance(parents, list) or not all(isinstance(each, str) for each in parents):
         raise DataFileError(f"{field}/{INHERITS}: give a list of paths")
-    return parents
+    return as_names(parents, f"{field}/{INHERITS}")
 
 
 def removal_of(values: JsonObject, field: str) -> JsonObject:
@@ -248,7 +281,7 @@ class Loader:
             given = self.merge_line(self.ancestors(parents_of(values, field), ()))
             check_given(given, remove, field)
             merged = take_away(merged, remove, given)
-        result: JsonObject = merge(merged, own_values(values), field)
+        result = as_object(merge(merged, own_values(values), field), field)
         return result
 
     def load(self, name: str) -> JsonObject:
@@ -258,7 +291,7 @@ class Loader:
         values = self.read(name)
         line = self.ancestors(parents_of(values, name), (name,))
         merged = self.merge_in(self.merge_line(line), values, name)
-        resolved: JsonObject = self.resolve(merged, name)
+        resolved = as_object(self.resolve(merged, name), name)
         return resolved
 
     def resolve(self, value: JsonValue, field: str) -> JsonValue:
@@ -267,7 +300,7 @@ class Loader:
         if isinstance(value, dict) and INHERITS in value:
             line = self.ancestors(parents_of(value, field), ())
             merged = self.merge_in(self.merge_line(line), value, field)
-            result = {INHERITS: value[INHERITS], **self.resolve(merged, field)}
+            result = {INHERITS: value[INHERITS], **as_object(self.resolve(merged, field), field)}
         elif isinstance(value, dict):
             result = {key: self.resolve(item, f"{field}/{key}") for key, item in value.items()}
         elif isinstance(value, list):
@@ -310,7 +343,7 @@ def references_in(value: JsonValue) -> list[str]:
     found: list[str] = []
     if isinstance(value, dict):
         for key, item in value.items():
-            if key == "$ref":
+            if key == "$ref" and isinstance(item, str):
                 found.append(item)
             else:
                 found.extend(references_in(item))
@@ -357,10 +390,10 @@ class Checker:
         if is_schema_file(name):
             schema = self.loader.read(name)
         else:
-            schema = all_of(self.loader.load(name).get(SCHEMA, []))
+            schema = all_of(schemas_of(self.loader.load(name), name))
         return schema
 
-    def registry(self, names: list[str]) -> referencing.Registry[JsonValue]:
+    def registry(self, names: list[str]) -> referencing.Registry[referencing.jsonschema.Schema]:
         """Every schema that names reach through `$ref`s, each found by its path from the repo's
         top folder. Every `$ref` is given a scheme of its own, so the path in it is counted from
         the top folder, as the files write it, not from the folder of the schema it's in.
@@ -379,8 +412,8 @@ class Checker:
                 waiting.extend(references_in(schema))
                 resource = referencing.jsonschema.DRAFT202012.create_resource(with_scheme(schema))
                 resources.append((f"{SCHEME}{name}", resource))
-        registry: referencing.Registry[JsonValue] = referencing.Registry().with_resources(
-            resources
+        registry: referencing.Registry[referencing.jsonschema.Schema] = (
+            referencing.Registry().with_resources(resources)
         )
         return registry
 
@@ -394,8 +427,8 @@ class Checker:
             required: False for an abstract file, which is checked only for the values it gives,
                 leaving its required fields to the files that inherit it.
         """
-        names = values.get(SCHEMA, [])
-        schema = with_scheme(all_of(names))
+        names = schemas_of(values, field)
+        schema = as_object(with_scheme(all_of(names)), field)
         validator = jsonschema.Draft202012Validator(schema, registry=self.registry(names))
         found = [
             f"{field}/{'/'.join(str(part) for part in error.absolute_path)}: {error.message}"
@@ -416,11 +449,11 @@ class Checker:
             field: where values are, for the messages.
         """
         allowed: set[str] = set()
-        for name in values.get(SCHEMA, []):
-            allowed.update(self.loader.read(name).get("properties", {}))
+        for name in schemas_of(values, field):
+            allowed.update(as_object(self.loader.read(name).get("properties", {}), name))
         return [
             f"{field}/{key}: no schema it names lists this field"
-            for key in checked_part(values)
+            for key in as_object(checked_part(values), field)
             if key not in allowed
         ]
 
@@ -451,12 +484,12 @@ def frozen(value: object) -> object:
     return result
 
 
-def freeze_fields(made: object) -> None:
+def freeze_fields(made: _typeshed.DataclassInstance) -> None:
     """Make every list and dict in made's fields a tuple or frozendict. Each generated class
     calls it after `__init__`, so an object made with its class's defaults, which the tool writes
     as lists and dicts, can't be changed either. made is frozen, so this goes around its
     `__setattr__`, once, while it's being made."""
-    for each in dataclasses.fields(typing.cast(typing.Any, made)):
+    for each in dataclasses.fields(made):
         object.__setattr__(made, each.name, frozen(getattr(made, each.name)))
 
 
@@ -521,14 +554,18 @@ def convert(hint: object, value: JsonValue, field: str) -> object:
     elif isinstance(value, dict) and INHERITS in value:
         result = make_inheriting(hint, value, field)
     elif isinstance(hint, type) and dataclasses.is_dataclass(hint):
-        result = make(hint, value, field)
+        result = make(hint, as_object(value, field), field)
     elif origin is collections.abc.Sequence:
         result = tuple(
-            convert(arguments[0], item, f"{field}/{index}") for index, item in enumerate(value)
+            convert(arguments[0], item, f"{field}/{index}")
+            for index, item in enumerate(as_list(value, field))
         )
     elif origin is collections.abc.Mapping:
         result = frozendict(
-            {key: convert(arguments[1], item, f"{field}/{key}") for key, item in value.items()}
+            {
+                key: convert(arguments[1], item, f"{field}/{key}")
+                for key, item in as_object(value, field).items()
+            }
         )
     else:
         result = value
@@ -538,7 +575,7 @@ def convert(hint: object, value: JsonValue, field: str) -> object:
 def make_inheriting(hint: object, value: JsonObject, field: str) -> object:
     """An object of the class of the one file it inherits, which must be the field's class or
     one of its subclasses, so a Sorcerer level fits where a Level is asked for."""
-    parents = value[INHERITS]
+    parents = parents_of(value, field)
     if len(parents) != 1:
         raise DataFileError(f"{field}: an object inheriting several files isn't supported yet")
     kind = class_of(parents[0])
