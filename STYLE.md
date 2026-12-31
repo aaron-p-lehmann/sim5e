@@ -32,6 +32,9 @@ The first part holds for any language; the Python part adds what's specific to P
   *what* the variable is, not *how* it is used or *why*." The arguments go under an `Arguments:`
   heading, one indented entry each: the name, a colon and what it's for. That way every docstring
   looks the same.
+- Name a class that holds several of something `...Collection`, like `OrderCollection` for several
+  `Order`s, so the plural stays free for talking about more than one: "Calling this
+  "DamageChanges" makes talking about more than one DamageChange awkward."
 - Name a function that checks something like the question an `if` asks, "to make it clear that
   this is a checker": `should_` for a choice (`if self.should_retry():`) and `is_` for a fact
   (`is_empty`, `is_expired`).
