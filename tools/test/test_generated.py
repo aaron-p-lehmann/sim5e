@@ -64,7 +64,9 @@ def test_with_references_rewrites_each_ref_and_notes_only_schema_files() -> None
         "items": {"$ref": "base/datafiles/schemas/spell.json"},
         "anyOf": [{"$ref": "base/datafiles/mixins/level.json"}],
     }
-    result = tools.generated.with_references(value, "base/datafiles/classes/x.json", found)
+    result = tools.generated.with_references(
+        value, "base/datafiles/schemas/level.json", "base/datafiles/classes/x.json", found
+    )
     assert result == {
         "items": {"$ref": "../schemas/spell.json"},
         "anyOf": [{"$ref": "../mixins/level.json"}],
@@ -76,9 +78,23 @@ def test_with_references_keeps_the_part_after_the_hash() -> None:
     """A `$ref` to one field of a schema file notes the file and keeps the field's part."""
     found: set[str] = set()
     value: JsonValue = {"$ref": "base/datafiles/schemas/controller.json#/properties/x"}
-    result = tools.generated.with_references(value, "base/datafiles/schemas/level.json", found)
+    result = tools.generated.with_references(
+        value, "base/datafiles/schemas/level.json", "base/datafiles/schemas/level.json", found
+    )
     assert result == {"$ref": "controller.json#/properties/x"}
     assert found == {"base/datafiles/schemas/controller.json"}
+
+
+def test_with_references_points_a_ref_inside_its_schema_at_where_it_came_from() -> None:
+    """Copied into a data file's class schema, a `$ref` to its own schema's `$defs` points back
+    at that schema file, which is written out too."""
+    found: set[str] = set()
+    value: JsonValue = {"$ref": "#/$defs/positive"}
+    result = tools.generated.with_references(
+        value, "base/datafiles/schemas/counted.json", "base/datafiles/classes/x.json", found
+    )
+    assert result == {"$ref": "../schemas/counted.json#/$defs/positive"}
+    assert found == {"base/datafiles/schemas/counted.json"}
 
 
 @pytest.mark.parametrize(

@@ -70,20 +70,25 @@ def test_all_of_asks_for_every_schema() -> None:
 
 
 def test_references_in_lists_every_ref_path_at_any_depth() -> None:
-    """`$ref`s inside objects and lists are found; a key merely holding the text isn't one."""
+    """`$ref`s inside objects and lists are found; a key merely holding the text isn't one, and
+    a `$ref` inside the same schema names no file."""
     schema: JsonValue = {
         "items": {"$ref": "a.json"},
-        "anyOf": [{"$ref": "b.json"}, {"title": "$ref"}],
+        "anyOf": [{"$ref": "b.json"}, {"title": "$ref"}, {"$ref": "#/$defs/positive"}],
     }
     assert sorted(base.lib.datafiles.checker.references_in(schema)) == ["a.json", "b.json"]
 
 
 def test_with_scheme_marks_every_ref_and_nothing_else() -> None:
-    """Only `$ref` values get the scheme."""
-    schema: JsonValue = {"items": {"$ref": "a.json"}, "anyOf": [{"$ref": "b.json"}], "x": "c"}
+    """Only `$ref` values to a file get the scheme; one inside the same schema stays as it is."""
+    schema: JsonValue = {
+        "items": {"$ref": "a.json"},
+        "anyOf": [{"$ref": "b.json"}, {"$ref": "#/$defs/positive"}],
+        "x": "c",
+    }
     assert base.lib.datafiles.checker.with_scheme(schema) == {
         "items": {"$ref": "sim5e:a.json"},
-        "anyOf": [{"$ref": "sim5e:b.json"}],
+        "anyOf": [{"$ref": "sim5e:b.json"}, {"$ref": "#/$defs/positive"}],
         "x": "c",
     }
 
@@ -136,6 +141,27 @@ def test_field_names_takes_in_the_fields_of_all_of(tmp_path: pathlib.Path) -> No
         "allOf": [{"properties": {"size": {}}}, {"$ref": "base/datafiles/schemas/name.json"}],
     }
     assert checker.field_names(schema, "whole.json") == {"speed", "size", "name"}
+
+
+def test_field_names_follows_a_ref_to_part_of_a_schema(tmp_path: pathlib.Path) -> None:
+    """An allOf part may point at part of another schema file, or of the same one."""
+    checker = checker_for(
+        tmp_path,
+        {
+            "base/datafiles/schemas/shared.json": {
+                "$defs": {"named": {"properties": {"name": {}}}}
+            },
+            "base/datafiles/schemas/whole.json": {
+                "$defs": {"sized": {"properties": {"size": {}}}},
+                "allOf": [
+                    {"$ref": "#/$defs/sized"},
+                    {"$ref": "base/datafiles/schemas/shared.json#/$defs/named"},
+                ],
+            },
+        },
+    )
+    whole = checker.loader.read("base/datafiles/schemas/whole.json")
+    assert checker.field_names(whole, "base/datafiles/schemas/whole.json") == {"size", "name"}
 
 
 def test_unknown_fields_names_each_field_no_schema_lists(tmp_path: pathlib.Path) -> None:
@@ -234,5 +260,24 @@ def test_check_follows_a_ref_into_another_schemas_field(tmp_path: pathlib.Path) 
     )
     with pytest.raises(
         base.lib.datafiles.values.DataFileError, match="f.json/distance: -5 is less than"
+    ):
+        checker.check("f.json")
+
+
+def test_check_follows_a_ref_inside_the_same_schema(tmp_path: pathlib.Path) -> None:
+    """A `$ref` to the schema's own `$defs` is checked like any other, and the problem names
+    the file and the field."""
+    checker = checker_for(
+        tmp_path,
+        {
+            "base/datafiles/schemas/counted.json": {
+                "$defs": {"positive": {"type": "integer", "minimum": 1}},
+                "properties": {"count": {"$ref": "#/$defs/positive"}},
+            },
+            "f.json": {"schema": ["base/datafiles/schemas/counted.json"], "count": 0},
+        },
+    )
+    with pytest.raises(
+        base.lib.datafiles.values.DataFileError, match="f.json/count: 0 is less than the minimum"
     ):
         checker.check("f.json")

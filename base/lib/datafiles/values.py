@@ -62,6 +62,32 @@ def file_of(reference: str) -> str:
     return reference.split("#", 1)[0]
 
 
+def is_local_reference(reference: str) -> bool:
+    """True for a `$ref` that points inside the schema it's in, like `#/$defs/positive`, rather
+    than at a file."""
+    return reference.startswith("#")
+
+
+def pointed_at(document: JsonValue, reference: str, field: str) -> JsonValue:
+    """The part of document that the part of a `$ref` after `#` points at, a JSON pointer like
+    `#/properties/speeds`; all of document when there's no `#`.
+
+    Arguments:
+        document: the schema file the `$ref` points into.
+        reference: the `$ref`.
+        field: where the `$ref` is, for the message if it points at nothing.
+    """
+    _, _, pointer = reference.partition("#")
+    result = document
+    for part in [each for each in pointer.split("/") if each]:
+        key = part.replace("~1", "/").replace("~0", "~")
+        try:
+            result = as_object(result, field)[key]
+        except KeyError as error:
+            raise DataFileError(f"{field}: {reference} points at nothing") from error
+    return result
+
+
 def class_name(name: str) -> str:
     """The name of the class generated for the data file at name: its file name in capitalized
     words, so mixins/full_caster.json makes FullCaster."""

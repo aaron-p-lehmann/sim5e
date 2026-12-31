@@ -41,12 +41,14 @@ def all_of(names: list[str]) -> JsonObject:
 
 
 def references_in(value: JsonValue) -> list[str]:
-    """The path in every `$ref` inside a schema, at any depth."""
+    """The path in every `$ref` inside a schema that points at a file, at any depth. One that
+    points inside the schema it's in, like `#/$defs/positive`, names no file, so it's left out."""
     found: list[str] = []
     if isinstance(value, dict):
         for key, item in value.items():
             if key == "$ref" and isinstance(item, str):
-                found.append(item)
+                if not base.lib.datafiles.values.is_local_reference(item):
+                    found.append(item)
             else:
                 found.extend(references_in(item))
     elif isinstance(value, list):
@@ -56,11 +58,17 @@ def references_in(value: JsonValue) -> list[str]:
 
 
 def with_scheme(value: JsonValue) -> JsonValue:
-    """A schema with SCHEME in front of every `$ref` path in it, at any depth."""
+    """A schema with SCHEME in front of every `$ref` path to a file in it, at any depth. One that
+    points inside the schema it's in, like `#/$defs/positive`, is left as it is, since JSON
+    Schema finds it in the same schema."""
     result: JsonValue
     if isinstance(value, dict):
         result = {
-            key: f"{SCHEME}{item}" if key == "$ref" else with_scheme(item)
+            key: f"{SCHEME}{item}"
+            if key == "$ref"
+            and isinstance(item, str)
+            and not base.lib.datafiles.values.is_local_reference(item)
+            else with_scheme(item)
             for key, item in value.items()
         }
     elif isinstance(value, list):
@@ -137,7 +145,8 @@ class Checker:
 
     def field_names(self, schema: JsonObject, name: str) -> set[str]:
         """Every field a schema lists in its `properties`, and in those of what its `allOf` takes
-        in, inline or by `$ref` to another schema file.
+        in, inline or by `$ref`: to another schema file, to a part of one after `#`, or to a part
+        of the same schema file.
 
         Arguments:
             schema: the schema, or a part of one inside `allOf`.
@@ -149,7 +158,12 @@ class Checker:
             inner = base.lib.datafiles.values.as_object(part, f"{name}/allOf")
             reference = inner.get("$ref")
             if isinstance(reference, str):
-                found.update(self.field_names(self.loader.read(reference), reference))
+                target = base.lib.datafiles.values.file_of(reference) or name
+                document = self.loader.read(target)
+                part_of = base.lib.datafiles.values.pointed_at(document, reference, name)
+                found.update(
+                    self.field_names(base.lib.datafiles.values.as_object(part_of, name), target)
+                )
             else:
                 found.update(self.field_names(inner, name))
         return found

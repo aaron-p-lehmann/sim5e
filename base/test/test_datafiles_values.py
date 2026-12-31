@@ -97,3 +97,36 @@ def test_without_loader_keys_takes_them_out_at_every_depth() -> None:
 def test_file_of_drops_the_part_after_the_hash(reference: str, expected: str) -> None:
     """A `$ref` to a whole file is the file itself."""
     assert base.lib.datafiles.values.file_of(reference) == expected
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [("#/$defs/positive", True), ("base/datafiles/schemas/a.json#/x", False), ("a.json", False)],
+)
+def test_is_local_reference_is_true_only_for_a_ref_starting_with_a_hash(
+    reference: str, expected: bool
+) -> None:
+    """Only a `$ref` with no file before its `#` points inside its own schema."""
+    assert base.lib.datafiles.values.is_local_reference(reference) is expected
+
+
+@pytest.mark.parametrize(
+    ("reference", "expected"),
+    [
+        ("a.json", {"$defs": {"positive": {"minimum": 1}, "a/b": 2}}),
+        ("#/$defs/positive", {"minimum": 1}),
+        ("a.json#/$defs/a~1b", 2),
+    ],
+)
+def test_pointed_at_follows_the_pointer_after_the_hash(reference: str, expected: JsonValue) -> None:
+    """No pointer gives the whole document; `~1` in a pointer stands for `/`."""
+    document: JsonValue = {"$defs": {"positive": {"minimum": 1}, "a/b": 2}}
+    assert base.lib.datafiles.values.pointed_at(document, reference, "s.json") == expected
+
+
+def test_pointed_at_names_a_pointer_to_nothing() -> None:
+    """A pointer past what the document holds is named with the field it's in."""
+    with pytest.raises(
+        base.lib.datafiles.values.DataFileError, match="s.json: #/[$]defs/missing points at"
+    ):
+        base.lib.datafiles.values.pointed_at({"$defs": {}}, "#/$defs/missing", "s.json")

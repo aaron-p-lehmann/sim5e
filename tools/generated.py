@@ -56,14 +56,18 @@ def reference(target: str, written_at: str) -> str:
     return os.path.relpath(target, folder)
 
 
-def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonValue:
+def with_references(
+    value: JsonValue, source: str, written_at: str, found: set[str]
+) -> JsonValue:
     """value with every `$ref` in it rewritten for the schema at written_at, and each schema file
     it names added to found, so that file is written out for the tool too. A `$ref` to a data
     file isn't added, since every data file's schema is written anyway. A `$ref` that points
-    inside a file, after a `#`, keeps that part.
+    inside a file, after a `#`, keeps that part, and one that starts with `#`, pointing inside
+    the schema it's in, is pointed at source, since value may be copied somewhere else.
 
     Arguments:
         value: part of a schema, whose `$ref`s are paths from the top folder.
+        source: the schema file value comes from.
         written_at: where the schema holding it goes.
         found: the schema files named so far.
     """
@@ -72,14 +76,15 @@ def with_references(value: JsonValue, written_at: str, found: set[str]) -> JsonV
         result = {}
         for key, item in value.items():
             if key == "$ref" and isinstance(item, str):
-                target = base.lib.datafiles.values.file_of(item)
+                named = base.lib.datafiles.values.file_of(item)
+                target = named or source
                 if base.lib.datafiles.values.is_schema_file(target):
                     found.add(target)
-                result[key] = reference(target, written_at) + item[len(target):]
+                result[key] = reference(target, written_at) + item[len(named):]
             else:
-                result[key] = with_references(item, written_at, found)
+                result[key] = with_references(item, source, written_at, found)
     elif isinstance(value, list):
-        result = [with_references(item, written_at, found) for item in value]
+        result = [with_references(item, source, written_at, found) for item in value]
     else:
         result = value
     return result
@@ -120,7 +125,7 @@ def field_schema(
         result = {"$ref": f"{reference(schema_name, name)}#/properties/{key}"}
     else:
         result = base.lib.datafiles.values.as_object(
-            with_references(field, name, found), f"{schema_name}/{key}"
+            with_references(field, schema_name, name, found), f"{schema_name}/{key}"
         )
     return result
 
@@ -221,7 +226,7 @@ def write_schemas(
     while found - written:
         schema_name = sorted(found - written)[0]
         written.add(schema_name)
-        schema = with_references(loader.read(schema_name), schema_name, found)
+        schema = with_references(loader.read(schema_name), schema_name, schema_name, found)
         write_json(into / schema_name, schema)
     return abstract
 
