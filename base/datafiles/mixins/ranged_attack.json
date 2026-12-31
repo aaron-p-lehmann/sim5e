@@ -4,6 +4,6 @@
     "base/datafiles/mixins/attack_ability.json"
   ],
   "schema": [
-    "base/datafiles/schemas/ranged_ability.json"
+    "base/datafiles/schemas/ranged_attack.json"
   ]
 }
