@@ -19,7 +19,8 @@ def is_confirming_hit(
     """Make the confirming roll and say whether it hits: one new d20, with no advantage or
     disadvantage, plus the first roll's bonuses, against the armor class the first roll's
     defense gathered, by the fight's hit margin. It isn't an attack roll, so a 1 or a 20 on it is
-    like any other die. Nothing is published for it.
+    like any other die, and nothing is published for it, so no rule like Lucky or Silvery Barbs
+    can change it.
 
     Arguments:
         attacker: who rolls, with its own dice.
