@@ -624,15 +624,27 @@ def test_resistance_halves_one_type_and_a_whole_hit_rule_the_sum() -> None:
     resists_fire = base.lib.damage.Defenses(frozenset({"fire"}), frozenset(), frozenset())
     target, entries, values = sneak_attack_with_flame_tongue_rapier(resists_fire, True)
     assert target.hit_points.current == 40 - 10
-    assert entries == RAPIER_HIT_ENTRIES + [
+    # Sneak Attack and the target's rule both hear the damage's modifiers on the target's board,
+    # in an order the core doesn't promise, so the two hearings are compared as a set
+    before_hearings = len(RAPIER_HIT_ENTRIES) - 1
+    assert entries[:before_hearings] == RAPIER_HIT_ENTRIES[:before_hearings]
+    assert set(entries[before_hearings:before_hearings + 2]) == {
+        ("Hearing", "unit:target-1", 1, "AddsSneakAttack", "DamageModifiers, goes on"),
         ("Hearing", "unit:target-1", 1, "HalvesTheWholeHit", "DamageModifiers, goes on"),
-        ("Publication", "unit:target-1", 1, "", "Damage"),
-    ]
-    # The log copies each event as it's published, then as each listener leaves it: Sneak
-    # Attack adds its dice, then the target's rule halves the whole hit
-    assert values == RAPIER_HIT_VALUES + [
+    }
+    assert entries[before_hearings + 2:] == [("Publication", "unit:target-1", 1, "", "Damage")]
+    # The log copies each event as it's published, then as each listener leaves it. The copy
+    # after the first hearing has Sneak Attack's dice or the halving, whichever came first; the
+    # copy after both has both
+    published = len(RAPIER_HIT_VALUES) + 1
+    assert values[:published] == RAPIER_HIT_VALUES + [
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes []",
+    ]
+    assert values[published] in {
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; whole hit changes []",
+        "critical False: 1d8 + 3 piercing, 2d6 + 0 fire; whole hit changes ['halved']",
+    }
+    assert values[published + 1:] == [
         "critical False: 1d8 + 3 piercing, 2d6 + 0 fire, 3d6 + 0 piercing; "
         "whole hit changes ['halved']",
         "rogue to target, caused by PotentialHit: 17 piercing, 7/2 fire; total 10",
