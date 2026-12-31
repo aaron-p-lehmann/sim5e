@@ -206,7 +206,7 @@ def longsword_defense(
         LONGSWORD,
         BOOK_RULES,
         base.lib.dice.RollGathering([5], [], []),
-        [critical_from],
+        critical_from,
     )
     return base.lib.event_kinds.DefenseModifiers(modifiers, [])
 

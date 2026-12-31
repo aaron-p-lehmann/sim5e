@@ -18,8 +18,8 @@ class ToHitAttack:
 
 
 # The lowest die that is a critical hit, by the book. It starts each attack's gathering of its
-# critical range, and a rule that widens the range for its owner (Improved Critical) adds a lower
-# number there.
+# critical range, and a rule that widens the range for its owner (Improved Critical) lowers it
+# there.
 CRITICAL_FROM = 20
 
 

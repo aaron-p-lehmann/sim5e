@@ -71,7 +71,7 @@ class MakesCriticalHitsAgainstItPlain(base.lib.events.Subscription[base.lib.unit
     def potential_hit(self, event: base.lib.event_kinds.PotentialHit) -> bool:
         """Make a critical hit against the owner a plain one, and go on listening."""
         if event.modifiers.target is self.owner:
-            event.downgrades.append(self)
+            event.outcome = base.lib.event_kinds.HitOutcome.HIT
         return True
 
 
@@ -96,7 +96,7 @@ class WidensOwnCriticalRange(base.lib.events.Subscription[base.lib.unit.Unit]):
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Give the owner's melee attack a critical range from 19, and go on listening."""
         if event.to_hit_attack.melee:
-            event.critical_from.append(19)
+            event.critical_from = min(event.critical_from, 19)
         return True
 
 
@@ -189,7 +189,7 @@ class AsksForARerollOnce(base.lib.events.Subscription[base.lib.unit.Unit]):
         """Ask for a reroll of a hit against the owner. Goes on listening until it has."""
         used = event.modifiers.target is self.owner
         if used:
-            event.rerolls.append(self)
+            event.reroll = True
         return not used
 
 
@@ -662,15 +662,15 @@ class AddsAfterSeeing(base.lib.events.Subscription[base.lib.unit.Unit]):
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
 class SucceedsInstead(base.lib.events.Subscription[base.lib.unit.Unit]):
-    """A rule like Legendary Resistance: when a saving throw fails, the unit succeeds instead."""
+    """A rule like Legendary Resistance: when a saving throw fails, the unit succeeds instead.
+    It sets success on every throw, which changes nothing on one that already succeeds."""
 
     def start(self) -> None:
         self.listen(self.owner.board, base.lib.event_kinds.SavingThrow, self.saving_throw)
 
     def saving_throw(self, event: base.lib.event_kinds.SavingThrow) -> bool:
         """Turn a failure into a success, and go on listening."""
-        if not event.roll_succeeded:
-            event.successes_instead.append("Legendary Resistance")
+        event.success = True
         return True
 
 
@@ -685,7 +685,7 @@ def test_a_saving_throw_goes_through_modifiers_dice_adjudication_and_outcome() -
         "SavingThrowAdjudication",
         "SavingThrow",
     ]
-    assert not saving_throw.is_success()
+    assert not saving_throw.success
 
 
 def test_a_rule_can_change_a_saving_throws_dice() -> None:
@@ -695,7 +695,7 @@ def test_a_rule_can_change_a_saving_throws_dice() -> None:
     target.add_subscription(TakesTheHighestOfAnotherDie(target))
     saving_throw = target.saving_throw("dexterity", 12)
     assert saving_throw.total == 17
-    assert saving_throw.is_success()
+    assert saving_throw.success
 
 
 def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
@@ -704,18 +704,18 @@ def test_a_die_added_before_the_outcome_counts_in_the_result() -> None:
     _, target = fight.initiative
     target.add_subscription(AddsAfterSeeing(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert saving_throw.is_success()
+    assert saving_throw.success
     assert saving_throw.total == 12
 
 
 def test_a_rule_can_turn_a_failed_saving_throw_into_a_success() -> None:
-    """The failure is published once, Legendary Resistance adds its name, and the throw stands as
+    """The failure is published once, as the log's copy shows, and Legendary Resistance makes it
     a success."""
     fight, log = base.test.building.new_fight((), (9,))
     _, target = fight.initiative
     target.add_subscription(SucceedsInstead(target))
     saving_throw = target.saving_throw("dexterity", 12)
-    assert log.kind_names()[-1:] == ["SavingThrow"]
-    assert not saving_throw.roll_succeeded
-    assert saving_throw.is_success()
-    assert saving_throw.successes_instead == ["Legendary Resistance"]
+    published = log.publications()[-1].event
+    assert isinstance(published, base.lib.event_kinds.SavingThrow)
+    assert not published.success
+    assert saving_throw.success

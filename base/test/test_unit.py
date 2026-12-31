@@ -41,7 +41,7 @@ class AddsToOwnAttackBonus(base.lib.events.Subscription[base.lib.unit.Unit]):
     def attack_modifiers(self, event: base.lib.event_kinds.AttackModifiers) -> bool:
         """Add 1 and a range from 19, and go on listening."""
         event.roll.bonuses.append(1)
-        event.critical_from.append(19)
+        event.critical_from = min(event.critical_from, 19)
         return True
 
 
@@ -77,8 +77,7 @@ def test_gather_attack_modifiers_starts_the_gathering_on_the_attackers_board() -
     assert base.test.building.published(log) == [("AttackModifiers", "unit:attacker-1")]
     assert (modifiers.attacker, modifiers.target) == (attacker, target)
     assert modifiers.roll.bonuses == [5, 1]
-    assert modifiers.critical_from == [20, 19]
-    assert modifiers.lowest_critical() == 19
+    assert modifiers.critical_from == 19
 
 
 def test_gather_defense_modifiers_goes_on_the_targets_board() -> None:
@@ -169,7 +168,7 @@ def test_publish_attack_outcome_publishes_a_hit_or_a_miss_on_both_boards(
     attacker, target = fight.initiative
     defense = base.test.building.longsword_defense(attacker, target)
     potential_hit = base.lib.event_kinds.PotentialHit(
-        defense.attack, defense, base.test.building.LONGSWORD_ROLL, die, outcome, [], []
+        defense.attack, defense, base.test.building.LONGSWORD_ROLL, die, outcome
     )
     attacker.publish_attack_outcome(potential_hit)
     boards = ["unit:attacker-1"] * (len(expected) - 1) + ["unit:target-1"]

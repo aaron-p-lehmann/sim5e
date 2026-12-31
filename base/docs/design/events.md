@@ -178,11 +178,16 @@ An effect has a source (who caused it) and ends itself through its own subscript
 number of rounds, at the start or end of someone's next turn, when its source's concentration
 ends, on a successful save, or when something removes it.
 
-### Events don't change once made
+### Which events change
 
-An event is a frozen dataclass: "Events shouldn't change after they've made." Rules respond by
-adding to the lists an event carries (a bonus die, an armor class bonus, a damage change), and
-the next event is built from what was gathered.
+A publisher reads what rules decided from the event itself once the publication is over, since
+publishing returns nothing. So an event that carries one result rules can set is a slotted,
+changeable dataclass, and rules set it directly (Silvery Barbs sets the `potential_hit`'s
+reroll). This replaces the earlier rule that no event changes once made, which assumed
+publication could return a result: "Its silly adding unnecessary lists to events so that we have
+a place for an immutable object to carry data." An event that gathers several rules'
+contributions carries lists they add to (a bonus die, an armor class bonus, a damage change), and
+the next event is built from what was gathered. An event that only says what happened is frozen.
 
 ### Pairs of events, and three for a d20
 
@@ -208,9 +213,8 @@ chosen, and act after seeing the die but before the outcome is settled. So a d20
    Words), and Shield's armor class, since it's cast "when you are hit". An attack's die of 1 or
    in the critical range skips it.
 4. The outcome (`potential_hit` or `miss`, `saving_throw`). A rule that turns a failed saving
-   throw into a success (Legendary Resistance) adds itself to the outcome's list of successes
-   instead; one that makes an attack roll again (Silvery Barbs) adds itself to the
-   `potential_hit`'s rerolls.
+   throw into a success (Legendary Resistance) sets the outcome's success; one that makes an
+   attack roll again (Silvery Barbs) sets the `potential_hit`'s reroll.
 
 ### Order, nesting
 
@@ -280,8 +284,8 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   Gathers the attack side before the die: the attack's bonus (ability, proficiency, a magic
   weapon), the attacker's advantage and disadvantage (Pack Tactics, a ranged attack with an enemy
   next to you, long range), dice rolled with the d20 (Bless), and the critical range: it starts
-  at the book's 20, a rule that widens it (Improved Critical, for weapon attacks) appends its
-  own lower number, and the lowest wins, so ranges don't stack.
+  at the book's 20, and a rule that widens it (Improved Critical, for weapon attacks) lowers it
+  to its own number only if that's lower, so ranges don't stack.
 - `defense_modifiers`: the attack's modifiers, and the armor class bonuses being gathered. On the
   target's board, right after `attack_modifiers`, since advantage decides how many d20s are
   rolled. Gathers the defense side before the die: armor class bonuses (cover) and advantage or
@@ -309,13 +313,13 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
   modifiers, the defense, the roll's fixed modifiers, the die and the outcome. On the attacker's
   board, then the target's, so the attacker's rules (a campaign's confirming roll, a vorpal
   sword) act before the target's (Silvery Barbs, adamantine armor) see what they did. A rule that
-  makes a critical hit a plain one (adamantine armor, a confirming roll that misses) puts itself
-  in the event's downgrades. A rule that makes the attacker roll again and use the lower die
-  (Silvery Barbs) puts itself in its rerolls: the attacker rolls one d20 and publishes it with
+  makes a critical hit a plain one (adamantine armor, a confirming roll that misses) changes its
+  outcome to a hit. A rule that makes the attacker roll again and use the lower die (Silvery
+  Barbs) sets its reroll: the attacker rolls one d20 and publishes it with
   the first die as an `attack_check_or_save` on its own board, takes the lower, and publishes
   that on the target's, so Lucky gets the same two chances (an attacker's Lucky can choose its
-  own die over both, as with disadvantage, per Sage Advice); then it settles a new `potential_hit` from that
-  die with the same modifiers, and publishes that, so another reroll can follow. Savage Attacks
+  own die over both, as with disadvantage, per Sage Advice); then it settles a new
+  `potential_hit` from that die with the same modifiers, and publishes that, so another reroll can follow. Savage Attacks
   and Brutal Critical will listen here too. Then the attacker deals the damage, which carries the
   `potential_hit` as its cause. There's no `hit` event beyond it. Rules the attacker adds once a
   hit is confirmed (Sneak Attack, Divine Smite) put their dice straight into the damage, in the
@@ -328,10 +332,10 @@ those rules, or a Room that publishes a `step` each time a move crosses somethin
 - Simple attack rules are settings in the rules data files: the lowest margin that hits. The
   critical range belongs to the attacker, not the table, so it's gathered with the attack's
   modifiers instead. A 1 always misses, so that's no setting ("it's always true"). A rule that
-  needs more listens to the attack's events, so base needs no hooks for it: "to leverage our pubsub to
-  make the base as clean as possible." A campaign that confirms criticals or fumbles (Echo House)
+  needs more listens to the attack's events, so base needs no hooks for it: "to leverage our
+  pubsub to make the base as clean as possible." A campaign that confirms criticals or fumbles (Echo House)
   gives each unit subscriptions that roll again: one hears its own `potential_hit` when it's a
-  critical hit and puts itself in the downgrades if the second roll misses; one hears `fumble`
+  critical hit and makes it a plain hit if the second roll misses; one hears `fumble`
   and publishes the campaign's own `fumble_confirmed` if the second roll misses too. The second
   roll uses the first roll's bonuses, against the armor class the first roll's defense gathered,
   and publishes nothing of its own. The book confirms neither.

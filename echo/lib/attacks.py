@@ -61,7 +61,7 @@ class ConfirmsCriticalHits(base.lib.events.Subscription[base.lib.unit.Unit]):
             and critical
             and not is_confirming_hit(self.owner, event.defense, event.roll)
         ):
-            event.downgrades.append(self)
+            event.outcome = base.lib.event_kinds.HitOutcome.HIT
         return True
 
 

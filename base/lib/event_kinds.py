@@ -1,16 +1,17 @@
 """The kinds of event the core publishes so far (base/docs/design/events.md, section 3).
 
-Each is a frozen dataclass carrying what the design says the event carries: no event changes
-once it's made. Rules gather into an event's lists instead (Shield's armor class bonus goes in
-AttackAdjudication.armor_class_bonuses, Uncanny Dodge's change in
-DamageModifiers.whole_hit_changes), and the next event is built from what was gathered.
+Each is a dataclass carrying what the design says the event carries. One that only says what
+happened is frozen. Rules gather several contributions into an event's lists (Shield's armor class
+bonus goes in AttackAdjudication.armor_class_bonuses, Uncanny Dodge's change in
+DamageModifiers.whole_hit_changes), and the next event is built from what was gathered. An event
+that carries one result rules can set is slotted and changeable instead (PotentialHit.reroll).
 
 A d20 roll comes in four events: its modifiers, gathered before the roll; its dice, which rules
 like Lucky can change before one is chosen (AttackCheckOrSave); its adjudication, which gathers
 the changes made after the die is seen but before the outcome is settled (a Bardic Inspiration
 die, Shield's armor class); and its outcome. A die of 1 or in the critical range settles an
 attack's outcome with no adjudication. A rule that turns a failed saving throw into a success
-(Legendary Resistance) adds itself to the outcome's successes_instead.
+(Legendary Resistance) sets the outcome's success.
 """
 
 import dataclasses
@@ -35,11 +36,11 @@ class TurnStart(base.lib.events.Event):
     unit: base.lib.unit.Unit
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(slots=True)
 class AttackModifiers(base.lib.events.Event):
     """The attack side's modifiers are gathered, before the die is rolled. On the attacker's
     board only, where its rules (Bless, Pack Tactics) add to roll, and rules that widen the
-    critical range (Improved Critical) add to critical_from.
+    critical range (Improved Critical) lower critical_from.
 
     Fields:
         attacker: who attacks.
@@ -48,9 +49,8 @@ class AttackModifiers(base.lib.events.Event):
             covers (Improved Critical covers weapon attacks).
         rules: the fight's attack rules.
         roll: the roll's modifiers being gathered.
-        critical_from: the lowest die that is a critical hit, as each rule says. It starts with
-            the book's 20; a rule appends its own lower number, and the lowest wins, so ranges
-            don't stack.
+        critical_from: the lowest die that is a critical hit. It starts at the book's 20; a
+            rule lowers it to its own number only if that's lower, so ranges don't stack.
     """
 
     attacker: base.lib.unit.Unit
@@ -58,12 +58,7 @@ class AttackModifiers(base.lib.events.Event):
     to_hit_attack: base.lib.attacks.ToHitAttack
     rules: base.lib.attacks.AttackRules
     roll: base.lib.dice.RollGathering
-    critical_from: list[int]
-
-    def lowest_critical(self) -> int:
-        """The lowest die that is a critical hit for this attack: the lowest number any rule
-        gave."""
-        return min(self.critical_from)
+    critical_from: int
 
 
 @dataclasses.dataclass(frozen=True)
@@ -146,26 +141,26 @@ class HitOutcome(enum.Enum):
     CRITICAL_HIT = enum.auto()
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(slots=True)
 class PotentialHit(base.lib.events.Event):
     """An attack roll hit, before its damage. On the attacker's board, then the target's: the
     attacker's rules (a campaign's confirming roll, a vorpal sword) act first, and the target's
     (Silvery Barbs, adamantine armor) see what they did. A miss is never published this way: the
     attacker publishes Miss with it instead.
 
-    A rule that makes the attacker roll the d20 again and use the lower die (Silvery Barbs) puts
-    itself in rerolls; the attacker then settles a new PotentialHit from the lower die, with the
-    same modifiers, and publishes that. A rule that makes a critical hit a plain hit (a
-    campaign's confirming roll that misses, adamantine armor) puts itself in downgrades.
+    A rule that makes the attacker roll the d20 again and use the lower die (Silvery Barbs) sets
+    reroll; the attacker then settles a new PotentialHit from the lower die, with the same
+    modifiers, and publishes that. A rule that makes a critical hit a plain hit (a campaign's
+    confirming roll that misses, adamantine armor) changes outcome to HIT.
 
     Fields:
         modifiers: the attack's modifiers, as gathered on the attacker's board.
         defense: the defense's modifiers, as gathered on the target's board.
         roll: the roll's modifiers, fixed, so a rule can roll again with the same ones.
         die: the d20 the outcome was settled from.
-        outcome: how the roll came out.
-        rerolls: the rules that make the attacker roll again.
-        downgrades: the rules that make a critical hit a plain one.
+        outcome: how the roll came out, as the die settled it and as rules have changed it
+            since.
+        reroll: whether a rule makes the attacker roll again. False when it's made.
     """
 
     modifiers: AttackModifiers
@@ -173,20 +168,15 @@ class PotentialHit(base.lib.events.Event):
     roll: base.lib.dice.RollModifiers
     die: int
     outcome: HitOutcome
-    rerolls: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
-    downgrades: list[base.lib.events.Subscription[base.lib.events.Subscriber]]
-
-    def is_rerolled(self) -> bool:
-        """True if a rule makes the attacker roll again."""
-        return bool(self.rerolls)
+    reroll: bool = False
 
     def is_hit(self) -> bool:
         """True if the roll hit, critically or not."""
         return self.outcome is not HitOutcome.MISS
 
     def is_critical(self) -> bool:
-        """True if the roll was a critical hit and no rule made it a plain one."""
-        return self.outcome is HitOutcome.CRITICAL_HIT and not self.downgrades
+        """True if the roll is a critical hit."""
+        return self.outcome is HitOutcome.CRITICAL_HIT
 
 
 @dataclasses.dataclass(frozen=True)
@@ -273,20 +263,21 @@ class SavingThrowAdjudication(base.lib.events.Event):
         return self.die + self.roll.bonus() + sum(self.added)
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(slots=True)
 class SavingThrow(base.lib.events.Event):
-    """A saving throw's outcome as rolled. On the unit's board. A rule that turns a failure into a
-    success (Legendary Resistance) adds its name to successes_instead, and is_success() gives the
-    outcome that stands."""
+    """A saving throw's outcome. On the unit's board. A rule that turns a failure into a success
+    (Legendary Resistance) sets success.
+
+    Fields:
+        adjudication: the throw's adjudication, with its die and what was added.
+        total: the throw's total.
+        success: whether the throw succeeds: as rolled when it's made, and as rules have set it
+            since.
+    """
 
     adjudication: SavingThrowAdjudication
     total: int
-    roll_succeeded: bool
-    successes_instead: list[str]
-
-    def is_success(self) -> bool:
-        """True if the roll succeeded, or a rule made it a success."""
-        return self.roll_succeeded or bool(self.successes_instead)
+    success: bool
 
 
 @dataclasses.dataclass(frozen=True)

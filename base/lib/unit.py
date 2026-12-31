@@ -92,7 +92,7 @@ class Unit(base.lib.events.Subscriber):
         die = self.offer_attack_die(target, roll, die)
         potential_hit = self.settle_attack(defense, roll, die)
         self.publish_attack_outcome(potential_hit)
-        while potential_hit.is_rerolled():
+        while potential_hit.reroll:
             d20s = [potential_hit.die, self.dice.roll(20)]
             die = min(self.publish_attack_dice(roll, d20s))
             die = self.offer_attack_die(target, roll, die)
@@ -119,7 +119,7 @@ class Unit(base.lib.events.Subscriber):
         """
         gathering = base.lib.dice.RollGathering([to_hit_attack.attack_bonus], [], [])
         modifiers = base.lib.event_kinds.AttackModifiers(
-            self, target, to_hit_attack, rules, gathering, [base.lib.attacks.CRITICAL_FROM]
+            self, target, to_hit_attack, rules, gathering, base.lib.attacks.CRITICAL_FROM
         )
         self.board.publish(modifiers)
         return modifiers
@@ -184,15 +184,13 @@ class Unit(base.lib.events.Subscriber):
         """
         if die == 1:
             outcome = base.lib.event_kinds.HitOutcome.MISS
-        elif die >= defense.attack.lowest_critical():
+        elif die >= defense.attack.critical_from:
             outcome = base.lib.event_kinds.HitOutcome.CRITICAL_HIT
         elif self.adjudicate(defense, roll, die):
             outcome = base.lib.event_kinds.HitOutcome.HIT
         else:
             outcome = base.lib.event_kinds.HitOutcome.MISS
-        return base.lib.event_kinds.PotentialHit(
-            defense.attack, defense, roll, die, outcome, [], []
-        )
+        return base.lib.event_kinds.PotentialHit(defense.attack, defense, roll, die, outcome)
 
     def publish_attack_outcome(self, potential_hit: base.lib.event_kinds.PotentialHit) -> None:
         """Publish an attack's outcome on this unit's board, then the target's: a hit as the
@@ -275,7 +273,7 @@ class Unit(base.lib.events.Subscriber):
     def saving_throw(self, ability: str, dc: int) -> base.lib.event_kinds.SavingThrow:
         """Make a saving throw: gather the modifiers, roll and give this unit's rules (Lucky) a
         chance at the dice, adjudicate, then publish the outcome, which rules on a failure can
-        turn into a success. Returns the outcome; is_success() on it says whether the throw
+        turn into a success. Returns the outcome; its success says whether the throw
         stands as a success."""
         gathering = base.lib.dice.RollGathering(
             [self.stats.saving_throw_bonuses[ability]], [], []
@@ -291,7 +289,7 @@ class Unit(base.lib.events.Subscriber):
         adjudication = base.lib.event_kinds.SavingThrowAdjudication(modifiers, die, roll, [])
         self.board.publish(adjudication)
         saving_throw = base.lib.event_kinds.SavingThrow(
-            adjudication, adjudication.total(), adjudication.total() >= dc, []
+            adjudication, adjudication.total(), adjudication.total() >= dc
         )
         self.board.publish(saving_throw)
         return saving_throw

@@ -7,13 +7,18 @@ import dataclasses
 import typing
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Event:
+# A plain class with no methods, which pylint counts as too few; a dataclass base would make every
+# kind frozen or every kind changeable, and a Protocol with nothing in it would match any object.
+class Event:  # pylint: disable=too-few-public-methods
     """Something that happens. Each kind of event is a subclass, in base.lib.event_kinds.
 
-    A frozen dataclass, so Python refuses any kind of event that isn't one too: no event changes
-    once it's made. It has no fields, so a slotted kind takes no attributes beyond its own.
+    A kind is a frozen dataclass when it only says what happened, and a slotted one when rules
+    hearing it set a result on it (Silvery Barbs asking for a reroll). Event itself is a plain
+    class, since Python refuses a frozen dataclass and a changeable one with one dataclass base.
+    Its slots are empty, so a slotted kind takes no attributes beyond its own.
     """
+
+    __slots__ = ()
 
 
 @dataclasses.dataclass(frozen=True)
