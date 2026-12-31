@@ -141,11 +141,20 @@ Any object inside a file can inherit too, with its own `inherits` and `remove`, 
 rules. That's how a stack works: each of Iver's levels is an object that inherits the sorcerer's
 file and adds his choices at that level, so it becomes an object of the sorcerer's class.
 
-An object like that has no file of its own to name a class after. With one parent it's an object
-of that parent's class. With several, like a goblin written inline in a fight's file that inherits
-both goblin and undead, it has to be all of them at once, so the generator makes a class for that
-list of parents, with each parent's class as a base and a name built from theirs, such as
-`GoblinUndead`. Every inline object with the same list of parents shares that class.
+An object like that has no file of its own to name a class after, so it's an object of its
+parent's class. An individual written in a fight's file works the same way: Grik, one goblin in
+that fight, is a Creature with two Goblin hit dice in its stack, each entry an object of Goblin's
+class:
+
+```json
+{"inherits": ["base/datafiles/mixins/creature.json"],
+ "name": "Grik",
+ "creature_types": [{"inherits": ["base/datafiles/monsters/goblin.json"]},
+                    {"inherits": ["base/datafiles/monsters/goblin.json"]}]}
+```
+
+No inline object with several parents is expected. If one ever turns up, the generator makes a
+class for that list of parents, with each parent's class as a base.
 
 If these rules turn out wrong too often, we revisit them.
 The check runs only on the merged result, so a file on its own doesn't have to pass: Iver's file
