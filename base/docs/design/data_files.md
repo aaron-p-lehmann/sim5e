@@ -135,9 +135,11 @@ leaves out what Character gives every character.
 
 "I think we need to have some "abstract" datafiles that will always be inherited." An abstract file
 says so with `"abstract": true`, which isn't inherited. It's never loaded on its own, only through
-the files that inherit it. Its class is abstract too: a field the abstract file gives no value for
-has no default in its class, so the class can't be made without that value, which mypy flags as a
-missing argument and Python refuses when it runs. `tox -e lint` checks every data file, the linters'
+the files that inherit it. Its class is abstract too: the generator gives it `abc.ABC` as a base and
+an abstract `__init__`, so Python refuses to make one even with every value given ("Can't
+instantiate abstract class") and mypy flags any code that tries. Each file that inherits it gets
+its own `__init__` from the dataclass decorator, so it can be made. A field the abstract file gives
+no value for also has no default in its class. `tox -e lint` checks every data file, the linters'
 rule applied to data files: an abstract file against its schema for the values it gives, without
 requiring the fields it leaves to its children, and every other file in full. Every file,
 abstract or not, becomes a class that mypy checks: "I think you should create classes from all of
