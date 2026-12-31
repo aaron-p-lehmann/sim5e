@@ -58,7 +58,7 @@ def is_schema_file(name: str) -> bool:
 
 def class_name(name: str) -> str:
     """The class generated for the data file at name: its file name in capitalized words, so
-    mixins/proficiency_bonus.json makes ProficiencyBonus."""
+    mixins/full_caster.json makes FullCaster."""
     stem = pathlib.PurePosixPath(name).stem
     return "".join(word.capitalize() for word in stem.split("_"))
 

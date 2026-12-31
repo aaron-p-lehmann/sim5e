@@ -39,7 +39,7 @@ def test_is_schema_file_goes_by_the_schemas_folder(name: str, expected: bool) ->
 @pytest.mark.parametrize(
     ("name", "expected"),
     [
-        ("base/datafiles/mixins/proficiency_bonus.json", "ProficiencyBonus"),
+        ("base/datafiles/mixins/full_caster.json", "FullCaster"),
         ("base/datafiles/classes/sorcerer.json", "Sorcerer"),
     ],
 )

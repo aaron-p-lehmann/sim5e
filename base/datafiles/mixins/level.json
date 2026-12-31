@@ -1,7 +1,6 @@
 {
   "abstract": true,
   "inherits": [
-    "base/datafiles/mixins/proficiency_bonus.json",
     "base/datafiles/mixins/proficiencies.json"
   ],
   "schema": [

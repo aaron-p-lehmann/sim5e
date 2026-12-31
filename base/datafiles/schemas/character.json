@@ -1,9 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "What a character adds to a creature: the class levels taken.",
+  "description": "What a character adds to a creature: the class levels taken, and the proficiency bonus at each character level.",
   "type": "object",
   "required": [
-    "levels"
+    "levels",
+    "proficiency_bonus_by_level"
   ],
   "properties": {
     "levels": {
@@ -12,6 +13,16 @@
         "$ref": "base/datafiles/mixins/level.json"
       },
       "description": "A stack, with one level object for each level taken, in order."
+    },
+    "proficiency_bonus_by_level": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^([1-9]|1[0-9]|20)$"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 2
+      }
     }
   }
 }
