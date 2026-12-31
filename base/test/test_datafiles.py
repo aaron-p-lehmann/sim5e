@@ -101,10 +101,54 @@ def test_take_away_removes_items_by_name_and_inside_objects() -> None:
         "senses": {"kinds": ["darkvision", "smell"]},
     }
     remove = {"rules": ["Darkvision"], "senses": {"kinds": ["darkvision"]}}
-    assert base.lib.datafiles.take_away(values, remove) == {
+    assert base.lib.datafiles.take_away(values, remove, values) == {
         "rules": [{"name": "Nimble Escape"}],
         "senses": {"kinds": ["smell"]},
     }
+
+
+def test_take_away_leaves_a_copy_a_sibling_parent_gave() -> None:
+    """Only as many copies go as the file's own ancestors gave, from the end, so another
+    parent's Common stays."""
+    merged = {"languages": ["common", "goblin", "common"]}
+    given = {"languages": ["common"]}
+    assert base.lib.datafiles.take_away(merged, {"languages": ["common"]}, given) == {
+        "languages": ["common", "goblin"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("items", "count", "expected"),
+    [
+        (["a", "b", "a"], 1, ["a", "b"]),
+        (["a", "b", "a"], 2, ["b"]),
+        (["a", {"name": "a"}], 1, ["a"]),
+        (["b"], 1, ["b"]),
+    ],
+)
+def test_without_last_drops_the_last_matching_items(
+    items: list[object], count: int, expected: list[object]
+) -> None:
+    """Items match by being the name or by having it as their `name`; with none left to match,
+    the rest stay."""
+    assert base.lib.datafiles.without_last(items, "a", count) == expected
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ({"inherits": "base/datafiles/mixins/level.json"}, "f.json/inherits: give a list of paths"),
+        ({"inherits": [3]}, "f.json/inherits: give a list of paths"),
+        ({"remove": ["languages"]}, "f.json/remove: give an object"),
+    ],
+)
+def test_inherits_and_remove_must_have_their_shapes(
+    tmp_path: pathlib.Path, values: dict[str, object], message: str
+) -> None:
+    """A string in place of a list would otherwise be read a letter at a time."""
+    loader = write_files(tmp_path, {"f.json": values})
+    with pytest.raises(base.lib.datafiles.DataFileError, match=message):
+        loader.load("f.json")
 
 
 def test_parents_merge_in_their_order_and_the_file_over_them(tmp_path: pathlib.Path) -> None:
@@ -293,7 +337,7 @@ def test_check_reports_every_problem_with_inner_objects_checked_too(
     tmp_path: pathlib.Path,
 ) -> None:
     """A level inside a character is checked against its own ancestors' schemas as well as the
-    character's, and every problem is listed, not just the first."""
+    character's, and every problem is listed once, not just the first."""
     loader = write_files(
         tmp_path,
         {
@@ -307,7 +351,10 @@ def test_check_reports_every_problem_with_inner_objects_checked_too(
     )
     with pytest.raises(base.lib.datafiles.DataFileError) as raised:
         base.lib.datafiles.Checker(loader).check("iver.json")
-    assert str(raised.value).count("iver.json/levels/0") == 4
+    assert str(raised.value).splitlines() == [
+        "iver.json/levels/0/hit_die: 5 is not one of [6, 8, 10, 12]",
+        "iver.json/levels/0/spells/0: '' should be non-empty",
+    ]
 
 
 def test_check_passes_an_abstract_file_without_its_childrens_fields(
@@ -457,3 +504,9 @@ class FreezesItsDefaults:
 def test_freeze_fields_freezes_what_the_defaults_give() -> None:
     """An object made with its class's list default holds a tuple, so it can't be changed."""
     assert FreezesItsDefaults().spells == ("bless",)
+
+
+def test_convert_refuses_a_union_of_two_kinds() -> None:
+    """It can't tell which to make, so it says so rather than guess."""
+    with pytest.raises(base.lib.datafiles.DataFileError, match="f.json/x: can't tell which"):
+        base.lib.datafiles.convert(int | str, "a", "f.json/x")

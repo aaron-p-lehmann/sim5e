@@ -121,20 +121,58 @@ def check_given(given: JsonObject, remove: JsonObject, field: str) -> None:
             )
 
 
-def take_away(values: JsonObject, remove: JsonObject) -> JsonObject:
+def without_last(items: list[JsonValue], name: str, count: int) -> list[JsonValue]:
+    """items without the last count items that are, or are named, name."""
+    result = list(items)
+    index = len(result) - 1
+    while count and index >= 0:
+        if is_named(result[index], name):
+            del result[index]
+            count -= 1
+        index -= 1
+    return result
+
+
+def take_away(values: JsonObject, remove: JsonObject, given: JsonObject) -> JsonObject:
     """values with what remove names taken away. remove has the same shape as values: under a
     list's key, the names of the items to take away from that list; under an object's key, what
-    to take away inside that object. check_given has already made sure each one is there."""
+    to take away inside that object. check_given has already made sure each one is in given.
+
+    Only as many copies of a name go as the file's own ancestors gave, counted in given, and from
+    the end, where they come in the merge, so a copy a sibling parent gave stays.
+
+    Arguments:
+        values: everything merged so far on the line.
+        remove: the file's `remove`, or the part of it for this object.
+        given: the merge of the file's own ancestors.
+    """
     result = dict(values)
     for key, names in remove.items():
         current = result[key]
         if isinstance(names, dict):
-            result[key] = take_away(current, names)
+            result[key] = take_away(current, names, given[key])
         else:
-            result[key] = [
-                item for item in current if not any(is_named(item, name) for name in names)
-            ]
+            for name in names:
+                count = sum(1 for item in given[key] if is_named(item, name))
+                current = without_last(current, name, count)
+            result[key] = current
     return result
+
+
+def parents_of(values: JsonObject, field: str) -> list[str]:
+    """The `inherits` list of a file or object, once it's sure it is a list of paths."""
+    parents = values.get(INHERITS, [])
+    if not isinstance(parents, list) or not all(isinstance(each, str) for each in parents):
+        raise DataFileError(f"{field}/{INHERITS}: give a list of paths")
+    return parents
+
+
+def removal_of(values: JsonObject, field: str) -> JsonObject:
+    """The `remove` of a file or object, once it's sure it is an object."""
+    remove = values.get(REMOVE, {})
+    if not isinstance(remove, dict):
+        raise DataFileError(f"{field}/{REMOVE}: give an object, shaped like the values")
+    return remove
 
 
 def own_values(values: JsonObject) -> JsonObject:
@@ -182,7 +220,7 @@ class Loader:
         for parent in parents:
             if parent in inheriting:
                 raise DataFileError(f"{parent}: inherits from itself through {list(inheriting)}")
-            grandparents = self.read(parent).get(INHERITS, [])
+            grandparents = parents_of(self.read(parent), parent)
             for ancestor in [*self.ancestors(grandparents, (*inheriting, parent)), parent]:
                 if ancestor not in found:
                     found.append(ancestor)
@@ -205,11 +243,11 @@ class Loader:
             values: the file or object, as it's written.
             field: where it is, for the messages.
         """
-        remove = values.get(REMOVE, {})
+        remove = removal_of(values, field)
         if remove:
-            given = self.merge_line(self.ancestors(values.get(INHERITS, []), ()))
+            given = self.merge_line(self.ancestors(parents_of(values, field), ()))
             check_given(given, remove, field)
-            merged = take_away(merged, remove)
+            merged = take_away(merged, remove, given)
         result: JsonObject = merge(merged, own_values(values), field)
         return result
 
@@ -218,7 +256,7 @@ class Loader:
         inherit merged too. Each of those keeps its `inherits`, which says what class it's an
         object of; the file's own `inherits`, `remove` and `abstract` are gone."""
         values = self.read(name)
-        line = self.ancestors(values.get(INHERITS, []), (name,))
+        line = self.ancestors(parents_of(values, name), (name,))
         merged = self.merge_in(self.merge_line(line), values, name)
         resolved: JsonObject = self.resolve(merged, name)
         return resolved
@@ -227,7 +265,7 @@ class Loader:
         """value with every object inside it that inherits merged with its ancestors."""
         result: JsonValue
         if isinstance(value, dict) and INHERITS in value:
-            line = self.ancestors(value[INHERITS], ())
+            line = self.ancestors(parents_of(value, field), ())
             merged = self.merge_in(self.merge_line(line), value, field)
             result = {INHERITS: value[INHERITS], **self.resolve(merged, field)}
         elif isinstance(value, dict):
@@ -395,7 +433,9 @@ class Checker:
         for field, inner in inheriting_objects(values, name):
             found.extend(self.problems(inner, field, required))
         if found:
-            raise DataFileError("\n".join(found))
+            # An object in a stack is checked twice, by the outer file's schema through its
+            # `$ref` and by its own ancestors' schemas, so the same problem can come up twice.
+            raise DataFileError("\n".join(dict.fromkeys(found)))
         return values
 
 
@@ -475,6 +515,8 @@ def convert(hint: object, value: JsonValue, field: str) -> object:
     result: object
     if origin is types.UnionType:
         kinds = [each for each in arguments if each is not types.NoneType]
+        if len(kinds) > 1:
+            raise DataFileError(f"{field}: can't tell which of {hint} to make")
         result = None if value is None else convert(kinds[0], value, field)
     elif isinstance(value, dict) and INHERITS in value:
         result = make_inheriting(hint, value, field)
