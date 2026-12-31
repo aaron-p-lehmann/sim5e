@@ -147,7 +147,7 @@ def test_take_away_removes_items_by_name_and_inside_objects() -> None:
         "senses": {"vision": ["darkvision", "blindsight"]},
     }
     remove: JsonObject = {"rules": ["Nimble Escape"], "senses": {"vision": ["darkvision"]}}
-    result = base.lib.datafiles.merge.take_away(values, remove, values, "f.json")
+    result = base.lib.datafiles.merge.take_away(values, remove, values, "f.json", False)
     assert result == {"rules": [{"name": "Bite"}], "senses": {"vision": ["blindsight"]}}
 
 
@@ -155,9 +155,31 @@ def test_take_away_leaves_a_copy_a_sibling_parent_gave() -> None:
     """The file's ancestors gave one Bite; a sibling parent gave another, which stays."""
     values: JsonObject = {"rules": ["Bite", "Bite"]}
     result = base.lib.datafiles.merge.take_away(
-        values, {"rules": ["Bite"]}, {"rules": ["Bite"]}, "f.json"
+        values, {"rules": ["Bite"]}, {"rules": ["Bite"]}, "f.json", False
     )
     assert result == {"rules": ["Bite"]}
+
+
+@pytest.mark.parametrize("remove", [{"rules": ["Bite"]}, {"senses": {"vision": ["Bite"]}}])
+def test_take_away_refuses_an_unclear_removal_when_a_sibling_shares_an_ancestor(
+    remove: JsonObject,
+) -> None:
+    """With a shared ancestor, the last Bite may not be the file's own, at any depth."""
+    values: JsonObject = {"rules": ["Bite", "Bite"], "senses": {"vision": ["Bite", "Bite"]}}
+    given: JsonObject = {"rules": ["Bite"], "senses": {"vision": ["Bite"]}}
+    with pytest.raises(
+        base.lib.datafiles.values.DataFileError, match="removed 'Bite', but a parent beside"
+    ):
+        base.lib.datafiles.merge.take_away(values, remove, given, "f.json", True)
+
+
+def test_take_away_allows_a_shared_ancestor_when_the_copies_match() -> None:
+    """With as many copies as the file's ancestors gave, every one is the file's own."""
+    values: JsonObject = {"rules": ["Bite", "Claw"]}
+    result = base.lib.datafiles.merge.take_away(
+        values, {"rules": ["Bite"]}, {"rules": ["Bite"]}, "f.json", True
+    )
+    assert result == {"rules": ["Claw"]}
 
 
 @pytest.mark.parametrize(
@@ -172,4 +194,4 @@ def test_take_away_refuses_what_no_ancestor_gave(remove: JsonObject, message: st
     """A removal of something missing is most likely a misspelling, so it's named."""
     values: JsonObject = {"rules": ["Bite"]}
     with pytest.raises(base.lib.datafiles.values.DataFileError, match=message):
-        base.lib.datafiles.merge.take_away(values, remove, values, "f.json")
+        base.lib.datafiles.merge.take_away(values, remove, values, "f.json", False)

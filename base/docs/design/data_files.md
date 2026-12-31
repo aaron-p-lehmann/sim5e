@@ -148,6 +148,12 @@ from what its own ancestors gave, then merges its own values over everything mer
 `inherits: [goblin, undead]`, undead comes after goblin on the line, but undead's `remove` can't
 take anything goblin gave, because goblin isn't undead's ancestor.
 
+A `remove` takes away as many copies of a name as the file's own ancestors gave, from the end of
+the list. That picks the wrong copy in one case: a diamond, where `f` inherits `a` and `b`, both
+inherit `d`, and `a` gives an item with the same name as one of `d`'s. When `b` removes it, the
+last copy is `a`'s, not `d`'s. Rather than guess, the loader names it as an error, so the files
+get names that don't clash, or we decide then how such a removal should work.
+
 Any object inside a file can inherit too, with its own `inherits` and `remove`, merged by the same
 rules. That's how a stack works: each of Iver's levels is an object that inherits the sorcerer's
 file and adds his choices at that level, so it becomes an object of the sorcerer's class.

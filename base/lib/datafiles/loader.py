@@ -125,12 +125,40 @@ class Loader:
             inheriting: the files on the way down to it (see ancestors).
         """
         merged: JsonObject = {}
-        for name in self.ancestors(parents_of(values, field), inheriting):
-            merged = self.merged_over(merged, self.read(name), name, (*inheriting, name))
+        line = self.ancestors(parents_of(values, field), inheriting)
+        for index, name in enumerate(line):
+            merged = self.merged_over(
+                merged, self.read(name), name, (*inheriting, name), line[:index]
+            )
         return merged
 
+    def shares_ancestor(
+        self, values: JsonObject, field: str, inheriting: tuple[str, ...], before: list[str]
+    ) -> bool:
+        """True if a file earlier on the line that isn't one of values' own ancestors shares one
+        of them, as in a diamond: f inherits a and b, and a and b both inherit d.
+
+        Arguments:
+            values: a file on the line, as it's written.
+            field: where it is, for the messages.
+            inheriting: the files on the way down to values, ending with values' own file.
+            before: the files earlier on the line.
+        """
+        own = set(self.ancestors(parents_of(values, field), inheriting))
+        above = inheriting[:-1]
+        return any(
+            own & set(self.ancestors(parents_of(self.read(other), other), (*above, other)))
+            for other in before
+            if other not in own
+        )
+
     def merged_over(
-        self, merged: JsonObject, values: JsonObject, field: str, inheriting: tuple[str, ...]
+        self,
+        merged: JsonObject,
+        values: JsonObject,
+        field: str,
+        inheriting: tuple[str, ...],
+        before: list[str],
     ) -> JsonObject:
         """values merged over merged, everything so far on a line, once what values' `remove`
         names is taken away.
@@ -141,11 +169,13 @@ class Loader:
             field: where values are, for the messages.
             inheriting: the files on the way down to values, which its own ancestors are found
                 from.
+            before: the files earlier on the line, to tell whether a removal is clear.
         """
         remove = removal_of(values, field)
         if remove:
             given = self.inherited(values, field, inheriting)
-            merged = base.lib.datafiles.merge.take_away(merged, remove, given, field)
+            shares = self.shares_ancestor(values, field, inheriting, before)
+            merged = base.lib.datafiles.merge.take_away(merged, remove, given, field, shares)
         return base.lib.datafiles.values.as_object(
             base.lib.datafiles.merge.merge(merged, own_values(values), field), field
         )
@@ -161,7 +191,7 @@ class Loader:
         """
         given = self.inherited(values, field, inheriting)
         remove = removal_of(values, field)
-        kept = base.lib.datafiles.merge.take_away(given, remove, given, field)
+        kept = base.lib.datafiles.merge.take_away(given, remove, given, field, False)
         return base.lib.datafiles.values.as_object(
             base.lib.datafiles.merge.merge(kept, own_values(values), field), field
         )

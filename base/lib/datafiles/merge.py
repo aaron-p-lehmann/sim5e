@@ -123,17 +123,26 @@ def without_last(items: list[JsonValue], name: str, count: int) -> list[JsonValu
     return list(reversed(kept))
 
 
-def take_away(values: JsonObject, remove: JsonObject, given: JsonObject, field: str) -> JsonObject:
+def take_away(
+    values: JsonObject, remove: JsonObject, given: JsonObject, field: str, shares_ancestor: bool
+) -> JsonObject:
     """values with what remove names taken away. Each name must be something given holds, since a
     file can take away only what its own ancestors gave: a name none of them gave is most likely
     a misspelling, or a file reaching into a sibling parent's values. Only as many copies of a
     name go as given holds, from the end, so a copy a sibling parent gave stays.
+
+    That goes wrong when a sibling parent shares one of the file's ancestors: the shared
+    ancestor's copy comes early on the line, the sibling's after it, and the copies at the end
+    aren't the file's own. So when values hold more copies of a name than given does and
+    shares_ancestor is true, which copy to take away isn't clear, and it's an error.
 
     Arguments:
         values: everything merged so far.
         remove: the file's `remove`, or the part of it for one object inside the file.
         given: what the file's own ancestors gave, merged.
         field: where values are, for the messages.
+        shares_ancestor: whether a parent beside the file, earlier on the line, shares one of
+            its ancestors.
     """
     result = dict(values)
     for key, names in remove.items():
@@ -145,7 +154,7 @@ def take_away(values: JsonObject, remove: JsonObject, given: JsonObject, field: 
         current = given[key]
         if isinstance(names, dict) and isinstance(current, dict):
             inner = base.lib.datafiles.values.as_object(result[key], place)
-            result[key] = take_away(inner, names, current, place)
+            result[key] = take_away(inner, names, current, place, shares_ancestor)
         elif isinstance(names, list) and isinstance(current, list):
             kept = base.lib.datafiles.values.as_list(result[key], place)
             for name in base.lib.datafiles.values.as_names(names, place):
@@ -153,6 +162,12 @@ def take_away(values: JsonObject, remove: JsonObject, given: JsonObject, field: 
                 if count == 0:
                     raise base.lib.datafiles.values.DataFileError(
                         f"{place}: removed {name!r}, but no ancestor gave it"
+                    )
+                if shares_ancestor and sum(1 for item in kept if is_named(item, name)) > count:
+                    raise base.lib.datafiles.values.DataFileError(
+                        f"{place}: removed {name!r}, but a parent beside this file shares an"
+                        f" ancestor with it and gave {name!r} too, so which to take away isn't"
+                        " clear; name them so they don't clash"
                     )
                 kept = without_last(kept, name, count)
             result[key] = kept

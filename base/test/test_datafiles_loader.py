@@ -158,6 +158,27 @@ def test_inherited_merges_the_parents_in_their_order(tmp_path: pathlib.Path) -> 
     }
 
 
+@pytest.mark.parametrize(
+    ("before", "expected"),
+    [([], False), (["d.json", "a.json"], True), (["d.json", "other.json"], False)],
+)
+def test_shares_ancestor_finds_a_sibling_with_a_common_ancestor(
+    tmp_path: pathlib.Path, before: list[str], expected: bool
+) -> None:
+    """b.json inherits d.json; a.json does too, so it shares d. d.json itself is b's own
+    ancestor, and other.json shares nothing."""
+    loader = loader_for(
+        tmp_path,
+        {
+            "d.json": {},
+            "a.json": {"inherits": ["d.json"]},
+            "other.json": {},
+        },
+    )
+    values: JsonObject = {"inherits": ["d.json"]}
+    assert loader.shares_ancestor(values, "b.json", ("f.json", "b.json"), before) is expected
+
+
 def test_merged_over_takes_away_before_merging(tmp_path: pathlib.Path) -> None:
     """The file takes away what its own parent gave, then adds its own."""
     loader = loader_for(tmp_path, {"goblin.json": {"rules": ["Nimble Escape"]}})
@@ -167,7 +188,7 @@ def test_merged_over_takes_away_before_merging(tmp_path: pathlib.Path) -> None:
         "rules": ["Undead Fortitude"],
     }
     merged: JsonObject = {"rules": ["Nimble Escape"], "speed": 30}
-    assert loader.merged_over(merged, values, "zombie.json", ("zombie.json",)) == {
+    assert loader.merged_over(merged, values, "zombie.json", ("zombie.json",), []) == {
         "rules": ["Undead Fortitude"],
         "speed": 30,
     }
@@ -253,6 +274,24 @@ def test_load_lets_a_parent_remove_only_what_its_own_ancestors_gave(tmp_path: pa
         base.lib.datafiles.values.DataFileError, match="undead.json/rules: removed, but no"
     ):
         loader.load("zombie_goblin.json")
+
+
+def test_load_refuses_an_unclear_removal_in_a_diamond(tmp_path: pathlib.Path) -> None:
+    """a.json and b.json both inherit d.json, and a.json gives an x of its own after d's, so the
+    last x isn't the one b.json's ancestors gave."""
+    loader = loader_for(
+        tmp_path,
+        {
+            "d.json": {"rules": ["x"]},
+            "a.json": {"inherits": ["d.json"], "rules": ["x"]},
+            "b.json": {"inherits": ["d.json"], "remove": {"rules": ["x"]}},
+            "f.json": {"inherits": ["a.json", "b.json"]},
+        },
+    )
+    with pytest.raises(
+        base.lib.datafiles.values.DataFileError, match="b.json/rules: removed 'x', but a parent"
+    ):
+        loader.load("f.json")
 
 
 def test_load_swaps_in_an_inline_object_that_replaces_its_parents(tmp_path: pathlib.Path) -> None:
