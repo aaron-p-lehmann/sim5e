@@ -137,3 +137,26 @@ class Concentration(base.lib.events.Subscription[base.lib.unit.Unit]):
         ended = base.lib.event_kinds.ConcentrationEnd(self.owner, self.spell, reason)
         self.owner.board.publish(ended)
         self.stop()
+
+
+# Real rules the tests stand in for, and what each needs before it can be built here. They come
+# with the data files that give them to units (Joseph, PR 8, Dec 30).
+#
+# Close to the book now:
+# 1. Adamantine armor: almost exact already. It turns any critical hit against the wearer into a
+#    plain hit (test_attacks.py's MakesCriticalHitsAgainstItPlain).
+# 2. Improved Critical: ToHitAttack needs a weapon flag, because the rule covers weapon attacks,
+#    not melee ones. A setting for 18 would make it Superior Critical too
+#    (test_attacks.py's WidensOwnCriticalRange).
+# 3. Dodge: it needs to end at the start of the dodger's next turn, and to give advantage on
+#    Dexterity saves as well (test_attacks.py's GivesDisadvantageWhenAttacked).
+# 4. Legendary Resistance: it needs a count of uses that resets at the Clock's Dawn, and a choice
+#    step so it isn't spent on every failed save (test_attacks.py's SucceedsInstead).
+#
+# Waiting on something not built:
+# - Uncanny Dodge, Sneak Attack, cover: they depend on what a unit can see or where it stands,
+#   which waits on Rooms.
+# - Shield, Silvery Barbs, Bless: they need spell slots, and Silvery Barbs also needs range.
+# - Bardic Inspiration: it needs a die that one unit gives another to spend later.
+# - Lucky: Joseph is writing that one himself.
+# - Flame tongue and a magic +1: these are data-file values, not rules that listen for events.
