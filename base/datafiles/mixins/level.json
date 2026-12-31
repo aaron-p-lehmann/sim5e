@@ -2,12 +2,18 @@
   "abstract": true,
   "inherits": [
     "base/datafiles/mixins/proficiency_bonus.json",
-    "base/datafiles/mixins/ability_score_improvement.json",
     "base/datafiles/mixins/proficiencies.json"
   ],
   "schema": [
     "base/datafiles/schemas/level.json"
   ],
   "choices": {},
-  "abilities_by_level": {}
+  "abilities_by_level": {},
+  "ability_score_improvement_levels": [
+    4,
+    8,
+    12,
+    16,
+    19
+  ]
 }
