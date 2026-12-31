@@ -35,7 +35,7 @@
   ],
   "unarmed_strike": {
     "inherits": [
-      "base/datafiles/attacks/claw.json"
+      "base/datafiles/natural_attacks/claw.json"
     ],
     "replace": true
   }

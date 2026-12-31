@@ -10,7 +10,7 @@
   "species": [],
   "unarmed_strike": {
     "inherits": [
-      "base/datafiles/attacks/unarmed_strike.json"
+      "base/datafiles/natural_attacks/unarmed_strike.json"
     ]
   },
   "abilities": [],
