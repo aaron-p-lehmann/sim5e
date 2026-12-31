@@ -122,6 +122,11 @@ The first part holds for any language; the Python part adds what's specific to P
   in a shared library, so the shared code works without any of them: users import the shared code,
   never the reverse. A user's own rules are tested in its own tests, and a check that both need
   goes in a test helper that both use.
+- A test checks only what the code promises, not what it happens to do today. Where an order
+  isn't part of the interface, compare the results without their order (as sets, for example), so
+  a change under the hood doesn't break the test: "While it's neat that they hear them in the
+  order they went in, that isn't something guaranteed by our interface. It isn't something we
+  should ever rely on."
 - Keep the test suite small enough to follow: it "shouldn't be so complex that it needs 1000
   tests."
 - Tests must pass, with line coverage of at least 90%, before a pull request can merge, because
