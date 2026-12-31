@@ -20,15 +20,16 @@ BUILT_FROM = f"{PACKAGE}/built_from.txt"
 # The folders whose data files become classes, from the repo's top folder.
 DATA_FOLDERS = ("base/datafiles", "echo/datafiles")
 
-# What the build itself is made of, so a change to it makes the classes out of date too: its
-# code, its copy of the generator's template, and pyproject.toml, which pins the generator's
-# version.
-REPO = pathlib.Path(__file__).resolve().parents[2]
+# What the build itself is made of, by path from the repo's top folder, so a change to it makes
+# the classes out of date too: its code, its copy of the generator's template, pyproject.toml,
+# which pins the generator's version, and the folder of code that merges the data files, whose
+# merged values the classes hold as defaults.
 BUILD_FILES = (
-    REPO / "tools/generated.py",
-    REPO / "tools/templates/dataclass.jinja2",
-    REPO / "pyproject.toml",
+    "tools/generated.py",
+    "tools/templates/dataclass.jinja2",
+    "pyproject.toml",
 )
+BUILD_CODE_FOLDER = "base/lib/datafiles"
 
 
 def file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
@@ -49,26 +50,28 @@ def data_file_names(root: pathlib.Path, folders: tuple[str, ...]) -> list[str]:
     ]
 
 
-def fingerprint(
-    root: pathlib.Path,
-    folders: tuple[str, ...],
-    build_files: tuple[pathlib.Path, ...] = BUILD_FILES,
-) -> str:
+def build_file_names(root: pathlib.Path) -> list[str]:
+    """What the build itself is made of, by path from root: BUILD_FILES, and every Python file
+    in BUILD_CODE_FOLDER, in order."""
+    code = sorted(
+        path.relative_to(root).as_posix() for path in (root / BUILD_CODE_FOLDER).rglob("*.py")
+    )
+    return [*BUILD_FILES, *code]
+
+
+def fingerprint(root: pathlib.Path, folders: tuple[str, ...], build_files: list[str]) -> str:
     """A digest of everything the classes are built from, so a change to any of it makes the
-    classes out of date.
+    classes out of date. Each file's name, from root, and what it holds count.
 
     Arguments:
-        root: the repo's top folder, which the data files' paths are counted from.
-        folders: the folders whose data files and schema files the classes come from; each
-            file's name and what it holds count.
-        build_files: what the build itself is made of; what each holds counts.
+        root: the repo's top folder, which every path is counted from.
+        folders: the folders whose data files and schema files the classes come from.
+        build_files: what the build itself is made of (see build_file_names).
     """
     digest = hashlib.sha256()
-    for name in file_names(root, folders):
+    for name in [*file_names(root, folders), *build_files]:
         digest.update(name.encode())
         digest.update((root / name).read_bytes())
-    for path in build_files:
-        digest.update(path.read_bytes())
     return digest.hexdigest()
 
 
@@ -76,7 +79,7 @@ def is_current(root: pathlib.Path, folders: tuple[str, ...] = DATA_FOLDERS) -> b
     """True if the classes were built from the files in folders as they are now."""
     built_from = root / BUILT_FROM
     return built_from.exists() and built_from.read_text(encoding="utf-8") == fingerprint(
-        root, folders
+        root, folders, build_file_names(root)
     )
 
 

@@ -231,7 +231,7 @@ def test_build_makes_each_files_class_with_its_parents_as_bases(tmp_path: pathli
     """The sorcerer's class inherits Level and SimpleWeapons and gives their fields its own
     defaults; Level, an abstract file's class, has abc.ABC as a base and an abstract __init__."""
     base.test.building.write_files(tmp_path, FILES)
-    tools.generated.build(tmp_path, FOLDERS)
+    tools.test.building.build_in(tmp_path)
     sorcerer = generated_text(tmp_path, "base/datafiles/classes/sorcerer.json")
     assert "class Sorcerer(Level, SimpleWeapons):\n" in sorcerer
     assert "    weapons: Sequence[str] = field(default_factory=lambda: ['club'])\n" in sorcerer
@@ -248,14 +248,14 @@ def test_build_takes_away_classes_from_files_that_are_gone(tmp_path: pathlib.Pat
     base.test.building.write_files(tmp_path, FILES)
     (tmp_path / "generated/base").mkdir(parents=True)
     (tmp_path / "generated/base/old_file.py").write_text("", encoding="utf-8")
-    tools.generated.build(tmp_path, FOLDERS)
+    tools.test.building.build_in(tmp_path)
     assert not (tmp_path / "generated/base/old_file.py").exists()
 
 
 def test_build_leaves_the_classes_current(tmp_path: pathlib.Path) -> None:
     """What the build writes down passes the program's start-up check."""
     base.test.building.write_files(tmp_path, FILES)
-    tools.generated.build(tmp_path, FOLDERS)
+    tools.test.building.build_in(tmp_path)
     assert base.lib.generated.is_current(tmp_path, FOLDERS)
 
 
@@ -272,7 +272,7 @@ def test_main_cleans_or_builds_as_asked(
     """clean leaves no generated folder, build leaves one, and anything else is refused, changing
     nothing."""
     base.test.building.write_files(tmp_path, FILES)
-    tools.generated.build(tmp_path, FOLDERS)
+    tools.test.building.build_in(tmp_path)
     monkeypatch.chdir(tmp_path)
     assert tools.generated.main(arguments) == status
     assert (tmp_path / "generated/__init__.py").exists() is left

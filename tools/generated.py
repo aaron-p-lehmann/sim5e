@@ -270,7 +270,10 @@ def build(
         )
     (output / "__init__.py").touch()
     (root / base.lib.generated.BUILT_FROM).write_text(
-        base.lib.generated.fingerprint(root, folders), encoding="utf-8"
+        base.lib.generated.fingerprint(
+            root, folders, base.lib.generated.build_file_names(root)
+        ),
+        encoding="utf-8",
     )
 
 

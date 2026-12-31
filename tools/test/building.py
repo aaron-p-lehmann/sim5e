@@ -6,9 +6,13 @@ import sys
 
 import pytest
 
+import base.lib.generated
 import tools.generated
 
 FOLDERS = ("base/datafiles",)
+
+# The repo this test code is in, whose build files a test's own folder borrows.
+REPO = pathlib.Path(__file__).resolve().parents[2]
 
 # A level mixin, which inherits a proficiencies mixin and names a level schema, a simple-weapons
 # mixin that also inherits proficiencies, and a sorcerer that inherits both.
@@ -57,6 +61,20 @@ FILES: dict[str, dict[str, object]] = {
 }
 
 
+def build_in(folder: pathlib.Path) -> None:
+    """Build the classes for the data files in folder, once it has copies of the repo's build
+    files, since the build fingerprints those from the folder it builds in."""
+    copies = {
+        name: (REPO / name).read_text(encoding="utf-8")
+        for name in base.lib.generated.build_file_names(REPO)
+    }
+    for name, text in copies.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    tools.generated.build(folder, FOLDERS)
+
+
 def use_classes_built_in(folder: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Build the classes for the data files in folder, and have `generated` imported from there
     for the rest of the test, rather than the repo's own.
@@ -65,7 +83,7 @@ def use_classes_built_in(folder: pathlib.Path, monkeypatch: pytest.MonkeyPatch) 
         folder: the test's own folder, holding its data files.
         monkeypatch: the test's, which puts sys.path and sys.modules back afterwards.
     """
-    tools.generated.build(folder, FOLDERS)
+    build_in(folder)
     monkeypatch.syspath_prepend(str(folder))
     for module in [name for name in sys.modules if name.split(".")[0] == "generated"]:
         monkeypatch.delitem(sys.modules, module)
