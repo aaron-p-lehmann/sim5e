@@ -1,0 +1,11 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/species.json",
+    "base/datafiles/mixins/creature_types/beast.json",
+    "base/datafiles/mixins/sizes/medium.json"
+  ],
+  "speeds": {
+    "walking": 50,
+    "climbing": 40
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "inherits": [
+    "base/datafiles/mixins/melee_attack.json"
+  ],
+  "name": "claw",
+  "attack_ability_score": "strength",
+  "damage": [
+    {
+      "dice": "1d4",
+      "bonus": 0,
+      "damage_type": "slashing"
+    }
+  ]
+}

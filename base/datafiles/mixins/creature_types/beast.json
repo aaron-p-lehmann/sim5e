@@ -1,0 +1,7 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/creature_type.json"
+  ],
+  "creature_type": "beast"
+}

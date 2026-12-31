@@ -8,6 +8,11 @@
     "base/datafiles/schemas/creature.json"
   ],
   "species": [],
+  "unarmed_strike": {
+    "inherits": [
+      "base/datafiles/attacks/unarmed_strike.json"
+    ]
+  },
   "abilities": [],
   "makes_death_saves": false
 }

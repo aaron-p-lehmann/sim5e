@@ -7,6 +7,7 @@
     "species",
     "ability_scores",
     "armor_class",
+    "unarmed_strike",
     "abilities",
     "makes_death_saves"
   ],
@@ -68,6 +69,10 @@
     },
     "armor_class": {
       "type": "integer"
+    },
+    "unarmed_strike": {
+      "$ref": "base/datafiles/mixins/melee_attack.json",
+      "description": "The attack the creature makes with its body. Every creature has the book's (PHB p.195); one with claws or the like replaces it."
     },
     "abilities": {
       "type": "array",
