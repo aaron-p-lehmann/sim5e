@@ -7,6 +7,7 @@
     "hit_die",
     "choices",
     "abilities_by_level",
+    "controller_settings",
     "ability_score_improvement_levels",
     "skill_choices"
   ],
@@ -37,6 +38,44 @@
           "$ref": "base/datafiles/mixins/ability.json"
         }
       }
+    },
+    "controller_settings": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "target_preferences": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "nearest",
+              "lowest_hit_points",
+              "concentrating",
+              "last_attacker"
+            ]
+          },
+          "description": "Who to attack, best first: the first one that picks out a target wins."
+        },
+        "keeps_distance_feet": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How far from its nearest enemy it likes to stay."
+        },
+        "risks_opportunity_attacks": {
+          "type": "boolean"
+        },
+        "retreats_below_hit_points_percent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "It leaves the fight below this share of its hit points; 0 never."
+        },
+        "rations_resources": {
+          "type": "boolean",
+          "description": "Whether it holds back limited uses, like spell slots, for later fights."
+        }
+      },
+      "description": "The controller settings this class changes, laid over the character's controller in level order by the code, so any of them can be left out.",
+      "additionalProperties": false
     },
     "ability_score_improvement_levels": {
       "type": "array",

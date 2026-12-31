@@ -9,6 +9,9 @@
   ],
   "class_name": "barbarian",
   "hit_die": 12,
+  "controller_settings": {
+    "risks_opportunity_attacks": true
+  },
   "saving_throw_proficiencies": [
     "strength",
     "constitution"

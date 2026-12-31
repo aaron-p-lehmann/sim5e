@@ -29,5 +29,11 @@
     "19": 6,
     "20": 6
   },
-  "makes_death_saves": true
+  "makes_death_saves": true,
+  "controller": {
+    "inherits": [
+      "base/datafiles/controllers/character_controller.json"
+    ],
+    "replace": true
+  }
 }
