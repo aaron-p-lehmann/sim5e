@@ -128,7 +128,10 @@ the Room's own search.
   (echo/docs/design/house_rules.md): each speed counts only its own feet, so a unit walks where
   it can and saves a slow flying speed for where it must fly, and the path search tells paths
   apart by the feet each speed has left. A step that starts with nothing under the unit flies; a
-  climb flies first. Movement moves onto resource events when actions do.
+  climb flies first. Otherwise a unit moves by the speeds it would rather use, first choice
+  first, a controller setting, `speed_preferences`: base's creature controller walks first, a
+  bird's file would put flying first and a flying fish's swimming. Movement moves onto resource
+  events when actions do.
 - **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
   knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, and is
   the falling damage's cause, so feather fall or Slow Fall change that damage. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,

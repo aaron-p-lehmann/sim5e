@@ -133,6 +133,15 @@ def cubes_in(
     }
 
 
+def by_preference(
+    steps: list[tuple[int, str]], preferences: collections.abc.Sequence[str]
+) -> list[tuple[int, str]]:
+    """steps, each a cost and a speed, in the order of preferences, first choice first; a speed
+    preferences leaves out goes after those it names, keeping its place among its like."""
+    rank = {speed: place for place, speed in enumerate(preferences)}
+    return sorted(steps, key=lambda step: rank.get(step[1], len(rank)))
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class RoomLayout:
     """What a room's data file gives: its size and what's in it, fixed for the fight. Every cube
@@ -431,13 +440,14 @@ class Room(base.lib.events.Subscriber):
         chosen by the room's rules from the speeds that allow it; None if none does.
 
         A step that starts with nothing under the unit, as far as it knows, can only fly, at 5
-        feet. One that starts on the ground can walk, then fly. Walking costs 5 feet, 5 more into
-        difficult terrain; a step up one cube is stairs or a slope, at no extra cost. A step up
-        two or more is a climb past the solid cubes in front, which must all be climbable: by
-        flying first, then by the climbing speed, at 5 feet, then by walking, at 5 more for each
-        cube climbed (PHB p.182). A climb needs no look at what's under the unit, since it's
-        climbing what's in front of it; nor does a step that can fly when speeds share feet,
-        since flying is then the cheapest.
+        feet. One that starts on the ground can walk or fly, in the order of the unit's
+        controller's speed_preferences. Walking costs 5 feet, 5 more into difficult terrain; a
+        step up one cube is stairs or a slope, at no extra cost. A step up two or more is a climb
+        past the solid cubes in front, which must all be climbable even for a unit with a
+        climbing speed: by flying first, then by the climbing speed, at 5 feet, or by walking, at
+        5 more for each cube climbed (PHB p.182), in the order of the unit's preferences. A climb
+        needs no look at what's under the unit, since it's climbing what's in front of it; nor
+        does a step that can fly when the unit would rather fly than walk.
 
         Arguments:
             unit: who steps.
@@ -457,19 +467,27 @@ class Room(base.lib.events.Subscriber):
             for cube in end_box
             for height in range(start[0][2], end[0][2])
         } & self.layout.solid
-        speeds = unit.stats.room.speeds
+        preferences = unit.controller.settings.speed_preferences
         flying = (FEET_PER_CUBE, "flying")
-        is_flying_enough = self.rules.speeds_share_feet and self.rules.allows(
-            speeds, moved, "flying", FEET_PER_CUBE
+        on_ground = by_preference([(walking, "walking"), flying], preferences)
+        is_flying_enough = on_ground[0] == flying and self.rules.allows(
+            unit.stats.room.speeds, moved, "flying", FEET_PER_CUBE
         )
         choices = [flying]
         if rise > 1 and climbed <= self.layout.climbable:
-            choices = [flying, (FEET_PER_CUBE, "climbing"), (walking, "walking")]
+            choices = [
+                flying,
+                *by_preference([(FEET_PER_CUBE, "climbing"), (walking, "walking")], preferences),
+            ]
         elif rise <= 1 and not is_flying_enough:
             if self.floor_under(unit, *start, True) == start[0][2]:
-                choices = [(walking, "walking"), flying]
+                choices = on_ground
         return self.rules.choose(
-            [step for step in choices if self.rules.allows(speeds, moved, step[1], step[0])]
+            [
+                step
+                for step in choices
+                if self.rules.allows(unit.stats.room.speeds, moved, step[1], step[0])
+            ]
         )
 
     def is_leaving_reach(

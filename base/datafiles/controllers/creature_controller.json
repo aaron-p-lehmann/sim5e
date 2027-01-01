@@ -8,5 +8,12 @@
   "keeps_distance_feet": 0,
   "risks_opportunity_attacks": false,
   "retreats_below_hit_points_percent": 0,
-  "rations_resources": false
+  "rations_resources": false,
+  "speed_preferences": [
+    "walking",
+    "climbing",
+    "swimming",
+    "flying",
+    "burrowing"
+  ]
 }

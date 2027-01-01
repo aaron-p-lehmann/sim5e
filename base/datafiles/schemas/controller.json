@@ -7,7 +7,8 @@
     "keeps_distance_feet",
     "risks_opportunity_attacks",
     "retreats_below_hit_points_percent",
-    "rations_resources"
+    "rations_resources",
+    "speed_preferences"
   ],
   "properties": {
     "target_preferences": {
@@ -39,6 +40,19 @@
     "rations_resources": {
       "type": "boolean",
       "description": "Whether it holds back limited uses, like spell slots, for later fights."
+    },
+    "speed_preferences": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "walking",
+          "flying",
+          "swimming",
+          "climbing",
+          "burrowing"
+        ]
+      },
+      "description": "The speeds it would rather move by, first choice first, among those the room allows for a step (base/docs/design/rooms_motion_and_controllers.md, section 5)."
     }
   }
 }

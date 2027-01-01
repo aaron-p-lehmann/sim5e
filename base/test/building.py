@@ -135,6 +135,8 @@ def new_core(
 
 # A target preference a controller's data file can name
 type Preference = typing.Literal["nearest", "lowest_hit_points", "concentrating", "last_attacker"]
+# A speed, as the data files name it
+type Speed = typing.Literal["walking", "flying", "swimming", "climbing", "burrowing"]
 
 # A Medium creature's box by the book: one cube
 MEDIUM = base.lib.room.Body(1, 1, 1)
@@ -143,17 +145,22 @@ MEDIUM = base.lib.room.Body(1, 1, 1)
 def new_controller(
     target_preferences: tuple[Preference, ...] = ("nearest",),
     risks_opportunity_attacks: bool = False,
+    speed_preferences: tuple[Speed, ...] | None = None,
 ) -> base.lib.controller.Controller:
     """A controller with the creature controller's settings, changed where a test says.
 
     Arguments:
         target_preferences: who it prefers to attack, in order.
         risks_opportunity_attacks: whether its paths may leave an enemy's reach.
+        speed_preferences: the speeds it would rather move by, in order, if not the creature
+            controller's.
     """
     settings = generated.base.datafiles.controllers.CreatureController(
         target_preferences=target_preferences,
         risks_opportunity_attacks=risks_opportunity_attacks,
     )
+    if speed_preferences is not None:
+        settings = dataclasses.replace(settings, speed_preferences=speed_preferences)
     return base.lib.controller.Controller(settings)
 
 

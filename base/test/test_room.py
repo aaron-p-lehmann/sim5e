@@ -111,6 +111,21 @@ class RoomFileValues:
     hidden: tuple[BoxEntry, ...]
 
 
+@pytest.mark.parametrize(
+    ("preferences", "expected"),
+    [
+        (("flying", "walking"), [(5, "flying"), (10, "walking")]),
+        (("walking",), [(10, "walking"), (5, "flying"), (5, "climbing")]),
+    ],
+)
+def test_by_preference_orders_steps_by_speed_first_choice_first(
+    preferences: tuple[str, ...], expected: list[tuple[int, str]]
+) -> None:
+    """Speeds the preferences leave out come last, in the order they came."""
+    steps = [(10, "walking"), (5, "flying"), (5, "climbing")]
+    assert base.lib.room.by_preference(steps, preferences)[: len(expected)] == expected
+
+
 def test_cubes_in_lists_every_cube_of_a_box() -> None:
     assert base.lib.room.cubes_in((1, 2, 0), (2, 1, 2)) == {
         (1, 2, 0),
@@ -375,7 +390,8 @@ def test_step_off_a_ledge_walks_since_it_starts_on_the_ground() -> None:
 @pytest.mark.parametrize(
     ("speeds", "start", "moved", "expected"),
     [
-        ({"walking": 10, "flying": 60}, (1, 1, 0), 5, (5, "flying")),
+        ({"walking": 10, "flying": 60}, (1, 1, 0), 5, (5, "walking")),
+        ({"walking": 10, "flying": 60}, (1, 1, 0), 10, (5, "flying")),
         ({"walking": 10}, (1, 1, 0), 10, None),
         ({"walking": 30, "flying": 10}, (1, 1, 1), 5, (5, "flying")),
         ({"walking": 30, "flying": 10}, (1, 1, 1), 10, None),
@@ -387,8 +403,8 @@ def test_step_by_the_books_rule_counts_every_foot_against_each_speed(
     moved: int,
     expected: tuple[int, str] | None,
 ) -> None:
-    """A step along the ground flies if it can, as the cheapest; a step in the air can only fly;
-    and once the feet moved use up a speed, there's no step by it."""
+    """A step along the ground walks while walking allows, then flies; a step in the air can
+    only fly; and once the feet moved use up a speed, there's no step by it."""
     room = base.test.building.new_room(base.test.building.new_core())
     unit = place(room, "unit", start, speeds=speeds)
     end = (start[0] + 1, start[1], start[2])
@@ -419,6 +435,48 @@ def test_step_with_speeds_not_sharing_feet_walks_first_and_saves_flying(
     moved = base.lib.movement.Moved(sum(by_speed.values()), frozendict(by_speed))
     end = (start[0] + 1, start[1], start[2])
     assert room.step(unit, (start, ALONG), (end, ALONG), moved) == expected
+
+
+@pytest.mark.parametrize(
+    ("speed_preferences", "share_feet", "end", "flown", "expected"),
+    [
+        (("walking", "flying"), False, (2, 1, 0), 0, (5, "walking")),
+        (("flying", "walking"), False, (2, 1, 0), 0, (5, "flying")),
+        (("walking", "flying"), True, (2, 1, 0), 0, (5, "walking")),
+        (("walking", "flying"), True, (2, 0, 0), 0, (5, "flying")),
+        (("walking", "climbing"), False, (1, 2, 2), 10, (15, "walking")),
+        (("climbing", "walking"), False, (1, 2, 2), 10, (5, "climbing")),
+        (("walking", "climbing"), True, (1, 2, 2), 10, (5, "climbing")),
+    ],
+)
+def test_step_follows_the_units_speed_preferences(
+    speed_preferences: tuple[base.test.building.Speed, ...],
+    share_feet: bool,
+    end: base.lib.room.Cube,
+    flown: int,
+    expected: tuple[int, str],
+) -> None:
+    """A unit with every speed, stepping from (1, 1, 0): with separate feet it takes its first
+    choice; by the book's rule it takes the cheapest, its first choice on a tie, so it flies over
+    the difficult terrain at (2, 0, 0) and climbs the climbable block at (1, 2) by its climbing
+    speed. A climb tries flying first, so for those the unit has already flown its 10 feet."""
+    core = base.test.building.new_core()
+    room = base.test.building.new_room(
+        core,
+        climbable=frozenset({(1, 2, 0), (1, 2, 1)}),
+        difficult_terrain=frozenset({(2, 0, 0)}),
+        rules=base.lib.movement.MovementRules(share_feet),
+    )
+    unit = base.test.building.new_unit(
+        core,
+        "unit",
+        (),
+        speeds={"walking": 30, "climbing": 30, "flying": 10},
+        controller=base.test.building.new_controller(speed_preferences=speed_preferences),
+    )
+    room.place(unit, (1, 1, 0), ALONG)
+    moved = base.lib.movement.Moved(flown, frozendict({"flying": flown}))
+    assert room.step(unit, ((1, 1, 0), ALONG), (end, ALONG), moved) == expected
 
 
 def pit_room(

@@ -70,10 +70,11 @@ class MovementRules:
         return used + cost <= speeds.get(speed, 0) and moved.total + cost <= fastest
 
     def choose(self, allowed: list[tuple[int, str]]) -> tuple[int, str] | None:
-        """Which of the allowed steps, each its cost and speed in the Room's order of preference,
+        """Which of the allowed steps, each its cost and speed in the unit's order of preference,
         the unit takes; None if there are none. When speeds share feet, only the total matters,
-        so the cheapest, the first of the cheapest on a tie. Otherwise the first, so a unit walks
-        where it can and saves a slow flying speed for where it must fly."""
+        so the cheapest, the first of the cheapest on a tie. Otherwise the first, so a unit that
+        would rather walk walks where it can and saves a slow flying speed for where it must
+        fly."""
         result: tuple[int, str] | None = None
         if allowed and self.speeds_share_feet:
             result = min(allowed, key=lambda step: step[0])
