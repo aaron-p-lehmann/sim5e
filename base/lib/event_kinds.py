@@ -26,6 +26,7 @@ import base.lib.events
 # unit.py imports this module to make its events, so importing unit here at run time would be a
 # cycle. The events only name units in type hints, so mypy alone needs the import.
 if typing.TYPE_CHECKING:
+    import base.lib.room
     import base.lib.unit
 
 
@@ -34,6 +35,76 @@ class TurnStart(base.lib.events.Event):
     """A unit's turn starts. Published by the fight, on the unit's board."""
 
     unit: base.lib.unit.Unit
+
+
+@dataclasses.dataclass(frozen=True)
+class LeavingCube(base.lib.events.Event):
+    """A unit is about to step from one cube to the next, and is still in the first. Published by
+    the mover, on the room's board. Rules that act before the mover leaves listen here: an
+    opportunity attack, "right before the creature leaves your reach".
+
+    Fields:
+        mover: who steps.
+        start: the corner of its box now.
+        end: the corner of its box after the step.
+        willing: whether it chose to move. Forced movement doesn't provoke opportunity attacks.
+    """
+
+    mover: base.lib.unit.Unit
+    start: base.lib.room.Cube
+    end: base.lib.room.Cube
+    willing: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class EnteringCube(base.lib.events.Event):
+    """A unit has stepped from one cube to the next, and is in it now. Published by the mover, on
+    the room's board. Rules about where the mover now is listen here: a hidden trap, an area's
+    edge.
+
+    Fields:
+        mover: who stepped.
+        start: the corner of its box before the step.
+        end: the corner of its box now.
+        willing: whether it chose to move.
+    """
+
+    mover: base.lib.unit.Unit
+    start: base.lib.room.Cube
+    end: base.lib.room.Cube
+    willing: bool
+
+
+@dataclasses.dataclass(frozen=True)
+class Move(base.lib.events.Event):
+    """A unit's move has ended. Published by the mover, or by the Room when it drops a unit that
+    falls, on the room's board. The Room works out the mover's threatened cubes again here, and
+    rules about where a move ended listen here.
+
+    Fields:
+        mover: who moved.
+        walked: the corners of its box it stepped to, in order, ending where it landed if it
+            fell.
+        willing: whether it chose to move.
+    """
+
+    mover: base.lib.unit.Unit
+    walked: tuple[base.lib.room.Cube, ...]
+    willing: bool
+
+
+@dataclasses.dataclass(slots=True)
+class Fall(base.lib.events.Event):
+    """A unit with nothing under it falls. Published by the Room, on its board, before the unit
+    lands and takes its falling damage, so a rule can lower the height it counts (Slow Fall).
+
+    Fields:
+        unit: who falls.
+        feet: how far it falls, which the damage is worked out from.
+    """
+
+    unit: base.lib.unit.Unit
+    feet: int
 
 
 @dataclasses.dataclass(slots=True)

@@ -28,7 +28,8 @@ def new_fight(
     attacker.add_subscription(echo.lib.attacks.ConfirmsCriticalHits(attacker))
     attacker.add_subscription(echo.lib.attacks.ConfirmsFumbles(attacker))
     target = base.test.building.new_unit(core, "target", ())
-    return base.lib.fight.Fight(core, ECHO_HOUSE_RULES, [attacker, target]), log
+    room = base.test.building.new_room(core)
+    return base.lib.fight.Fight(core, ECHO_HOUSE_RULES, [attacker, target], room), log
 
 
 def test_the_defender_wins_a_tie() -> None:

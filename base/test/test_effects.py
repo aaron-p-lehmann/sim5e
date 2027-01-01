@@ -11,6 +11,7 @@ import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.fight
+import base.lib.room
 import base.lib.unit
 import base.test.building
 import base.test.stand_ins
@@ -180,7 +181,9 @@ def test_damage_over_20_makes_the_concentration_saving_throw_harder(
     core = base.test.building.new_core()
     attacker = base.test.building.new_unit(core, "attacker", (12, 4))
     target = base.test.building.new_unit(core, "target", target_rolls, 40)
-    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
+    fight = base.lib.fight.Fight(
+        core, base.test.building.BOOK_RULES, [attacker, target], base.test.building.new_room(core)
+    )
     concentration = base.test.stand_ins.HoldsConcentration(target)
     target.add_subscription(concentration)
     attacker.attack(fight, target, HEAVY_CLUB)
@@ -189,12 +192,15 @@ def test_damage_over_20_makes_the_concentration_saving_throw_harder(
 
 
 def test_damage_reduced_to_nothing_calls_for_no_concentration_saving_throw() -> None:
+    """Damage worked out to 0 makes no concentration saving throw."""
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
     attacker = base.test.building.new_unit(core, "attacker", (12, 6))
     immune = base.lib.damage.Defenses(frozenset(), frozenset(), frozenset({"slashing"}))
     target = base.test.building.new_unit(core, "target", (), defenses=immune)
-    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
+    fight = base.lib.fight.Fight(
+        core, base.test.building.BOOK_RULES, [attacker, target], base.test.building.new_room(core)
+    )
     target.add_subscription(base.test.stand_ins.HoldsConcentration(target))
     attacker.attack(fight, target, base.test.building.LONGSWORD)
     assert log.kind_names()[-1] == "Damage"
@@ -220,3 +226,80 @@ def test_starting_another_concentration_spell_ends_the_first_on_every_board() ->
         for listening in unit.board.listenings
         if listening.subscription is first
     ]
+
+
+def test_has_reaction_means_a_reaction_not_yet_used() -> None:
+    """A unit with no Reaction has none; one with an unused option has one; once the option uses
+    it, it has none until its turn starts."""
+    fight, _ = base.test.building.new_fight(())
+    target = fight.initiative[1]
+    assert not base.lib.effects.has_reaction(target)
+    reaction = base.lib.effects.Reaction(target, [base.test.stand_ins.RaisesArmorClassAsReaction()])
+    target.add_subscription(reaction)
+    assert base.lib.effects.has_reaction(target)
+    reaction.spend_if(True)
+    assert not base.lib.effects.has_reaction(target)
+
+
+def new_watched_move() -> tuple[
+    base.lib.fight.Fight, base.lib.unit.Unit, base.lib.unit.Unit, base.test.building.TestRecorder
+]:
+    """A fight in a room: a fighter at (1, 0) and a goblin at (0, 0) with an opportunity attack
+    and dice for one hit (a 15 and a 6 for damage), the fighter with 30 feet to move."""
+    log = base.test.building.TestRecorder()
+    core = base.test.building.new_core(log)
+    room = base.test.building.new_room(core)
+    fighter = base.test.building.new_unit(core, "fighter", ())
+    goblin = base.test.building.new_unit(core, "goblin", (15, 6), side="monsters")
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [fighter, goblin], room)
+    room.place(fighter, (1, 0, 0), base.lib.room.Facing.ALONG)
+    room.place(goblin, (0, 0, 0), base.lib.room.Facing.ALONG)
+    option = base.lib.effects.OpportunityAttack(fight, room)
+    goblin.add_subscription(base.lib.effects.Reaction(goblin, [option]))
+    fighter.movement_left = 30
+    return fight, fighter, goblin, log
+
+
+def test_opportunity_attack_hits_a_mover_leaving_reach_and_spends_the_reaction() -> None:
+    """The fighter steps from (1, 0) to (2, 0), out of the goblin's reach: the goblin attacks
+    while the fighter is still at (1, 0), and has no reaction left."""
+    fight, fighter, goblin, log = new_watched_move()
+    fighter.move(fight.room, [(2, 0, 0)], True)
+    names = log.kind_names()
+    assert names.index("LeavingCube") < names.index("AttackModifiers") < names.index(
+        "EnteringCube"
+    )
+    assert fighter.hit_points.current == 11
+    assert not base.lib.effects.has_reaction(goblin)
+
+
+@pytest.mark.parametrize(
+    ("end", "willing"),
+    [((1, 1, 0), True), ((2, 0, 0), False)],
+)
+def test_opportunity_attack_not_drawn_staying_in_reach_or_moved_unwillingly(
+    end: base.lib.room.Cube, willing: bool
+) -> None:
+    """A step that stays in the goblin's reach, or a move the fighter didn't choose, draws
+    nothing."""
+    fight, fighter, goblin, log = new_watched_move()
+    fighter.move(fight.room, [end], willing)
+    assert "AttackModifiers" not in log.kind_names()
+    assert base.lib.effects.has_reaction(goblin)
+
+
+def test_opportunity_attack_not_drawn_by_an_ally() -> None:
+    fight, fighter, goblin, log = new_watched_move()
+    ally = base.test.building.new_unit(fight.core, "ally", (), side="monsters")
+    fight.room.place(ally, (1, 1, 0), base.lib.room.Facing.ALONG)
+    ally.movement_left = 30
+    ally.move(fight.room, [(2, 2, 0)], True)
+    assert "AttackModifiers" not in log.kind_names()
+    assert fighter.has_hit_points() and base.lib.effects.has_reaction(goblin)
+
+
+def test_opportunity_attack_not_made_by_a_unit_without_hit_points() -> None:
+    fight, fighter, goblin, log = new_watched_move()
+    goblin.hit_points.lose(20)
+    fighter.move(fight.room, [(2, 0, 0)], True)
+    assert "AttackModifiers" not in log.kind_names()

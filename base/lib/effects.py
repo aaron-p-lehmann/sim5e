@@ -1,7 +1,8 @@
-"""Effects every unit can have: its reaction, with the options it could use it on, and
-concentration, which each concentration spell builds on. Each effect is a Subscription subclass
-with a method for each event it listens for (base/docs/design/events.md, section 2, "Effects").
-The options and the spells themselves come later, from data files and the rules they name."""
+"""Effects every unit can have: its reaction, with the options it could use it on (the
+opportunity attack among them), and concentration, which each concentration spell builds on.
+Each effect is a Subscription subclass with a method for each event it listens for
+(base/docs/design/events.md, section 2, "Effects"). The other options and the spells themselves
+come later, from data files and the rules they name."""
 
 import abc
 import dataclasses
@@ -10,6 +11,13 @@ import typing
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.unit
+
+# fight.py and room.py import this module (a fight's units have reactions, and the room asks who
+# still has one), so importing them here at run time would be a cycle. An opportunity attack only
+# names them in type hints and calls their methods, so mypy alone needs the imports.
+if typing.TYPE_CHECKING:
+    import base.lib.fight
+    import base.lib.room
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -59,17 +67,20 @@ class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
 
     def offer[Kind: base.lib.events.Event](
         self,
+        board: base.lib.events.Board,
         kind: type[Kind],
         use: typing.Callable[[base.lib.unit.Unit, Kind], bool],
     ) -> None:
-        """Listen on the owner's board for kind, and spend the reaction if use says it used it.
+        """Listen on board for kind, and spend the reaction if use says it used it.
 
         Arguments:
+            board: where what could provoke the option is published: the owner's own board for
+                an attack on it (Shield), the room's for a unit moving (an opportunity attack).
             kind: what could provoke the option, such as an attack's adjudication for Shield.
             use: the option's method for it. It gets the owner and the event, acts if it chooses
                 to, and returns whether it used the reaction.
         """
-        self.listen(self.owner.board, kind, lambda event: self.spend_if(use(self.owner, event)))
+        self.listen(board, kind, lambda event: self.spend_if(use(self.owner, event)))
 
     def spend_if(self, used: bool) -> bool:
         """Stop every option's listening if the reaction was used. Returns whether the listening
@@ -87,6 +98,49 @@ class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
         if not self.is_ready():
             self.get_ready()
         return True
+
+
+def has_reaction(unit: base.lib.unit.Unit) -> bool:
+    """True if unit has a reaction it hasn't used since its turn last started."""
+    return any(
+        isinstance(subscription, Reaction) and subscription.is_ready()
+        for subscription in unit.subscriptions
+    )
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class OpportunityAttack(ReactionOption):
+    """The book's opportunity attack, which every unit has: when an enemy who chose to move
+    leaves a cube its owner threatens for one it doesn't, its owner attacks it once with its melee
+    attack, while the enemy is still in reach, spending its reaction. In code until abilities come
+    from data files.
+
+    Fields:
+        fight: where the attack happens, whose rules settle it.
+        room: where the units move, whose board carries each step and whose map says which cubes
+            the owner threatens.
+    """
+
+    fight: base.lib.fight.Fight
+    room: base.lib.room.Room
+
+    def offer(self, reaction: Reaction) -> None:
+        reaction.offer(self.room.board, base.lib.event_kinds.LeavingCube, self.leaving_cube)
+
+    def leaving_cube(
+        self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.LeavingCube
+    ) -> bool:
+        """Attack the mover if this step draws an opportunity attack from owner. Returns whether
+        it did, which spends the reaction."""
+        provoked = (
+            event.willing
+            and owner.is_enemy_of(event.mover)
+            and owner.has_hit_points()
+            and self.room.is_leaving_reach(event.mover, owner, event.end)
+        )
+        if provoked:
+            owner.attack(self.fight, event.mover, owner.stats.melee_attack)
+        return provoked
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)

@@ -506,7 +506,9 @@ def sneak_attack_with_flame_tongue_rapier(
     core = base.test.building.new_core(log)
     rogue = base.test.building.new_unit(core, "rogue", (12, 5, 4, 3, 6, 2, 1))
     target = base.test.building.new_unit(core, "target", (), 40, target_defenses)
-    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [rogue, target])
+    fight = base.lib.fight.Fight(
+        core, base.test.building.BOOK_RULES, [rogue, target], base.test.building.new_room(core)
+    )
     rogue.add_subscription(AddsSneakAttack(rogue, target))
     if halved:
         target.add_subscription(HalvesTheWholeHit(target))
