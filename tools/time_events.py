@@ -1,17 +1,15 @@
 """How fast the event core runs (base/docs/design/events.md, section 5, "A speed check early"):
-attacks, and movement one square at a time. Each is timed many times with random dice, and the
-rate printed.
+attacks, and movement one cube at a time. Each is timed many times with random dice, and the rate
+printed.
 
 Until data files give units real abilities, the attacks borrow the tests' attack rules, longsword
-and stand-ins (base/test/building.py, base/test/stand_ins.py). There's no movement code yet, so
-the movement here is stand-in events, defined below, published the way events.md plans: a
-move_attempt and a move for the whole movement, and a step_attempt and a step for each square,
-heard by the kinds of rule that will listen for them.
+and stand-ins (base/test/building.py, base/test/stand_ins.py). The movement is the real thing: a
+unit walking through a room past enemies whose opportunity attacks watch every step, with
+difficult terrain on every other square.
 
     python3 -m tools.time_events [COUNT]    COUNT attacks and COUNT moves, 10000 if not given
 """
 
-import dataclasses
 import random
 import sys
 import time
@@ -22,123 +20,34 @@ import base.lib.dice
 import base.lib.effects
 import base.lib.events
 import base.lib.fight
+import base.lib.room
 import base.lib.unit
 import base.test.building
 import base.test.stand_ins
 
-# How many squares each timed move covers: 30 feet, a common speed
+# How many cubes each timed move covers: 30 feet, a common speed
 SQUARES_PER_MOVE = 6
-# How many other units in the fight watch each step, as each would for an opportunity attack
+# How many enemies in the fight watch each step for an opportunity attack, standing out of reach
 WATCHERS = 7
-# How many areas watch each step for their edge, as Spirit Guardians or Moonbeam would
-AREAS = 2
-
-type Square = tuple[int, int]
 
 
-@dataclasses.dataclass(frozen=True)
-class MoveAttempt(base.lib.events.Event):
-    """A stand-in for move_attempt: a whole movement is about to start."""
-
-    mover: base.lib.events.Subscriber
-    path: tuple[Square, ...]
-
-
-@dataclasses.dataclass(frozen=True)
-class Move(base.lib.events.Event):
-    """A stand-in for move: a whole movement happens."""
-
-    mover: base.lib.events.Subscriber
-    path: tuple[Square, ...]
-
-
-@dataclasses.dataclass(frozen=True)
-class StepAttempt(base.lib.events.Event):
-    """A stand-in for step_attempt: the mover is about to leave one square for the next."""
-
-    mover: base.lib.events.Subscriber
-    from_square: Square
-    to_square: Square
-    costs: list[int]
-
-
-@dataclasses.dataclass(frozen=True)
-class Step(base.lib.events.Event):
-    """A stand-in for step: the mover has moved one square."""
-
-    mover: base.lib.events.Subscriber
-    from_square: Square
-    to_square: Square
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class WatchesForLeavingReach(base.lib.events.Subscription[base.lib.events.Subscriber]):
-    """Stands in for an opportunity attack: hears every step, and keeps each one that leaves the
-    watcher's reach in provoked, without attacking."""
-
-    board: base.lib.events.Board
-    square: Square
-    provoked: list[Step] = dataclasses.field(default_factory=list, init=False)
-
-    def start(self) -> None:
-        self.listen(self.board, Step, self.step)
-
-    def is_within_reach(self, square: Square) -> bool:
-        """True if square is next to the watcher's square, or on it."""
-        return max(abs(square[0] - self.square[0]), abs(square[1] - self.square[1])) <= 1
-
-    def step(self, event: Step) -> bool:
-        """Keep the step if it leaves the watcher's reach, and go on listening."""
-        if self.is_within_reach(event.from_square) and not self.is_within_reach(event.to_square):
-            self.provoked.append(event)
-        return True
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class WatchesForAnEdge(base.lib.events.Subscription[base.lib.events.Subscriber]):
-    """Stands in for an area: hears every step, and keeps each one that enters the area in
-    entered."""
-
-    board: base.lib.events.Board
-    squares: frozenset[Square]
-    entered: list[Step] = dataclasses.field(default_factory=list, init=False)
-
-    def start(self) -> None:
-        self.listen(self.board, Step, self.step)
-
-    def step(self, event: Step) -> bool:
-        """Keep the step if it enters the area, and go on listening."""
-        if event.to_square in self.squares and event.from_square not in self.squares:
-            self.entered.append(event)
-        return True
-
-
-@dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class ChargesDifficultTerrain(base.lib.events.Subscription[base.lib.events.Subscriber]):
-    """Stands in for difficult terrain: hears every step attempt and adds 5 feet to the cost of
-    one into its squares."""
-
-    board: base.lib.events.Board
-    squares: frozenset[Square]
-
-    def start(self) -> None:
-        self.listen(self.board, StepAttempt, self.step_attempt)
-
-    def step_attempt(self, event: StepAttempt) -> bool:
-        """Add to the step's cost if it goes into difficult terrain, and go on listening."""
-        if event.to_square in self.squares:
-            event.costs.append(5)
-        return True
-
-
-def new_unit(core: base.lib.events.EventCore, name: str, seed: int) -> base.lib.unit.Unit:
-    """A unit with plenty of hit points, so it lasts the whole run."""
+def new_unit(
+    core: base.lib.events.EventCore, name: str, seed: int, side: str
+) -> base.lib.unit.Unit:
+    """A Medium unit on side with plenty of hit points, so it lasts the whole run, and a speed
+    that never runs out."""
     stats = base.lib.unit.UnitStats(
-        name, 10**9, 15, {"constitution": 2}, base.test.building.NO_DEFENSES
+        name,
+        10**9,
+        15,
+        {"constitution": 2},
+        base.test.building.NO_DEFENSES,
+        base.lib.unit.RoomStats(base.test.building.MEDIUM, {"walking": 10**9}, 5, False),
+        base.test.building.LONGSWORD,
     )
-    controller = base.lib.controller.Controller()
+    controller = base.test.building.new_controller()
     dice = base.lib.dice.RandomDice(random.Random(seed))
-    return base.lib.unit.Unit(core, stats, controller, dice)
+    return base.lib.unit.Unit(core, stats, controller, dice, side)
 
 
 def attacks_per_second(count: int) -> float:
@@ -146,9 +55,10 @@ def attacks_per_second(count: int) -> float:
     starting the target's turn after each so it gets its reaction back. Returns attacks per
     second."""
     core = base.test.building.new_core()
-    attacker = new_unit(core, "attacker", 1)
-    target = new_unit(core, "target", 2)
-    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target])
+    attacker = new_unit(core, "attacker", 1, "party")
+    target = new_unit(core, "target", 2, "monsters")
+    room = base.test.building.new_room(core)
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [attacker, target], room)
     options: list[base.lib.effects.ReactionOption] = [
         base.test.stand_ins.RaisesArmorClassAsReaction(),
         base.test.stand_ins.HalvesAttackAsReaction(True),
@@ -163,27 +73,28 @@ def attacks_per_second(count: int) -> float:
 
 
 def squares_per_second(count: int) -> float:
-    """Make count moves of SQUARES_PER_MOVE squares each on a room's board, with WATCHERS
-    watching every step for leaving their reach, AREAS watching for their edges, and difficult
-    terrain on every other square. Returns squares moved per second."""
+    """Make count moves of SQUARES_PER_MOVE cubes each, back and forth along a row of a room,
+    with WATCHERS enemies two rows away, each with an opportunity attack watching every step, and
+    difficult terrain on every other square. Returns cubes moved per second."""
     core = base.test.building.new_core()
-    board = core.new_board("room", "room")
-    owner = base.lib.events.Subscriber()
-    mover = base.lib.events.Subscriber()
-    path = tuple((column, 0) for column in range(SQUARES_PER_MOVE + 1))
-    for place in range(WATCHERS):
-        owner.add_subscription(WatchesForLeavingReach(owner, board, (place, 1)))
-    for place in range(AREAS):
-        owner.add_subscription(WatchesForAnEdge(owner, board, frozenset({(place * 3, 0)})))
-    rough = frozenset(path[::2])
-    owner.add_subscription(ChargesDifficultTerrain(owner, board, rough))
+    row = [(column, 0) for column in range(SQUARES_PER_MOVE + 1)]
+    room = base.test.building.new_room(
+        core, (max(SQUARES_PER_MOVE + 1, WATCHERS), 3, 1), difficult_terrain=frozenset(row[::2])
+    )
+    mover = new_unit(core, "mover", 1, "party")
+    room.place(mover, (0, 0, 0), base.lib.room.Facing.ALONG)
+    watchers = [new_unit(core, f"watcher {place}", 2, "monsters") for place in range(WATCHERS)]
+    fight = base.lib.fight.Fight(core, base.test.building.BOOK_RULES, [mover, *watchers], room)
+    for place, watcher in enumerate(watchers):
+        room.place(watcher, (place, 2, 0), base.lib.room.Facing.ALONG)
+        option = base.lib.effects.OpportunityAttack(fight, room)
+        watcher.add_subscription(base.lib.effects.Reaction(watcher, [option]))
+    forward = [(column, 0, 0) for column in range(1, SQUARES_PER_MOVE + 1)]
+    back = [(column, 0, 0) for column in range(SQUARES_PER_MOVE - 1, -1, -1)]
+    mover.movement_left = 10**9
     started = time.perf_counter()
-    for _ in range(count):
-        board.publish(MoveAttempt(mover, path))
-        board.publish(Move(mover, path))
-        for from_square, to_square in zip(path, path[1:]):
-            board.publish(StepAttempt(mover, from_square, to_square, [5]))
-            board.publish(Step(mover, from_square, to_square))
+    for move in range(count):
+        mover.move(room, back if move % 2 else forward, True)
     return count * SQUARES_PER_MOVE / (time.perf_counter() - started)
 
 
@@ -193,7 +104,7 @@ def main(arguments: list[str]) -> int:
     print(f"{attacks_per_second(count):.0f} attacks per second ({count} attacks)")
     print(
         f"{squares_per_second(count):.0f} squares moved per second ({count} moves of "
-        f"{SQUARES_PER_MOVE} squares, {WATCHERS} watchers, {AREAS} areas)"
+        f"{SQUARES_PER_MOVE} squares, {WATCHERS} watchers)"
     )
     return 0
 
