@@ -96,7 +96,8 @@ A unit moves along a path of cubes. For each cube, on the room's board:
 
 1. The Room checks the next cube can be entered (not a wall, not full) and costs no more than the
    mover's movement left. If not, the move ends here.
-2. `leaving_cube`: the mover, the cube it leaves and the cube it enters. Rules that act before
+2. `leaving_cube`: the mover, the cube it leaves and the cube it enters, on the mover's board and
+   on the boards of the units threatening the cubes it leaves. Rules that act before
    the mover leaves listen here: an opportunity attack, "right before the creature leaves your
    reach", and whatever stops the mover (speed 0).
 3. The mover checks it's still standing and still able to move. If not, the move ends here.
@@ -122,7 +123,7 @@ the Room's own search.
 ## 6. Opportunity attacks
 
 A `ReactionOption` every unit gets, in code until abilities come from data files. It listens on
-the room's board for `leaving_cube` and acts when an enemy who chose to move leaves a cube its
+its owner's board for `leaving_cube`, which only reaches the units threatening the mover, and acts when an enemy who chose to move leaves a cube its
 owner threatens for one it doesn't, if its owner can still react. It attacks with its owner's
 melee attack and spends the reaction, like every reaction option.
 

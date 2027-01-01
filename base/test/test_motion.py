@@ -1,5 +1,5 @@
 """Tests of a unit's move through a room (base/lib/unit.py's move and take_step, speed and
-has_hit_points): what it pays, where it stops, and what it publishes on the room's board."""
+has_hit_points, watchers): what it pays, where it stops, and what it publishes on which boards."""
 
 import pytest
 
@@ -51,11 +51,37 @@ def test_has_hit_points_until_they_run_out() -> None:
 
 
 def test_take_step_publishes_leaving_then_entering_and_pays_the_cost() -> None:
+    """Leaving on the mover's own board, then entering on the room's."""
     room, mover, log = new_mover()
     assert mover.take_step(room, (1, 1, 0), True)
     assert room.placement_of(mover).corner == (1, 1, 0)
     assert mover.movement_left == 25
-    assert log.kind_names(room.board)[-2:] == ["LeavingCube", "EnteringCube"]
+    assert [(entry.board_id, type(entry.event).__name__) for entry in log.publications()] == [
+        (mover.board.board_id, "LeavingCube"),
+        (room.board.board_id, "EnteringCube"),
+    ]
+
+
+def test_take_step_tells_only_the_units_threatening_the_cubes_it_leaves() -> None:
+    """The goblin next to the mover hears it leave; the one across the room doesn't."""
+    room, mover, log = new_mover()
+    near = base.test.building.new_unit(room.board.core, "near", (), side="monsters")
+    far = base.test.building.new_unit(room.board.core, "far", (), side="monsters")
+    room.place(near, (0, 1, 0), ALONG)
+    room.place(far, (9, 9, 0), ALONG)
+    mover.take_step(room, (1, 0, 0), True)
+    assert log.kind_names(near.board) == ["LeavingCube"]
+    assert log.kind_names(far.board) == []
+
+
+def test_watchers_are_the_other_units_threatening_its_cubes_in_placing_order() -> None:
+    """Units in reach, first placed first, and never the unit itself or one out of reach."""
+    room, mover, _ = new_mover()
+    units = {}
+    for name, corner in [("second", (1, 1, 0)), ("far", (5, 5, 0)), ("third", (1, 0, 0))]:
+        units[name] = base.test.building.new_unit(room.board.core, name, (), side="monsters")
+        room.place(units[name], corner, ALONG)
+    assert mover.watchers(room) == [units["second"], units["third"]]
 
 
 def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
@@ -63,7 +89,7 @@ def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
     mover.movement_left = 5
     assert not mover.take_step(room, (1, 0, 0), True)
     assert room.placement_of(mover).corner == (0, 0, 0)
-    assert "LeavingCube" not in log.kind_names(room.board)
+    assert "LeavingCube" not in log.kind_names()
 
 
 def test_take_step_stops_when_it_falls() -> None:
@@ -79,7 +105,7 @@ def test_move_walks_the_path_and_ends_with_move() -> None:
     mover.move(room, [(1, 0, 0), (2, 0, 0), (3, 1, 0)], True)
     assert room.placement_of(mover).corner == (3, 1, 0)
     assert mover.movement_left == 15
-    assert log.kind_names(room.board)[-7:] == [
+    assert log.kind_names()[-7:] == [
         "LeavingCube",
         "EnteringCube",
         "LeavingCube",
@@ -117,7 +143,8 @@ def test_move_stops_when_an_opportunity_attack_drops_the_mover() -> None:
     mover.move(room, [(2, 0, 0), (3, 0, 0)], True)
     assert room.placement_of(mover).corner == (1, 0, 0)
     assert not mover.has_hit_points()
-    assert log.kind_names(room.board)[-2:] == ["LeavingCube", "Move"]
+    assert log.kind_names(room.board)[-1:] == ["Move"]
+    assert "EnteringCube" not in log.kind_names()
 
 
 @pytest.mark.parametrize(

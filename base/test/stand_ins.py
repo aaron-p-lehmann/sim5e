@@ -20,11 +20,7 @@ class RaisesArmorClassAsReaction(base.lib.effects.ReactionOption):
     reaction."""
 
     def offer(self, reaction: base.lib.effects.Reaction) -> None:
-        reaction.offer(
-            reaction.owner.board,
-            base.lib.event_kinds.AttackAdjudication,
-            self.attack_adjudication,
-        )
+        reaction.offer(base.lib.event_kinds.AttackAdjudication, self.attack_adjudication)
 
     def attack_adjudication(
         self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.AttackAdjudication
@@ -53,9 +49,7 @@ class HalvesAttackAsReaction(base.lib.effects.ReactionOption):
     should_use: bool
 
     def offer(self, reaction: base.lib.effects.Reaction) -> None:
-        reaction.offer(
-            reaction.owner.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers
-        )
+        reaction.offer(base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
 
     def damage_modifiers(
         self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.DamageModifiers

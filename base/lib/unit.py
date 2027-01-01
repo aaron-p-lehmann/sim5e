@@ -375,11 +375,23 @@ class Unit(base.lib.events.Subscriber):
                     walked.append(after)
         room.board.publish(base.lib.event_kinds.Move(self, tuple(walked), willing))
 
+    def watchers(self, room: base.lib.room.Room) -> list[Unit]:
+        """The other units threatening any cube this unit's box takes up, in the order they were
+        placed in room: the ones that hear it leave a cube, for their opportunity attacks."""
+        occupies = room.placement_of(self).occupies
+        ids = {watcher for cube in occupies for watcher in room.contents(cube).threatened_by}
+        return [
+            other
+            for other_id, other in room.units.items()
+            if other_id in ids and other is not self
+        ]
+
     def take_step(self, room: base.lib.room.Room, end: base.lib.room.Cube, willing: bool) -> bool:
         """Take one step of a move, in these steps:
 
         1. Check it can enter the next cube and has the movement left to pay for it.
-        2. Publish LeavingCube, while it's still where it was (opportunity attacks).
+        2. Publish LeavingCube, while it's still where it was, on its own board and on the boards
+           of the units threatening the cubes it's leaving, for their opportunity attacks.
         3. Check it still has hit points (an opportunity attack may have dropped it).
         4. Pay the cost, move, and publish EnteringCube (hidden traps, areas).
         5. Fall if nothing is under it.
@@ -397,7 +409,10 @@ class Unit(base.lib.events.Subscriber):
         goes_on = False
         can_enter = room.can_enter(self, room.box_for(self, end, facing), False)
         if can_enter and cost <= self.movement_left:
-            room.board.publish(base.lib.event_kinds.LeavingCube(self, start, end, willing))
+            leaving = base.lib.event_kinds.LeavingCube(self, start, end, willing)
+            self.board.publish(leaving)
+            for watcher in self.watchers(room):
+                watcher.board.publish(leaving)
             if self.has_hit_points():
                 self.movement_left -= cost
                 room.move_unit(self, end, facing)

@@ -67,20 +67,17 @@ class Reaction(base.lib.events.Subscription[base.lib.unit.Unit]):
 
     def offer[Kind: base.lib.events.Event](
         self,
-        board: base.lib.events.Board,
         kind: type[Kind],
         use: typing.Callable[[base.lib.unit.Unit, Kind], bool],
     ) -> None:
-        """Listen on board for kind, and spend the reaction if use says it used it.
+        """Listen on the owner's board for kind, and spend the reaction if use says it used it.
 
         Arguments:
-            board: where what could provoke the option is published: the owner's own board for
-                an attack on it (Shield), the room's for a unit moving (an opportunity attack).
             kind: what could provoke the option, such as an attack's adjudication for Shield.
             use: the option's method for it. It gets the owner and the event, acts if it chooses
                 to, and returns whether it used the reaction.
         """
-        self.listen(board, kind, lambda event: self.spend_if(use(self.owner, event)))
+        self.listen(self.owner.board, kind, lambda event: self.spend_if(use(self.owner, event)))
 
     def spend_if(self, used: bool) -> bool:
         """Stop every option's listening if the reaction was used. Returns whether the listening
@@ -117,15 +114,14 @@ class OpportunityAttack(ReactionOption):
 
     Fields:
         fight: where the attack happens, whose rules settle it.
-        room: where the units move, whose board carries each step and whose map says which cubes
-            the owner threatens.
+        room: where the units move, whose map says which cubes the owner threatens.
     """
 
     fight: base.lib.fight.Fight
     room: base.lib.room.Room
 
     def offer(self, reaction: Reaction) -> None:
-        reaction.offer(self.room.board, base.lib.event_kinds.LeavingCube, self.leaving_cube)
+        reaction.offer(base.lib.event_kinds.LeavingCube, self.leaving_cube)
 
     def leaving_cube(
         self, owner: base.lib.unit.Unit, event: base.lib.event_kinds.LeavingCube

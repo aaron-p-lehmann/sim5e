@@ -40,8 +40,9 @@ class TurnStart(base.lib.events.Event):
 @dataclasses.dataclass(frozen=True)
 class LeavingCube(base.lib.events.Event):
     """A unit is about to step from one cube to the next, and is still in the first. Published by
-    the mover, on the room's board. Rules that act before the mover leaves listen here: an
-    opportunity attack, "right before the creature leaves your reach".
+    the mover, on its own board and on the boards of the units threatening the cubes it's
+    leaving. Rules that act before the mover leaves listen here: an opportunity attack, "right
+    before the creature leaves your reach".
 
     Fields:
         mover: who steps.

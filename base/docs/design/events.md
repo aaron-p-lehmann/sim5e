@@ -114,10 +114,12 @@ configure, to be made exact later:
     attacker's board; a miss on the attacker's board and then the target's.
   - An event about the fight itself, involving more than one unit, goes on **the fight's board**: a
     spell cast, a unit joining, the fight and its rounds starting and ending.
-  - An event about the place goes on **the room's board**: `leaving_cube`, `entering_cube` and `move`,
-    and what the environment does, like the fire spreading or the tree falling. "The room is the
-    place, the fight is the event, the units are the participants." Rules that care where any unit
-    goes (an opportunity attack, Sentinel, Wall of Fire) listen once, on the room's board.
+  - An event about the place goes on **the room's board**: `entering_cube` and `move`, and what
+    the environment does, like the fire spreading or the tree falling. "The room is the place, the
+    fight is the event, the units are the participants." Rules that care where any unit goes (Wall
+    of Fire) listen once, on the room's board. `leaving_cube` goes on the mover's own board and on
+    the boards of the units threatening the cubes it's leaving, the way an attack goes on its
+    target's board, so only those units' opportunity attacks and Sentinel hear it.
   - A unit's own rests go on its own board. Time passing goes on **the clock's board**, which
     lasts from one fight to the next.
 - Anyone may subscribe to another unit's board. Warding Bond makes its caster take damage whenever
