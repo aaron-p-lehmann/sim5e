@@ -282,26 +282,51 @@ def test_floor_under_is_the_highest_floor_under_the_box() -> None:
 @pytest.mark.parametrize(
     ("speeds", "end", "expected"),
     [
-        ({"walking": 30}, (1, 0, 0), 5),
-        ({"walking": 30}, (1, 1, 0), 10),
-        ({"walking": 30}, (0, 1, 1), 5),
-        ({"walking": 30}, (1, 1, 1), 10),
-        ({"walking": 30}, (1, 0, 2), 15),
-        ({"walking": 30}, (1, 1, 2), 20),
-        ({"walking": 30, "climbing": 30}, (1, 0, 2), 5),
-        ({"walking": 30, "flying": 30}, (1, 1, 2), 5),
+        ({"walking": 30}, (2, 1, 0), 5),
+        ({"walking": 30}, (2, 0, 0), 10),
+        ({"walking": 30}, (1, 2, 1), 5),
+        ({"walking": 30}, (2, 2, 1), 10),
+        ({"walking": 30}, (0, 1, 2), 15),
+        ({"walking": 30}, (0, 0, 2), 20),
+        ({"walking": 30, "climbing": 30}, (0, 1, 2), 5),
+        ({"walking": 30, "flying": 30}, (0, 1, 2), 5),
+        ({"walking": 30, "flying": 30}, (2, 0, 0), 5),
     ],
 )
-def test_step_cost_adds_difficult_terrain_and_climbing_for_walkers(
+def test_step_cost_on_the_ground_adds_difficult_terrain_and_climbing(
     speeds: dict[str, int], end: base.lib.room.Cube, expected: int
 ) -> None:
-    """(1, 1) is difficult terrain; a step up one cube (stairs) costs nothing more, and a climb of
-    two or more costs 5 more a cube without a climbing speed."""
+    """From (1, 1): (2, 0) and (2, 2) are difficult terrain, (1, 2) and (2, 2) a cube up (stairs,
+    at no extra cost), and (0, 1) and (0, 0) two cubes up, a climb at 5 more a cube without a
+    climbing speed. A unit that can fly flies where that's cheaper."""
     room = base.test.building.new_room(
-        base.test.building.new_core(), difficult_terrain=frozenset({(1, 1)})
+        base.test.building.new_core(),
+        difficult_terrain=frozenset({(2, 0), (2, 2), (0, 0)}),
+        floor_heights={(1, 2): 1, (2, 2): 1, (0, 1): 2, (0, 0): 2},
     )
-    unit = place(room, "unit", (0, 0, 0), speeds=speeds)
-    assert room.step_cost(unit, (0, 0, 0), end) == expected
+    unit = place(room, "unit", (1, 1, 0), speeds=speeds)
+    assert room.step_cost(unit, ((1, 1, 0), ALONG), (end, ALONG), 0) == expected
+
+
+@pytest.mark.parametrize(
+    ("speeds", "start", "moved", "expected"),
+    [
+        ({"walking": 10, "flying": 60}, (1, 1, 0), 5, 5),
+        ({"walking": 10, "flying": 60}, (1, 1, 0), 10, 5),
+        ({"walking": 10}, (1, 1, 0), 10, None),
+        ({"walking": 30, "flying": 10}, (1, 1, 1), 5, 5),
+        ({"walking": 30, "flying": 10}, (1, 1, 1), 10, None),
+    ],
+)
+def test_step_cost_allows_each_speed_only_up_to_its_own_feet(
+    speeds: dict[str, int], start: base.lib.room.Cube, moved: int, expected: int | None
+) -> None:
+    """A step along the ground walks while the walking speed allows, then flies; a step in the
+    air can only fly; and with no speed left, there's no step."""
+    room = base.test.building.new_room(base.test.building.new_core())
+    unit = place(room, "unit", start, speeds=speeds)
+    end = (start[0] + 1, start[1], start[2])
+    assert room.step_cost(unit, (start, ALONG), (end, ALONG), moved) == expected
 
 
 def test_next_places_for_a_walker_stay_on_the_floor_and_off_known_drops() -> None:
@@ -393,6 +418,20 @@ def test_path_is_empty_when_already_there_or_no_way_there() -> None:
     walker = place(room, "walker", (0, 0, 0))
     assert not room.path(walker, lambda box: (0, 0, 0) in box, False)
     assert not room.path(walker, lambda box: (2, 0, 0) in box, False)
+
+
+@pytest.mark.parametrize(
+    ("speeds", "expected"),
+    [({"walking": 10}, 4), ({"walking": 10, "climbing": 30}, 0)],
+)
+def test_path_keeps_each_speed_to_its_own_feet_a_turn(
+    speeds: dict[str, int], expected: int
+) -> None:
+    """20 feet of floor: a unit that only walks 10 feet a turn gets there over two turns, but one
+    that can move 30 with only 10 of it walking can't walk the rest, so no path is found."""
+    room = base.test.building.new_room(base.test.building.new_core())
+    walker = place(room, "walker", (0, 0, 0), speeds=speeds)
+    assert len(room.path(walker, lambda box: (4, 0, 0) in box, False)) == expected
 
 
 def is_at_far_corner(box: frozenset[base.lib.room.Cube]) -> bool:

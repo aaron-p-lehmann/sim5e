@@ -389,7 +389,8 @@ class Unit(base.lib.events.Subscriber):
     def take_step(self, room: base.lib.room.Room, end: base.lib.room.Cube, willing: bool) -> bool:
         """Take one step of a move, in these steps:
 
-        1. Check it can enter the next cube and has the movement left to pay for it.
+        1. Check it can enter the next cube, one of its speeds allows the step, and it has the
+           movement left to pay for it.
         2. Publish LeavingCube, while it's still where it was, on its own board and on the boards
            of the units threatening the cubes it's leaving, for their opportunity attacks.
         3. Check it still has hit points (an opportunity attack may have dropped it).
@@ -403,12 +404,14 @@ class Unit(base.lib.events.Subscriber):
             end: the corner of its box after the step.
             willing: whether it chose to move.
         """
-        start = room.placement_of(self).corner
+        placement = room.placement_of(self)
+        start = placement.corner
         facing = room.facing_for(self, end)
-        cost = room.step_cost(self, start, end)
+        moved = self.speed() - self.movement_left
+        cost = room.step_cost(self, (start, placement.facing), (end, facing), moved)
         goes_on = False
         can_enter = room.can_enter(self, room.box_for(self, end, facing), False)
-        if can_enter and cost <= self.movement_left:
+        if can_enter and cost is not None and cost <= self.movement_left:
             leaving = base.lib.event_kinds.LeavingCube(self, start, end, willing)
             self.board.publish(leaving)
             for watcher in self.watchers(room):

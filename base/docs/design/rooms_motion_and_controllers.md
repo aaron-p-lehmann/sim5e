@@ -95,8 +95,9 @@ This replaces data_files.md's line that put position on the Unit.
 
 A unit moves along a path of cubes. For each cube, on the room's board:
 
-1. The Room checks the next cube can be entered (not a wall, not full) and costs no more than the
-   mover's movement left. If not, the move ends here.
+1. The Room checks the next cube can be entered (not a wall, not full), that one of the mover's
+   speeds allows the step, and that it costs no more than the mover's movement left. If not, the
+   move ends here.
 2. `leaving_cube`: the mover, the cube it leaves and the cube it enters, on the mover's board and
    on the boards of the units threatening the cubes it leaves. Rules that act before
    the mover leaves listen here: an opportunity attack, "right before the creature leaves your
@@ -110,8 +111,11 @@ Then `move`: the cubes it walked, so a rule that cares where a move ended can re
 Room works out threatened cubes again. There's no `move_attempt`, since the path already comes from
 the Room's own search.
 
-- Each unit has **movement left** this turn, a plain field set to its speed when its turn starts.
-  Movement moves onto resource events when actions do.
+- Each unit has **movement left** this turn, a plain field set to its fastest speed when its turn
+  starts. Each speed carries it only as far as its own number of feet moved so far (PHB p.190):
+  with 10 feet of walking and 60 of flying, a unit moves 60 feet, up to 10 of them walking. A step
+  with nothing under the unit flies; a step on the ground walks while walking allows. Movement
+  moves onto resource events when actions do.
 - **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
   knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, and is
   the falling damage's cause, so feather fall or Slow Fall change that damage. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,

@@ -84,6 +84,21 @@ def test_watchers_are_the_other_units_threatening_its_cubes_in_placing_order() -
     assert mover.watchers(room) == [units["second"], units["third"]]
 
 
+def test_take_step_refuses_a_step_no_speed_allows() -> None:
+    """Walking 10 feet and climbing 30: after two steps on the level, the walking speed is used
+    up, and climbing is no help on the level, though 20 feet of movement are left."""
+    room = base.test.building.new_room(base.test.building.new_core())
+    mover = base.test.building.new_unit(
+        room.board.core, "mover", (), speeds={"walking": 10, "climbing": 30}
+    )
+    room.place(mover, (0, 0, 0), ALONG)
+    mover.movement_left = 30
+    assert mover.take_step(room, (1, 0, 0), True)
+    assert mover.take_step(room, (2, 0, 0), True)
+    assert not mover.take_step(room, (3, 0, 0), True)
+    assert mover.movement_left == 20
+
+
 def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
     room, mover, log = new_mover(difficult_terrain=frozenset({(1, 0)}))
     mover.movement_left = 5
