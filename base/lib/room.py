@@ -15,6 +15,7 @@ import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.events
+import base.lib.movement
 
 # unit.py imports this module to move units, so importing unit here at run time would be a cycle.
 # The room only names units in type hints, so mypy alone needs the import.
@@ -273,6 +274,7 @@ class Room(base.lib.events.Subscriber):
 
     core: dataclasses.InitVar[base.lib.events.EventCore]
     layout: RoomLayout
+    rules: base.lib.movement.MovementRules
     board: base.lib.events.Board = dataclasses.field(init=False)
     units: dict[str, base.lib.unit.Unit] = dataclasses.field(default_factory=dict, init=False)
     placements: dict[str, Placement] = dataclasses.field(default_factory=dict, init=False)
@@ -418,28 +420,30 @@ class Room(base.lib.events.Subscriber):
                     break
         return max(heights)
 
-    def step_cost(
-        self, unit: base.lib.unit.Unit, start: Place, end: Place, moved: int
-    ) -> int | None:
-        """What a step from start to end costs unit, in feet, by the cheapest of its speeds that
-        allows it; None if none does. A speed allows a step if the feet moved so far and the
-        step's cost come to no more than that speed (PHB p.190, switching between speeds).
+    def step(
+        self,
+        unit: base.lib.unit.Unit,
+        start: Place,
+        end: Place,
+        moved: base.lib.movement.Moved,
+    ) -> tuple[int, str] | None:
+        """The step from start to end that unit takes: its cost in feet and the speed it uses,
+        chosen by the room's rules from the speeds that allow it; None if none does.
 
-        A step that starts with nothing under the unit, as far as it knows, is flying, at 5 feet.
-        A step that starts on the ground goes by whichever allowed speed costs least. Flying
-        costs 5 feet, which walking never beats, so a step that can fly needs no look at what's
-        under the unit. Walking costs 5 feet, 5 more into difficult terrain; a step up one cube
-        is stairs or a slope, at no extra cost. A step up two or more is a climb past the solid
-        cubes in front, which must all be climbable: by flying while the flying speed allows, then
-        by the climbing speed, at 5 feet, and otherwise by walking, at 5 more for each cube
-        climbed (PHB p.182). A climb needs no look at what's under the unit, since it's climbing
-        what's in front of it.
+        A step that starts with nothing under the unit, as far as it knows, can only fly, at 5
+        feet. One that starts on the ground can walk, then fly. Walking costs 5 feet, 5 more into
+        difficult terrain; a step up one cube is stairs or a slope, at no extra cost. A step up
+        two or more is a climb past the solid cubes in front, which must all be climbable: by
+        flying first, then by the climbing speed, at 5 feet, then by walking, at 5 more for each
+        cube climbed (PHB p.182). A climb needs no look at what's under the unit, since it's
+        climbing what's in front of it; nor does a step that can fly when speeds share feet,
+        since flying is then the cheapest.
 
         Arguments:
             unit: who steps.
             start: where its box is, corner and facing.
             end: where its box would be after the step.
-            moved: how many feet it has moved this turn before the step.
+            moved: what it has moved this turn before the step.
         """
         rise = end[0][2] - start[0][2]
         end_box = box_at(end[0], unit.stats.room.body, end[1])
@@ -454,15 +458,19 @@ class Room(base.lib.events.Subscriber):
             for height in range(start[0][2], end[0][2])
         } & self.layout.solid
         speeds = unit.stats.room.speeds
-        can_fly = moved + FEET_PER_CUBE <= speeds.get("flying", 0)
-        choices: list[tuple[str, int]] = [("flying", FEET_PER_CUBE)]
+        flying = (FEET_PER_CUBE, "flying")
+        is_flying_enough = self.rules.speeds_share_feet and self.rules.allows(
+            speeds, moved, "flying", FEET_PER_CUBE
+        )
+        choices = [flying]
         if rise > 1 and climbed <= self.layout.climbable:
-            choices = [*choices, ("climbing", FEET_PER_CUBE), ("walking", walking)]
-        elif rise <= 1 and not can_fly:
+            choices = [flying, (FEET_PER_CUBE, "climbing"), (walking, "walking")]
+        elif rise <= 1 and not is_flying_enough:
             if self.floor_under(unit, *start, True) == start[0][2]:
-                choices = [("walking", walking), *choices]
-        allowed = [cost for speed, cost in choices if moved + cost <= speeds.get(speed, 0)]
-        return min(allowed) if allowed else None
+                choices = [(walking, "walking"), flying]
+        return self.rules.choose(
+            [step for step in choices if self.rules.allows(speeds, moved, step[1], step[0])]
+        )
 
     def is_leaving_reach(
         self, mover: base.lib.unit.Unit, watcher: base.lib.unit.Unit, end: Cube
@@ -545,6 +553,9 @@ class TracksThreats(base.lib.events.Subscription[Room]):
 
 # A place a unit's box can be: its corner, and the way its long side points
 type Place = tuple[Cube, Facing]
+# What a path search tells two paths apart by: where the unit is, and what the room's rules say
+# matters beyond the cost (MovementRules.remembered).
+type SearchKey = tuple[Place, tuple[tuple[str, int], ...]]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -566,29 +577,32 @@ class PathSearch:
     def search(self, is_goal: collections.abc.Callable[[frozenset[Cube]], bool]) -> list[Cube]:
         """The corners of the cheapest path to a place where the unit can end its move and
         is_goal is true of its box, in order; empty if it's there already or can't get there.
-        Cheapest first (Dijkstra's search), so the first goal reached is the cheapest."""
+        Cheapest first (Dijkstra's search), so the first goal reached is the cheapest. Two paths
+        to one place are told apart by what the room's rules say matters beyond the cost, such as
+        the feet each speed has left when speeds don't share them."""
         placement = self.room.placement_of(self.unit)
-        start = (placement.corner, placement.facing)
-        costs = {start: 0}
-        feet = {start: 0}
-        came_from: dict[Place, Place] = {}
+        start = (
+            (placement.corner, placement.facing),
+            self.room.rules.remembered(self.unit.movement.moved),
+        )
+        best = {start: (0, self.unit.movement)}
+        came_from: dict[SearchKey, SearchKey] = {}
         order = itertools.count()
         waiting = [(0, next(order), start)]
-        found: Place | None = None
+        found: SearchKey | None = None
         while waiting and found is None:
             cost, _, here = heapq.heappop(waiting)
-            if self.is_end(here, is_goal):
+            if self.is_end(here[0], is_goal):
                 found = here
-            elif cost == costs[here]:
-                for there in self.next_places(here):
-                    step = self.step_cost(here, there, feet[here])
+            elif cost == best[here][0]:
+                for there_place in self.next_places(here[0]):
+                    step = self.step_cost(here[0], there_place, best[here][1])
                     if step is not None:
-                        there_cost = cost + step[0]
-                        if there_cost < costs.get(there, there_cost + 1):
-                            costs[there] = there_cost
-                            feet[there] = feet[here] + step[1]
+                        there = (there_place, self.room.rules.remembered(step[1].moved))
+                        if cost + step[0] < best.get(there, (cost + step[0] + 1,))[0]:
+                            best[there] = (cost + step[0], step[1])
                             came_from[there] = here
-                            heapq.heappush(waiting, (there_cost, next(order), there))
+                            heapq.heappush(waiting, (cost + step[0], next(order), there))
         return corners_to(found, start, came_from)
 
     def box(self, place: Place) -> frozenset[Cube]:
@@ -602,28 +616,30 @@ class PathSearch:
         box = self.box(place)
         return is_goal(box) and self.room.can_enter(self.unit, box, True)
 
-    def step_cost(self, here: Place, there: Place, feet: int) -> tuple[int, int] | None:
-        """What a step from here to there counts as in the search, and what it costs to move, in
-        feet; None if none of the unit's speeds allows it. It counts PROVOKING_COST more if it
-        would draw an opportunity attack the unit avoids.
+    def step_cost(
+        self, here: Place, there: Place, movement: base.lib.movement.Movement
+    ) -> tuple[int, base.lib.movement.Movement] | None:
+        """What a step from here to there counts as in the search, and where the unit's movement
+        stands after it; None if none of the unit's speeds allows it. It counts its cost in feet,
+        and PROVOKING_COST more if it would draw an opportunity attack the unit avoids. A step
+        that doesn't fit in what's left of the turn is taken at the start of the next, with
+        nothing moved yet, as the unit would then.
 
         Arguments:
             here: where the step starts.
             there: where it ends.
-            feet: the feet moved along the path so far. Those past what's left of this turn's
-                movement are counted from the turn they'd be moved in, since each turn starts
-                the count again.
+            movement: where the unit's movement stands along the path so far.
         """
-        moved = self.unit.speed() - self.unit.movement_left + feet
-        if self.unit.speed() > 0:
-            moved %= self.unit.speed()
-        cost = self.room.step_cost(self.unit, here, there, moved)
-        result: tuple[int, int] | None = None
-        if cost is not None:
-            counted = cost
+        step = self.room.step(self.unit, here, there, movement.moved)
+        if step is None or step[0] > movement.left:
+            movement = base.lib.movement.Movement(self.unit.speed())
+            step = self.room.step(self.unit, here, there, movement.moved)
+        result: tuple[int, base.lib.movement.Movement] | None = None
+        if step is not None and step[0] <= movement.left:
+            counted = step[0]
             if self.avoids_provoking and self.provokes(self.box(here), self.box(there)):
                 counted += PROVOKING_COST
-            result = (counted, cost)
+            result = (counted, movement.after(step[1], step[0]))
         return result
 
     def next_places(self, here: Place) -> list[Place]:
@@ -681,11 +697,13 @@ class PathSearch:
         )
 
 
-def corners_to(found: Place | None, start: Place, came_from: dict[Place, Place]) -> list[Cube]:
+def corners_to(
+    found: SearchKey | None, start: SearchKey, came_from: dict[SearchKey, SearchKey]
+) -> list[Cube]:
     """The corners of the path the search found to found, from start, following came_from back;
     empty if it found nothing, or found start itself."""
     corners: list[Cube] = []
     while found is not None and found != start:
-        corners.insert(0, found[0])
+        corners.insert(0, found[0][0])
         found = came_from[found]
     return corners

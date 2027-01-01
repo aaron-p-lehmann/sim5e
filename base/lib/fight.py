@@ -7,6 +7,7 @@ import dataclasses
 import base.lib.attacks
 import base.lib.event_kinds
 import base.lib.events
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 
@@ -34,7 +35,7 @@ class Fight:
         it has its speed to move."""
         self.turn = unit
         self.core.order_chooser = self.order_this_turn
-        unit.movement_left = unit.speed()
+        unit.movement = base.lib.movement.Movement(unit.speed())
         unit.board.publish(base.lib.event_kinds.TurnStart(unit))
 
     def take_turn(self, unit: base.lib.unit.Unit) -> None:

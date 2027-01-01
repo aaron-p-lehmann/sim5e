@@ -9,6 +9,7 @@ import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.events
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 import base.test.building
@@ -306,31 +307,37 @@ def test_floor_under_as_known_takes_an_unlearned_hidden_cube_for_solid() -> None
     assert room.floor_under(fighter, (4, 4, 2), ALONG, True) == 0
 
 
+def book_moved(total: int) -> base.lib.movement.Moved:
+    """What a unit has moved, as far as the book's rule cares: only the total counts, so it's
+    all put down as walking."""
+    return base.lib.movement.Moved(total, frozendict({"walking": total}))
+
+
 @pytest.mark.parametrize(
     ("speeds", "end", "expected"),
     [
-        ({"walking": 30}, (2, 1, 0), 5),
-        ({"walking": 30}, (2, 0, 0), 10),
-        ({"walking": 30}, (1, 2, 1), 5),
-        ({"walking": 30}, (2, 2, 1), 10),
-        ({"walking": 30}, (0, 1, 2), 15),
-        ({"walking": 30}, (0, 0, 2), 20),
-        ({"walking": 30, "climbing": 30}, (0, 1, 2), 5),
-        ({"walking": 30, "flying": 30}, (0, 1, 2), 5),
-        ({"walking": 30, "flying": 30}, (2, 0, 0), 5),
+        ({"walking": 30}, (2, 1, 0), (5, "walking")),
+        ({"walking": 30}, (2, 0, 0), (10, "walking")),
+        ({"walking": 30}, (1, 2, 1), (5, "walking")),
+        ({"walking": 30}, (2, 2, 1), (10, "walking")),
+        ({"walking": 30}, (0, 1, 2), (15, "walking")),
+        ({"walking": 30}, (0, 0, 2), (20, "walking")),
+        ({"walking": 30, "climbing": 30}, (0, 1, 2), (5, "climbing")),
+        ({"walking": 30, "flying": 30}, (0, 1, 2), (5, "flying")),
+        ({"walking": 30, "flying": 30}, (2, 0, 0), (5, "flying")),
         ({"walking": 30}, (1, 0, 2), None),
         ({"walking": 30, "climbing": 30}, (1, 0, 2), None),
-        ({"walking": 30, "flying": 30}, (1, 0, 2), 5),
+        ({"walking": 30, "flying": 30}, (1, 0, 2), (5, "flying")),
     ],
 )
-def test_step_cost_on_the_ground_adds_difficult_terrain_and_climbing(
-    speeds: dict[str, int], end: base.lib.room.Cube, expected: int | None
+def test_step_on_the_ground_adds_difficult_terrain_and_climbing(
+    speeds: dict[str, int], end: base.lib.room.Cube, expected: tuple[int, str] | None
 ) -> None:
-    """From (1, 1, 0): (2, 0, 0), (2, 2, 1) and (0, 0, 2) are difficult terrain; (1, 2) and
-    (2, 2) are a step up onto one solid cube (stairs, at no extra cost); (0, 1) and (0, 0) are a
-    climb up two climbable cubes, at 5 more a cube without a climbing speed; and (1, 0) is a
-    smooth pillar two cubes high, which only a flier gets up. A unit that can fly flies where
-    that's cheaper."""
+    """From (1, 1, 0), by the book's rule: (2, 0, 0), (2, 2, 1) and (0, 0, 2) are difficult
+    terrain; (1, 2) and (2, 2) are a step up onto one solid cube (stairs, at no extra cost);
+    (0, 1) and (0, 0) are a climb up two climbable cubes, at 5 more a cube without a climbing
+    speed; and (1, 0) is a smooth pillar two cubes high, which only a flier gets up. A unit that
+    can fly flies, since that's cheapest."""
     room = base.test.building.new_room(
         base.test.building.new_core(),
         solid=frozenset({(1, 2, 0), (2, 2, 0), (1, 0, 0), (1, 0, 1)}),
@@ -338,48 +345,80 @@ def test_step_cost_on_the_ground_adds_difficult_terrain_and_climbing(
         difficult_terrain=frozenset({(2, 0, 0), (2, 2, 1), (0, 0, 2)}),
     )
     unit = place(room, "unit", (1, 1, 0), speeds=speeds)
-    assert room.step_cost(unit, ((1, 1, 0), ALONG), (end, ALONG), 0) == expected
+    assert room.step(unit, ((1, 1, 0), ALONG), (end, ALONG), book_moved(0)) == expected
 
 
-@pytest.mark.parametrize(("moved", "expected"), [(5, 5), (10, 15)])
-def test_step_cost_of_a_climb_flies_while_flying_allows(moved: int, expected: int) -> None:
+@pytest.mark.parametrize(("moved", "expected"), [(5, (5, "flying")), (10, (15, "walking"))])
+def test_step_of_a_climb_flies_while_flying_allows(
+    moved: int, expected: tuple[int, str]
+) -> None:
     """Up two climbable cubes with 10 feet of flying and 30 of walking: it flies while it has
     flying left, and walks the climb, at 15 feet, once flying is used up."""
     room = base.test.building.new_room(
         base.test.building.new_core(), climbable=frozenset({(2, 1, 0), (2, 1, 1)})
     )
     unit = place(room, "unit", (1, 1, 0), speeds={"walking": 30, "flying": 10})
-    assert room.step_cost(unit, ((1, 1, 0), ALONG), ((2, 1, 2), ACROSS), moved) == expected
+    start = ((1, 1, 0), ALONG)
+    assert room.step(unit, start, ((2, 1, 2), ACROSS), book_moved(moved)) == expected
 
 
-def test_step_cost_off_a_ledge_walks_since_it_starts_on_the_ground() -> None:
+def test_step_off_a_ledge_walks_since_it_starts_on_the_ground() -> None:
     """Only where a step starts counts: stepping off a ledge into the air is still a walk."""
     room = base.test.building.new_room(
         base.test.building.new_core(), solid=frozenset({(1, 1, 0)})
     )
     unit = place(room, "unit", (1, 1, 1), speeds={"walking": 30})
-    assert room.step_cost(unit, ((1, 1, 1), ALONG), ((2, 1, 1), ACROSS), 0) == 5
+    step = room.step(unit, ((1, 1, 1), ALONG), ((2, 1, 1), ACROSS), book_moved(0))
+    assert step == (5, "walking")
 
 
 @pytest.mark.parametrize(
     ("speeds", "start", "moved", "expected"),
     [
-        ({"walking": 10, "flying": 60}, (1, 1, 0), 5, 5),
-        ({"walking": 10, "flying": 60}, (1, 1, 0), 10, 5),
+        ({"walking": 10, "flying": 60}, (1, 1, 0), 5, (5, "flying")),
         ({"walking": 10}, (1, 1, 0), 10, None),
-        ({"walking": 30, "flying": 10}, (1, 1, 1), 5, 5),
+        ({"walking": 30, "flying": 10}, (1, 1, 1), 5, (5, "flying")),
         ({"walking": 30, "flying": 10}, (1, 1, 1), 10, None),
     ],
 )
-def test_step_cost_allows_each_speed_only_up_to_its_own_feet(
-    speeds: dict[str, int], start: base.lib.room.Cube, moved: int, expected: int | None
+def test_step_by_the_books_rule_counts_every_foot_against_each_speed(
+    speeds: dict[str, int],
+    start: base.lib.room.Cube,
+    moved: int,
+    expected: tuple[int, str] | None,
 ) -> None:
-    """A step along the ground walks while the walking speed allows, then flies; a step in the
-    air can only fly; and with no speed left, there's no step."""
+    """A step along the ground flies if it can, as the cheapest; a step in the air can only fly;
+    and once the feet moved use up a speed, there's no step by it."""
     room = base.test.building.new_room(base.test.building.new_core())
     unit = place(room, "unit", start, speeds=speeds)
     end = (start[0] + 1, start[1], start[2])
-    assert room.step_cost(unit, (start, ALONG), (end, ALONG), moved) == expected
+    assert room.step(unit, (start, ALONG), (end, ALONG), book_moved(moved)) == expected
+
+
+@pytest.mark.parametrize(
+    ("speeds", "start", "by_speed", "expected"),
+    [
+        ({"walking": 10, "flying": 60}, (1, 1, 0), {}, (5, "walking")),
+        ({"walking": 10, "flying": 60}, (1, 1, 0), {"walking": 10}, (5, "flying")),
+        ({"walking": 40, "flying": 10}, (1, 1, 1), {"walking": 20}, (5, "flying")),
+        ({"walking": 40, "flying": 10}, (1, 1, 1), {"walking": 20, "flying": 10}, None),
+    ],
+)
+def test_step_with_speeds_not_sharing_feet_walks_first_and_saves_flying(
+    speeds: dict[str, int],
+    start: base.lib.room.Cube,
+    by_speed: dict[str, int],
+    expected: tuple[int, str] | None,
+) -> None:
+    """Each speed counts only its own feet: on the ground it walks until walking is used up,
+    and after walking 20 feet it can still fly 10."""
+    room = base.test.building.new_room(
+        base.test.building.new_core(), rules=base.lib.movement.MovementRules(False)
+    )
+    unit = place(room, "unit", start, speeds=speeds)
+    moved = base.lib.movement.Moved(sum(by_speed.values()), frozendict(by_speed))
+    end = (start[0] + 1, start[1], start[2])
+    assert room.step(unit, (start, ALONG), (end, ALONG), moved) == expected
 
 
 def pit_room(
@@ -501,18 +540,40 @@ def test_path_is_empty_when_already_there_or_no_way_there() -> None:
     assert not room.path(walker, lambda box: (2, 0, 0) in box, False)
 
 
-@pytest.mark.parametrize(
-    ("speeds", "expected"),
-    [({"walking": 10}, 4), ({"walking": 10, "climbing": 30}, 0)],
-)
-def test_path_keeps_each_speed_to_its_own_feet_a_turn(
-    speeds: dict[str, int], expected: int
+@pytest.mark.parametrize("speeds", [{"walking": 10}, {"walking": 10, "climbing": 30}])
+def test_path_goes_on_into_the_next_turn_where_this_turns_speeds_run_out(
+    speeds: dict[str, int],
 ) -> None:
-    """20 feet of floor: a unit that only walks 10 feet a turn gets there over two turns, but one
-    that can move 30 with only 10 of it walking can't walk the rest, so no path is found."""
+    """20 feet of floor with 10 feet of walking a turn: the path walks 10 feet this turn and 10
+    the next, even for a unit that could move 30 feet this turn by its climbing speed."""
     room = base.test.building.new_room(base.test.building.new_core())
     walker = place(room, "walker", (0, 0, 0), speeds=speeds)
-    assert len(room.path(walker, lambda box: (4, 0, 0) in box, False)) == expected
+    assert len(room.path(walker, lambda box: (4, 0, 0) in box, False)) == 4
+
+
+def test_path_across_a_pit_saves_flying_when_speeds_dont_share_feet() -> None:
+    """A trench across the room at x = 4, and 40 feet of walking and 10 of flying: it walks to
+    the trench's edge, walks out over it, flies across, and walks on, 30 feet in one turn, with
+    only 5 of them flown."""
+    size = (10, 3, 4)
+    trench = frozenset((4, along) for along in range(3))
+    room = base.test.building.new_room(
+        base.test.building.new_core(),
+        size,
+        solid=base.test.building.ground(size, 2, trench),
+        rules=base.lib.movement.MovementRules(False),
+    )
+    unit = place(room, "unit", (0, 1, 2), speeds={"walking": 40, "flying": 10})
+    unit.movement = base.lib.movement.Movement(40)
+    path = room.path(unit, lambda box: (6, 1, 2) in box, False)
+    assert len(path) == 6
+    assert path[-1] == (6, 1, 2)
+    moved = base.lib.movement.Moved()
+    for start, end in zip([(0, 1, 2), *path], path):
+        step = room.step(unit, (start, ALONG), (end, ALONG), moved)
+        assert step is not None
+        moved = moved.after(step[1], step[0])
+    assert moved.by_speed == {"walking": 25, "flying": 5}
 
 
 def is_at_far_corner(box: frozenset[base.lib.room.Cube]) -> bool:

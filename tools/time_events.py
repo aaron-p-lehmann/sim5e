@@ -20,6 +20,7 @@ import base.lib.dice
 import base.lib.effects
 import base.lib.events
 import base.lib.fight
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 import base.test.building
@@ -91,7 +92,7 @@ def squares_per_second(count: int) -> float:
         watcher.add_subscription(base.lib.effects.Reaction(watcher, [option]))
     forward = [(column, 0, 0) for column in range(1, SQUARES_PER_MOVE + 1)]
     back = [(column, 0, 0) for column in range(SQUARES_PER_MOVE - 1, -1, -1)]
-    mover.movement_left = 10**9
+    mover.movement = base.lib.movement.Movement(10**9)
     started = time.perf_counter()
     for move in range(count):
         mover.move(room, back if move % 2 else forward, True)

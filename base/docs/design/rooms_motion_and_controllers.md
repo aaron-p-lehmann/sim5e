@@ -120,12 +120,15 @@ Then `move`: the cubes it walked, so a rule that cares where a move ended can re
 Room works out threatened cubes again. There's no `move_attempt`, since the path already comes from
 the Room's own search.
 
-- Each unit has **movement left** this turn, a plain field set to its fastest speed when its turn
-  starts. Each speed carries it only as far as its own number of feet moved so far (PHB p.190):
-  with 10 feet of walking and 60 of flying, a unit moves 60 feet, up to 10 of them walking. A step
-  that starts with nothing under the unit flies; one that starts on the ground walks while walking
-  allows; a climb flies while flying allows. Movement
-  moves onto resource events when actions do.
+- Each unit has its **movement** this turn (`base/lib/movement.py`): the feet it has left, set
+  to its fastest speed when its turn starts, and what it has moved, in all and by each speed. The
+  Room's `MovementRules` say how speeds share those feet. The book's rule (PHB chapter 9,
+  Movement and Position, Using Different Speeds): switching to a speed subtracts every foot moved
+  so far from it, so the Room takes the cheapest speed that allows a step. Echo House's rule
+  (echo/docs/design/house_rules.md): each speed counts only its own feet, so a unit walks where
+  it can and saves a slow flying speed for where it must fly, and the path search tells paths
+  apart by the feet each speed has left. A step that starts with nothing under the unit flies; a
+  climb flies first. Movement moves onto resource events when actions do.
 - **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
   knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, and is
   the falling damage's cause, so feather fall or Slow Fall change that damage. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,

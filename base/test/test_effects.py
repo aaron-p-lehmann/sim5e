@@ -11,6 +11,7 @@ import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.fight
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 import base.test.building
@@ -256,7 +257,7 @@ def new_watched_move() -> tuple[
     room.place(goblin, (0, 0, 0), base.lib.room.Facing.ALONG)
     option = base.lib.effects.OpportunityAttack(fight, room)
     goblin.add_subscription(base.lib.effects.Reaction(goblin, [option]))
-    fighter.movement_left = 30
+    fighter.movement = base.lib.movement.Movement(30)
     return fight, fighter, goblin, log
 
 
@@ -292,7 +293,7 @@ def test_opportunity_attack_not_drawn_by_an_ally() -> None:
     fight, fighter, goblin, log = new_watched_move()
     ally = base.test.building.new_unit(fight.core, "ally", (), side="monsters")
     fight.room.place(ally, (1, 1, 0), base.lib.room.Facing.ALONG)
-    ally.movement_left = 30
+    ally.movement = base.lib.movement.Movement(30)
     ally.move(fight.room, [(2, 2, 0)], True)
     assert "AttackModifiers" not in log.kind_names()
     assert fighter.has_hit_points() and base.lib.effects.has_reaction(goblin)

@@ -8,6 +8,7 @@ import pytest
 import base.lib.event_kinds
 import base.lib.events
 import base.lib.fight
+import base.lib.movement
 import base.lib.unit
 import base.test.building
 
@@ -76,7 +77,7 @@ def test_start_turn_gives_the_unit_its_speed_to_move() -> None:
     fight, _ = base.test.building.new_fight(())
     attacker = fight.initiative[0]
     fight.start_turn(attacker)
-    assert attacker.movement_left == 30
+    assert attacker.movement.left == 30
 
 
 def test_take_turn_starts_the_turn_and_has_the_controller_take_it() -> None:

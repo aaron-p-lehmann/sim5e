@@ -6,6 +6,7 @@ import pytest
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.fight
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 import base.test.building
@@ -35,7 +36,7 @@ def new_mover(
     )
     mover = base.test.building.new_unit(core, "mover", (4,))
     room.place(mover, (0, 0, depth), ALONG)
-    mover.movement_left = 30
+    mover.movement = base.lib.movement.Movement(30)
     return room, mover, log
 
 
@@ -60,7 +61,7 @@ def test_take_step_publishes_leaving_then_entering_and_pays_the_cost() -> None:
     room, mover, log = new_mover()
     assert mover.take_step(room, (1, 1, 0), True)
     assert room.placement_of(mover).corner == (1, 1, 0)
-    assert mover.movement_left == 25
+    assert mover.movement.left == 25
     assert [(entry.board_id, type(entry.event).__name__) for entry in log.publications()] == [
         (mover.board.board_id, "LeavingCube"),
         (room.board.board_id, "EnteringCube"),
@@ -97,16 +98,16 @@ def test_take_step_refuses_a_step_no_speed_allows() -> None:
         room.board.core, "mover", (), speeds={"walking": 10, "climbing": 30}
     )
     room.place(mover, (0, 0, 0), ALONG)
-    mover.movement_left = 30
+    mover.movement = base.lib.movement.Movement(30)
     assert mover.take_step(room, (1, 0, 0), True)
     assert mover.take_step(room, (2, 0, 0), True)
     assert not mover.take_step(room, (3, 0, 0), True)
-    assert mover.movement_left == 20
+    assert mover.movement.left == 20
 
 
 def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
     room, mover, log = new_mover(difficult_terrain=frozenset({(1, 0, 0)}))
-    mover.movement_left = 5
+    mover.movement = base.lib.movement.Movement(5)
     assert not mover.take_step(room, (1, 0, 0), True)
     assert room.placement_of(mover).corner == (0, 0, 0)
     assert "LeavingCube" not in log.kind_names()
@@ -124,7 +125,7 @@ def test_move_walks_the_path_and_ends_with_move() -> None:
     room, mover, log = new_mover()
     mover.move(room, [(1, 0, 0), (2, 0, 0), (3, 1, 0)], True)
     assert room.placement_of(mover).corner == (3, 1, 0)
-    assert mover.movement_left == 15
+    assert mover.movement.left == 15
     assert log.kind_names()[-7:] == [
         "LeavingCube",
         "EnteringCube",
@@ -141,7 +142,7 @@ def test_move_walks_the_path_and_ends_with_move() -> None:
 
 def test_move_stops_when_the_movement_runs_out() -> None:
     room, mover, _ = new_mover()
-    mover.movement_left = 10
+    mover.movement = base.lib.movement.Movement(10)
     mover.move(room, [(1, 0, 0), (2, 0, 0), (3, 0, 0)], True)
     assert room.placement_of(mover).corner == (2, 0, 0)
 
@@ -159,7 +160,7 @@ def test_move_stops_when_an_opportunity_attack_drops_the_mover() -> None:
     room.place(goblin, (0, 0, 0), ALONG)
     option = base.lib.effects.OpportunityAttack(fight, room)
     goblin.add_subscription(base.lib.effects.Reaction(goblin, [option]))
-    mover.movement_left = 30
+    mover.movement = base.lib.movement.Movement(30)
     mover.move(room, [(2, 0, 0), (3, 0, 0)], True)
     assert room.placement_of(mover).corner == (1, 0, 0)
     assert not mover.has_hit_points()

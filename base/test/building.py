@@ -16,6 +16,7 @@ import base.lib.event_kinds
 import base.lib.event_log
 import base.lib.events
 import base.lib.fight
+import base.lib.movement
 import base.lib.room
 import base.lib.unit
 import generated.base.datafiles.controllers
@@ -202,14 +203,15 @@ def new_room(  # pylint: disable=too-many-arguments
     climbable: frozenset[base.lib.room.Cube] = frozenset(),
     difficult_terrain: frozenset[base.lib.room.Cube] = frozenset(),
     hidden: frozenset[base.lib.room.Cube] = frozenset(),
+    rules: base.lib.movement.MovementRules = base.lib.movement.BOOK_RULES,
 ) -> base.lib.room.Room:
     """A room of this size, 10 by 10 cubes and 4 high unless a test says otherwise, empty, with
-    its bottom for ground, unless a test gives it solid cubes, difficult terrain or hidden cubes.
-    Climbable cubes count as solid too."""
+    its bottom for ground, unless a test gives it solid cubes, difficult terrain or hidden cubes,
+    and the book's movement rules unless it gives others. Climbable cubes count as solid too."""
     layout = base.lib.room.RoomLayout(
         "room", size, solid | climbable, climbable, difficult_terrain, hidden
     )
-    return base.lib.room.Room(core, layout)
+    return base.lib.room.Room(core, layout, rules)
 
 
 def ground(

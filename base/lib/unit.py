@@ -10,6 +10,7 @@ import base.lib.damage
 import base.lib.dice
 import base.lib.event_kinds
 import base.lib.events
+import base.lib.movement
 
 # fight.py and room.py import this module for their units, so importing them here at run time
 # would be a cycle. A unit only names them in type hints and calls their methods, so mypy alone
@@ -88,7 +89,7 @@ class Unit(base.lib.events.Subscriber):
             another side.
         board: where its own events are published.
         hit_points: its hit points now.
-        movement_left: how many feet it can still move this turn, set when its turn starts.
+        movement: its feet left this turn and what it has moved, set when its turn starts.
     """
 
     core: dataclasses.InitVar[base.lib.events.EventCore]
@@ -98,7 +99,9 @@ class Unit(base.lib.events.Subscriber):
     side: str
     board: base.lib.events.Board = dataclasses.field(init=False)
     hit_points: HitPoints = dataclasses.field(init=False)
-    movement_left: int = dataclasses.field(default=0, init=False)
+    movement: base.lib.movement.Movement = dataclasses.field(
+        default_factory=base.lib.movement.Movement, init=False
+    )
 
     def __post_init__(self, core: base.lib.events.EventCore) -> None:
         self.board = core.new_board("unit", self.stats.name)
@@ -407,17 +410,16 @@ class Unit(base.lib.events.Subscriber):
         placement = room.placement_of(self)
         start = placement.corner
         facing = room.facing_for(self, end)
-        moved = self.speed() - self.movement_left
-        cost = room.step_cost(self, (start, placement.facing), (end, facing), moved)
+        step = room.step(self, (start, placement.facing), (end, facing), self.movement.moved)
         goes_on = False
         can_enter = room.can_enter(self, room.box_for(self, end, facing), False)
-        if can_enter and cost is not None and cost <= self.movement_left:
+        if can_enter and step is not None and step[0] <= self.movement.left:
             leaving = base.lib.event_kinds.LeavingCube(self, start, end, willing)
             self.board.publish(leaving)
             for watcher in self.watchers(room):
                 watcher.board.publish(leaving)
             if self.has_hit_points():
-                self.movement_left -= cost
+                self.movement = self.movement.after(step[1], step[0])
                 room.move_unit(self, end, facing)
                 room.board.publish(base.lib.event_kinds.EnteringCube(self, start, end, willing))
                 goes_on = not room.fall_if_unsupported(self)
