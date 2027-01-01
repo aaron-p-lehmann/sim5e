@@ -132,11 +132,11 @@ def narrow(
         preference: one of BUILT_PREFERENCES.
     """
     if preference == "nearest":
-        measure = {id(enemy): room.distance(unit, enemy) for enemy in enemies}
+        measure = {enemy: room.distance(unit, enemy) for enemy in enemies}
     else:
-        measure = {id(enemy): enemy.hit_points.current for enemy in enemies}
+        measure = {enemy: enemy.hit_points.current for enemy in enemies}
     lowest = min(measure.values(), default=0)
-    return [enemy for enemy in enemies if measure[id(enemy)] == lowest]
+    return [enemy for enemy in enemies if measure[enemy] == lowest]
 
 
 def initiative_order(
