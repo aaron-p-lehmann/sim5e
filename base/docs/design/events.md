@@ -276,8 +276,8 @@ costs, in its own code.
 - `move`: after the last cube, the cubes walked and whether the mover chose to move (forced
   movement doesn't provoke opportunity attacks). For rules about where a move ended; the Room works
   out threatened cubes again here.
-- `fall`: a unit with nothing under it, and the height it falls. Feather fall and Slow Fall step in
-  here.
+- `fall`: a unit with nothing under it, and the height it falls. It's the cause of the falling
+  damage, so feather fall and Slow Fall change that damage in `damage_modifiers`.
 
 Theatre of the mind could later skip the cube events and use `move` alone, without anything built
 for it now. But every rule that listens to the cube events does nothing without them, so theatre

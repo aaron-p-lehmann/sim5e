@@ -93,10 +93,12 @@ class Move(base.lib.events.Event):
     willing: bool
 
 
-@dataclasses.dataclass(slots=True)
+@dataclasses.dataclass(frozen=True)
 class Fall(base.lib.events.Event):
     """A unit with nothing under it falls. Published by the Room, on its board, before the unit
-    lands and takes its falling damage, so a rule can lower the height it counts (Slow Fall).
+    lands and takes its falling damage. The damage's cause is this event, so a rule that changes
+    falling damage (Slow Fall, feather fall) listens for the faller's DamageModifiers and checks
+    for a Fall there.
 
     Fields:
         unit: who falls.

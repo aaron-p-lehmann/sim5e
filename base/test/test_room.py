@@ -5,6 +5,7 @@ import dataclasses
 
 import pytest
 
+import base.lib.damage
 import base.lib.effects
 import base.lib.event_kinds
 import base.lib.events
@@ -441,26 +442,26 @@ def test_fall_if_unsupported_drops_a_walker_into_a_hidden_pit() -> None:
 
 
 @dataclasses.dataclass(frozen=True, slots=True, eq=False)
-class SlowsFalls(base.lib.events.Subscription[base.lib.events.Subscriber]):
-    """Lowers every fall on the room's board to 0 feet, as a Slow Fall that takes it all would."""
-
-    board: base.lib.events.Board
+class SlowsFalls(base.lib.events.Subscription[base.lib.unit.Unit]):
+    """Lowers its owner's falling damage by 5, as Slow Fall does, and no other damage."""
 
     def start(self) -> None:
-        self.listen(self.board, base.lib.event_kinds.Fall, self.fall)
+        self.listen(self.owner.board, base.lib.event_kinds.DamageModifiers, self.damage_modifiers)
 
-    def fall(self, event: base.lib.event_kinds.Fall) -> bool:
-        """Take the fall's height away, and go on listening."""
-        event.feet = 0
+    def damage_modifiers(self, event: base.lib.event_kinds.DamageModifiers) -> bool:
+        """Lower the damage if a fall caused it, and go on listening."""
+        if isinstance(event.cause, base.lib.event_kinds.Fall):
+            event.whole_hit_changes.append(base.lib.damage.Add("Slow Fall", -5))
         return True
 
 
-def test_fall_if_unsupported_deals_damage_from_the_height_a_rule_leaves() -> None:
+def test_fall_if_unsupported_deals_damage_a_rule_on_falling_damage_can_lower() -> None:
+    """The fall is the damage's cause, so a rule like Slow Fall finds it there: a 4 less 5."""
     core = base.test.building.new_core()
     room = base.test.building.new_room(core, floor_heights={(2, 2): -2})
-    walker = base.test.building.new_unit(core, "walker", ())
+    walker = base.test.building.new_unit(core, "walker", (4,))
     room.place(walker, (2, 2, 0), ALONG)
-    room.add_subscription(SlowsFalls(room, room.board))
+    walker.add_subscription(SlowsFalls(walker))
     assert room.fall_if_unsupported(walker)
     assert walker.hit_points.current == 20
 

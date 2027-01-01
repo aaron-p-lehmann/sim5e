@@ -111,8 +111,8 @@ the Room's own search.
 - Each unit has **movement left** this turn, a plain field set to its speed when its turn starts.
   Movement moves onto resource events when actions do.
 - **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
-  knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, so
-  feather fall or Slow Fall can step in. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,
+  knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, and is
+  the falling damage's cause, so feather fall or Slow Fall change that damage. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,
   and it lands prone.
 - Forced movement publishes the same events with the mover marked unwilling, so it provokes no
   opportunity attacks. Teleporting, Dash and Disengage come later.

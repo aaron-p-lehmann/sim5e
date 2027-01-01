@@ -444,9 +444,9 @@ class Room(base.lib.events.Subscriber):
 
     def fall_if_unsupported(self, unit: base.lib.unit.Unit) -> bool:
         """Drop unit to the floor if it isn't a flier and nothing is under it, as when it walks
-        over a hidden pit: it learns of the squares under it, the fall is published (where rules
-        like Slow Fall can lower its height), it lands, and it takes the book's falling damage,
-        1d6 bludgeoning for each 10 feet, at most 20d6. Returns whether it fell."""
+        over a hidden pit: it learns of the squares under it, the fall is published, it lands, and
+        it takes the book's falling damage, 1d6 bludgeoning for each 10 feet, at most 20d6, with
+        the fall as its cause, so rules like Slow Fall can lower it. Returns whether it fell."""
         placement = self.placement_of(unit)
         floor = self.floor_under(unit, placement.corner, placement.facing)
         falls = not unit.is_flier() and placement.corner[2] > floor
