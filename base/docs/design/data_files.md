@@ -85,8 +85,9 @@ fight's data file notes only the fight's name and the document it comes from.
   objects. They're the same frozen values, so what tells them apart in a fight is their Unit.
 - The Unit is code, not a data file: a slotted class, not frozen, that holds a frozen leaf (a
   goblin, or Iver) as its stats, and everything that changes during a game, such as current and
-  temporary hit points, spent reactions, conditions and position. All the changing fields live
-  there. Python refuses a changeable dataclass that inherits a frozen one ("cannot inherit
+  temporary hit points, spent reactions and conditions. All the changing fields live
+  there, except where it is, which the Room keeps
+  ([rooms_motion_and_controllers.md](rooms_motion_and_controllers.md), section 3). Python refuses a changeable dataclass that inherits a frozen one ("cannot inherit
   non-frozen dataclass from a frozen one"), and the reverse, so the Unit holds the leaf rather than
   inheriting it. The event core's Unit already works this way.
 - The classes are generated before the linters and mypy run: "If we have the generator generate all

@@ -114,7 +114,7 @@ configure, to be made exact later:
     attacker's board; a miss on the attacker's board and then the target's.
   - An event about the fight itself, involving more than one unit, goes on **the fight's board**: a
     spell cast, a unit joining, the fight and its rounds starting and ending.
-  - An event about the place goes on **the room's board**: `move` and `step` and their attempts,
+  - An event about the place goes on **the room's board**: `leaving_cube`, `entering_cube` and `move`,
     and what the environment does, like the fire spreading or the tree falling. "The room is the
     place, the fight is the event, the units are the participants." Rules that care where any unit
     goes (an opportunity attack, Sentinel, Wall of Fire) listen once, on the room's board.
@@ -171,7 +171,7 @@ reaction, and puts them back when its owner's turn starts. Each option decides f
 to act, from its own data-file setting: "When it is fired, it determines whether it wants to act
 and how."
 
-A lasting spell is an effect that both subscribes and publishes. Wall of Fire subscribes to `step`
+A lasting spell is an effect that both subscribes and publishes. Wall of Fire subscribes to `entering_cube`
 to see who passes through it, and publishes the damage it deals. A concentration spell's effect
 publishes `concentration_start` on its caster's board when it starts, which ends any other spell
 the caster was concentrating on, and `concentration_end` when its caster fails a concentration
@@ -200,9 +200,9 @@ Most things a unit does come as a pair of events:
 
 1. The **first** gathers every modifier. It doesn't roll and it doesn't decide success. For dice it
    is named `..._modifiers` (`attack_modifiers`, `damage_modifiers`, `saving_throw_modifiers`,
-   `ability_check_modifiers`). Things with no dice name it `..._attempt` (`move_attempt`,
-   `spell_cast_attempt`), so rules can step in before they happen: an opportunity attack before
-   the mover leaves reach, Counterspell stopping a spell.
+   `ability_check_modifiers`). Things with no dice name it `..._attempt` (`spell_cast_attempt`),
+   so rules can step in before they happen: Counterspell stopping a spell. Movement has its own
+   two moments for each cube, `leaving_cube` and `entering_cube` (see Movement).
 2. The **second** does the thing: rolls the dice where there are any, decides the result, and
    applies it (`potential_hit`, `damage`, `saving_throw`, `ability_check`, `move`,
    `spell_cast`).
@@ -261,26 +261,28 @@ A unit's turns starting and ending go on that unit's own board; the rest go on t
 
 ### Movement (published by whatever is moving)
 
-Movement is on 5-foot squares.
+Movement is through 5-foot cubes, with height; the whole design is in
+[rooms_motion_and_controllers.md](rooms_motion_and_controllers.md). There's no `move_attempt`: the
+path comes from the Room's own search, and the Room checks each cube can be entered, and what it
+costs, in its own code.
 
-- `move_attempt` and `move`: a whole movement: the mover, where from, where to, the path, and
-  whether the mover chose to move (forced movement and teleporting don't provoke opportunity
-  attacks). Attempt: the Room settles the squares the path actually covers (a wall stops it) and
-  puts the settled path back on the event, so the mover sees the change when the attempt is done;
-  its controller then decides whether to take the new path, pick another or stop, before `move` goes
-  out. Only what the mover could know changes the path up front; a hidden pit trap acts on `step`,
-  when the mover reaches it. For rules about the movement as a whole: Booming Blade's "moves
-  willingly", anything that cares where a move ends.
-- `step_attempt` and `step`: each square along the path. For rules about squares: speed 0 stops it
-  (grappled), difficult terrain doubles the cost, opportunity attacks when leaving reach, Spike
-  Growth for each 5 feet, an area's edge (Spirit Guardians, Moonbeam). Areas track "the first time
-  on a turn" themselves, so there are no separate area events.
+- `leaving_cube`: each cube along the path, before the mover leaves it. For rules that act while
+  the mover is still there: opportunity attacks ("right before the creature leaves your reach"),
+  speed 0 stopping it (grappled, Sentinel).
+- `entering_cube`: each cube along the path, once the mover is in it. For rules about where the
+  mover now is: a hidden pit or trap, Spike Growth for each 5 feet, an area's edge (Spirit
+  Guardians, Moonbeam), Wall of Fire. Areas track "the first time on a turn" themselves, so there
+  are no separate area events.
+- `move`: after the last cube, the cubes walked and whether the mover chose to move (forced
+  movement doesn't provoke opportunity attacks). For rules about where a move ended; the Room works
+  out threatened cubes again here.
+- `fall`: a unit with nothing under it, and the height it falls. Feather fall and Slow Fall step in
+  here.
 
-Theatre of the mind could later skip `step` and use `move` alone, without anything built for it
-now. But every rule that subscribes to `step` (Wall of Fire, opportunity attacks, Spike Growth, an
-area's edge) does nothing without steps, so theatre of the mind would need its own versions of
-those rules, or a Room that publishes a `step` each time a move crosses something that matters
-("passes through the wall", "leaves the orc's reach").
+Theatre of the mind could later skip the cube events and use `move` alone, without anything built
+for it now. But every rule that listens to the cube events does nothing without them, so theatre
+of the mind would need its own versions of those rules, or a Room that publishes them each time a
+move crosses something that matters ("passes through the wall", "leaves the orc's reach").
 
 ### Attacks
 

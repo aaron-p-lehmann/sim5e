@@ -1,100 +1,163 @@
 # Rooms, motion and basic controllers
 
-A design for one pull request: the Room, units moving across it square by square, and a simple
-controller that takes a unit's turn. It builds on [events.md](events.md) (the Room as the
-publisher for the place, `move` and `step`, the room's geometry kept in code) and
-[data_files.md](data_files.md) (the Unit holds a frozen leaf and everything that changes, such as
-its position). Names in `backticks` are proposed and can change.
+A design for one pull request: the Room, units moving through it cube by cube, opportunity
+attacks, and a simple controller that takes a unit's turn, with the Echo House rules for them
+built in the same pull request: "logic that I need for my game that isn't covered in base is
+something I want to have sooner rather than later." It builds on [events.md](events.md) (the Room
+as the publisher for the place, the room's geometry kept in code) and
+[data_files.md](data_files.md). Names in `backticks` are proposed and can change.
 
-## 1. Rooms
+## 1. Cubes and rooms
 
+- The space is **5-foot cubes**, each named by whole numbers `[x, y, z]`, with `z` counting
+  5-foot steps up. Height matters from the start: Echo House "has both fliers and pits, as well as
+  climbing on huge enemies, and falling is a large part of the combat."
 - A **Room** is code: a slotted dataclass holding its frozen layout from a room data file, the way
-  a Unit holds its stats, plus its own board (`room:<name>`) and the units in it.
-- The floor is **5-foot squares**, each named by whole numbers `[x, y]`, with `[0, 0]` in one
-  corner. It's flat: no height, flying or climbing yet.
-- A room's data file gives:
-  - `size`: `[width, length]`, in squares.
-  - `walls`: the squares nobody can enter. A wall takes up a whole square.
+  a Unit holds its stats, plus its own board (`room:<name>`).
+- A room's data file gives, from a new abstract mixin `base/datafiles/mixins/room.json` with its
+  schema in `base/datafiles/schemas/room.json`:
+  - `size`: `[width, length, height]`, in cubes.
+  - `floor_heights`: the squares whose floor isn't at 0, each with its height in cubes. A pit is
+    floor below 0; a ledge or balcony is floor above it.
+  - `walls`: the cubes nobody can enter. A wall takes up a whole cube, which isn't exactly how
+    Echo House runs things, "but it's basically how I run things." Thin walls between two open
+    cubes (a door, a fence) can come later as edges.
   - `difficult_terrain`: the squares that cost an extra 5 feet to enter.
-  These come from a new abstract mixin, `base/datafiles/mixins/room.json`, with its schema in
-  `base/datafiles/schemas/room.json`.
-- **Where units are**: each Unit keeps its own position, its corner square nearest `[0, 0]`, as
-  data_files.md already says. The Room holds the list of units in it, and a fight puts each unit
-  in the room at its starting square.
-- **Size**: a unit takes up `space_feet` / 5 squares on each side, and at least one square, so a
-  Large ogre takes up 2 by 2. A Tiny creature takes one square too, for now.
-- **Distance** between two units is measured between the nearest squares they take up. By the
-  book (PHB "Playing on a Grid") every square costs 5 feet to enter, diagonals included, so the
-  distance is the larger of the two counts across and along, times 5. The DMG's variant, where
-  every second diagonal costs 10 feet, is a house rule: a `diagonals` setting in the movement
-  rules, next to the attack rules, `every_square_5_feet` in base.
-- **Who can pass where**, by the book: a unit can move through an ally's space but not an
-  enemy's, and can't end its move in anyone's space. The exception for creatures two sizes apart
-  comes later.
-- The Room answers the plain questions as methods: the distance between two units, whether a unit
-  could stand at a square, and the cheapest path for a unit from where it is to any square within
-  some distance of a target (difficult terrain costing double). It settles a proposed path by
-  hearing `move_attempt` on its own board (section 2).
+  - `hazards`: pits and traps, each with where it is and whether it's hidden.
 
-## 2. Motion
+## 2. Units as boxes of cubes
 
-A unit moves along a path of squares, publishing on the room's board:
+- Each unit takes up a **box of cubes**. "The cubes represent the space opponents can't walk
+  through, not the actual shape of the creature," so the box is the design, not a stand-in for
+  real shapes.
+- A box is its footprint, `space_feet` / 5 cubes on each side (at least one, so a Tiny creature
+  takes a whole cube), and a height in cubes, `height_squares`, a new field in each size's data
+  file. The book gives creatures no height, so base makes every size as tall as it's wide (Tiny,
+  Small and Medium 1, Large 2, Huge 3, Gargantuan 4).
+- A unit has an **elevation**: how far above its square's floor the bottom of its box is. A
+  walking unit stands on the floor; a flier can be above it.
+- **Echo House** (its own size and species files): Medium is 2 cubes tall. A species has a body
+  plan, `upright` (humanoids) or `lengthwise` (quadrupeds, birds, serpents), because "prone units
+  or quadrupeds/birds have their large dimension in the xy plane, humanoids standing up are in
+  the yz plane." A lengthwise box lays its long side flat, so a Medium wolf is 1 by 2 cubes on the
+  floor and 1 high. Prone turns an upright unit lengthwise and standing turns it back, each
+  needing the cubes it would take to be free. The long side points the way the unit last moved,
+  along whichever of across or along it moved more (a diagonal step keeps the way it pointed);
+  a fight's file sets it where a unit starts.
 
-1. `move_attempt`: the mover, its path, and whether it chose to move. The Room cuts the path short
-   at the first square the mover can't enter, which only covers what the mover could know (walls,
-   other units). A hidden pit trap will act on `step` instead. The path is changeable on the
-   event, and the mover reads the settled path back once the attempt is done.
-2. For each square on the settled path:
-   1. `step_attempt`: the mover, the square it leaves, the square it enters, and the cost in feet,
-      starting at 5. Difficult terrain adds 5. An opportunity attack hears it here, before the
-      mover leaves its reach.
-   2. The mover checks it's still standing (an opportunity attack may have dropped it) and that it
-      has the movement left to pay the cost. If not, the move ends here.
-   3. The cost comes off its movement left, its position changes, and it publishes `step`.
-3. `move`: once the steps are done, the squares it actually walked, so a rule that cares where a
-   move ended can read it.
+## 3. Where things are: the Room's two maps
 
-Each unit has **movement left** this turn, set to its walking speed when its turn starts.
+The Room keeps where everything is, in two maps, so both questions are one lookup: "Characters
+won't be able to hardly do anything in combat without checking both."
 
-Forced movement, teleporting, Dash and Disengage come later.
+- By object: `{object_id: {"occupies": [cubes], "threatens": [cubes]}}`.
+- By cube: `{cube: {"occupied_by": [object_ids], "threatened_by": [unit_ids]}}`.
 
-## 3. Opportunity attacks
+This replaces data_files.md's line that put position on the Unit.
 
-The first real reaction option. An opportunity attack listens on the room's board for
-`step_attempt` and acts when an enemy who chose to move is leaving its owner's reach: from a
-square within reach to one outside it. It attacks with its owner's melee attack, whose reach (5
-feet unless a weapon says otherwise) sets how far the owner threatens. Like every reaction option,
-it spends the owner's one reaction.
+- One Room method changes both maps, and it's the only way anything moves, so the two can never
+  disagree.
+- Ids are the ids the core already makes at runtime for boards (`unit:goblin-2`), so the log and
+  the maps name things the same way.
+- The cubes a unit occupies change at every step. The cubes it threatens (those within reach of
+  its box) are worked out where a move ends, since nobody else moves while a unit is moving: the
+  Room listens for `move` on its own board, for every move, forced ones included, so a unit
+  pushed in the middle of someone else's move threatens the right cubes the moment it lands.
+  They're worked out again when a unit's reach changes. A unit that can't react right now still
+  threatens its cubes; the opportunity attack itself checks whether its owner can act.
+- A cube holds one object. A unit with `enters_occupied_cubes` in its file can move into a cube
+  someone else occupies, and nobody without it can move into that unit's cube; `occupied_by` lists
+  both. Echo House's flying heads have it. They impose nothing on the unit they're with: "It's
+  just annoying in fiction, not mechanically."
+- By the book, a unit can move through an ally's cubes but not an enemy's, and can't end its move
+  in another's. The book's exception for creatures two sizes apart comes later.
 
-## 4. Sides
+## 4. Distance and paths
 
-A fight puts each unit on a side, such as `party` or `monsters`, when it places the unit. An enemy
-is a unit on another side. A creature's own file doesn't say its side, since the same goblin can
-fight for either.
+- **Distance** between two units is measured between the nearest cubes of their boxes: the
+  largest of the three counts (across, along, up), times 5. Every cube costs 5 feet, diagonals
+  included, in base and in Echo House. A setting for the DMG's 5-10-5 variant would go next to the
+  attack rules, but nothing would set it yet, so there's none. Reach, areas and falling all ask
+  the Room through this one distance.
+- The Room finds paths, with a search written here (the standard library's `heapq`, cheapest path
+  by movement cost), and the controller only says where it wants to end up.
+  - A cube's cost is the Room's own geometry, worked out in its code: 5 feet, 5 more in difficult
+    terrain, 5 more going up without a climbing speed. A flying speed moves in any direction.
+  - The search for a unit avoids only the hidden hazards that unit knows about. The Room keeps, for
+    each unit, the hidden hazards it knows: none at the start, learned by spotting one (a check,
+    once checks are built) or by seeing it go off. Hazards that aren't hidden everyone knows.
+  - A step that would leave a cube threatened by an enemy gets a large extra cost, so the search
+    avoids it when another path exists but takes it when it's the only way in. It counts only
+    enemies who still have their reaction and whose opportunity attacks the mover isn't immune to.
 
-## 5. Basic controllers
+## 5. Motion
 
+A unit moves along a path of cubes. For each cube, on the room's board:
+
+1. The Room checks the next cube can be entered (not a wall, not full) and costs no more than the
+   mover's movement left. If not, the move ends here.
+2. `leaving_cube`: the mover, the cube it leaves and the cube it enters. Rules that act before
+   the mover leaves listen here: an opportunity attack, "right before the creature leaves your
+   reach", and whatever stops the mover (speed 0).
+3. The mover checks it's still standing and still able to move. If not, the move ends here.
+4. The cost comes off its movement left, the Room moves it, and it publishes `entering_cube`.
+   Rules about where the mover now is listen here: a hidden pit or trap, Spike Growth, an area's
+   edge.
+
+Then `move`: the cubes it walked, so a rule that cares where a move ended can read it, and the
+Room works out threatened cubes again. There's no `move_attempt`, since the path already comes from
+the Room's own search.
+
+- Each unit has **movement left** this turn, a plain field set to its speed when its turn starts.
+  Movement moves onto resource events when actions do.
+- **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
+  knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, so
+  feather fall or Slow Fall can step in. By the book, 1d6 bludgeoning per 10 feet, at most 20d6,
+  and it lands prone.
+- Forced movement publishes the same events with the mover marked unwilling, so it provokes no
+  opportunity attacks. Teleporting, Dash and Disengage come later.
+- **Climbing onto a bigger creature** (Echo House has several fights with it) comes in its own
+  pull request: the climber's position moves with the creature, and getting on is a contest.
+
+## 6. Opportunity attacks
+
+A `ReactionOption` every unit gets, in code until abilities come from data files. It listens on
+the room's board for `leaving_cube` and acts when an enemy who chose to move leaves a cube its
+owner threatens for one it doesn't, if its owner can still react. It attacks with its owner's
+melee attack and spends the reaction, like every reaction option.
+
+## 7. Sides
+
+A fight puts each unit on a side, such as `party` or `monsters`, in a `side` field on the Unit. An
+enemy is a unit on another side. A creature's own file doesn't say its side, since the same goblin
+can fight for either.
+
+## 8. Basic controllers
+
+- The Controller holds its frozen settings, the object built from its controller data file (the
+  first code in `base/lib` to use the generated classes). Units stay on the stand-in `UnitStats`,
+  which gains a speed, a size and a reach, until a party is statted out.
 - The Controller gets a `take_turn` method, and the Fight a `take_turn` that starts a unit's turn
-  and asks its controller to take it.
-- The Controller holds its frozen settings from the controller data file, the way a Unit holds
-  its stats. This pull request reads two of them:
-  - `target_preferences`: which living enemy to go after, narrowing by each preference in turn.
-    This pull request handles `nearest` and `lowest_hit_points`.
-  - `risks_opportunity_attacks`: when false, the path avoids leaving an enemy's reach where it
-    can, and the unit stays put rather than provoke.
-- The rule: pick a target; if it isn't in reach, move along the cheapest path to a square within
-  reach of it; then, if it's in reach, attack it once with the unit's melee attack.
+  and asks its controller to take it. Rounds, a turn's end and deciding who won come with the
+  simple fight.
+- This pull request reads two settings:
+  - `target_preferences`: `nearest` and `lowest_hit_points`. A file naming `concentrating` or
+    `last_attacker` gets a clear error until they're built.
+  - `risks_opportunity_attacks`: when true, the path search drops the extra cost on steps that
+    provoke. "There's all sorts of nuances to movement and AoAs, but it isn't necessary
+    immediately."
+- The rule: pick a target; if it isn't in reach, move along the cheapest path to a cube within
+  reach of it; then, if it's in reach, attack once with the unit's melee attack. `keeps_distance_feet`,
+  `retreats_below_hit_points_percent` and `rations_resources` go unread for now.
 
-## 6. What the event core needs
+## 9. What the event core needs
 
-Nothing new, as far as I can see. `move_attempt` and `step_attempt` are slotted, changeable events
-like `potential_hit`, so the Room and difficult terrain can change them. An opportunity attack is
-a whole attack published on other boards while the room's board is delivering `step_attempt`,
-which the core already handles. `tools/time_events.py` switches from its stand-in movement events
-to the real ones, and I'll post its numbers on this pull request.
+Nothing new. `leaving_cube` and `entering_cube` carry no results, so they're frozen. An
+opportunity attack is a whole attack published on other boards while the room's board is
+delivering `leaving_cube`, which the core already handles. `tools/time_events.py` switches from
+its stand-in movement events to the real ones, and I'll post its numbers on this pull request.
 
-## 7. Not in this pull request
+## 10. Not in this pull request
 
-Line of sight, cover, areas, height and flying, rounds and deciding who won, the action economy
-beyond one attack and a move, and hooking Units up to the creature files (the stats stay the
-stand-in `UnitStats`, gaining a walking speed, a size and a reach, until a party is statted out).
+Line of sight, cover, areas, climbing onto creatures, teleporting, the action economy beyond one
+attack and a move, rounds and deciding who won, and hooking Units up to the creature files.
