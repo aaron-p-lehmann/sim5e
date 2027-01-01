@@ -16,14 +16,19 @@ as the publisher for the place, the room's geometry kept in code) and
   a Unit holds its stats, plus its own board (`room:<name>`).
 - A room's data file gives, from a new abstract mixin `base/datafiles/mixins/room.json` with its
   schema in `base/datafiles/schemas/room.json`:
-  - `size`: `[width, length, height]`, in cubes.
-  - `floor_heights`: the squares whose floor isn't at 0, each with its height in cubes. A pit is
-    floor below 0; a ledge or balcony is floor above it.
-  - `walls`: the cubes nobody can enter. A wall takes up a whole cube, which isn't exactly how
-    Echo House runs things, "but it's basically how I run things." Thin walls between two open
-    cubes (a door, a fence) can come later as edges.
-  - `difficult_terrain`: the squares that cost an extra 5 feet to enter.
-  - `hazards`: pits and traps, each with where it is and whether it's hidden.
+  - `size`: `[width, length, height]`, in cubes. Every cube inside the room is solid or open;
+    nothing goes past the room's edge, and its bottom counts as solid ground. (Joseph: "Why not
+    have cubes that characters can occupy, cubes they can't, and the edge of the room?")
+  - `solid`: boxes of cubes nobody can be in, each a corner, a size and `climbable`: walls, the
+    ground, each story's floor, ledges, stairs. A wall takes up a whole cube, which isn't exactly
+    how Echo House runs things, "but it's basically how I run things." Thin walls between two open
+    cubes (a door, a fence) can come later as edges. A tower of several stories is its floors and
+    ledges as solid cubes, with open cubes under and over them; a pit is a column with no solid
+    cubes down to a lower level.
+  - `difficult_terrain`: boxes of open cubes that cost an extra 5 feet to walk into, so two
+    stories over one square can differ.
+  - `hidden`: boxes of open cubes a unit takes for solid until it learns of them, like a hidden
+    pit. Traps come later.
 
 ## 2. Units as boxes of cubes
 
@@ -34,8 +39,8 @@ as the publisher for the place, the room's geometry kept in code) and
   takes a whole cube), and a height in cubes, `height_squares`, a new field in each size's data
   file. The book gives creatures no height, so base makes every size as tall as it's wide (Tiny,
   Small and Medium 1, Large 2, Huge 3, Gargantuan 4).
-- A unit has an **elevation**: how far above its square's floor the bottom of its box is. A
-  walking unit stands on the floor; a flier can be above it.
+- A unit stands on the nearest solid cube below its box, or on the room's bottom. A walking unit
+  stands there; a flier can be above it.
 - **Echo House** (its own size and species files): Medium is 2 cubes tall. A species has a body
   plan, `upright` (humanoids) or `lengthwise` (quadrupeds, birds, serpents), because "prone units
   or quadrupeds/birds have their large dimension in the xy plane, humanoids standing up are in
@@ -84,9 +89,13 @@ This replaces data_files.md's line that put position on the Unit.
   - A cube's cost is the Room's own geometry, worked out in its code: 5 feet, 5 more in difficult
     terrain. A step up one cube is stairs or a slope, at no extra cost; a step up two or more is
     a climb, 5 more a cube without a climbing speed. A flying speed moves in any direction.
-  - The search for a unit avoids only the hidden hazards that unit knows about. The Room keeps, for
-    each unit, the hidden hazards it knows: none at the start, learned by spotting one (a check,
-    once checks are built) or by seeing it go off. Hazards that aren't hidden everyone knows.
+  - The search for a unit avoids only the hidden cubes that unit knows about. The Room keeps, for
+    each unit, the hidden cubes it knows: none at the start, learned by falling through them, and
+    later by spotting them (a check, once checks are built). What isn't hidden everyone knows.
+  - A walker steps on the level and stands on what's there: where the way is open, on what's
+    under it, at most one cube down; where solid cubes block it, on top of them. Up one cube is
+    stairs; more is a climb, allowed only past climbable cubes, even with a climbing speed, which
+    only saves the extra cost.
   - A step that would leave a cube threatened by an enemy gets a large extra cost, so the search
     avoids it when another path exists but takes it when it's the only way in. It counts only
     enemies who still have their reaction and whose opportunity attacks the mover isn't immune to.
@@ -95,7 +104,7 @@ This replaces data_files.md's line that put position on the Unit.
 
 A unit moves along a path of cubes. For each cube, on the room's board:
 
-1. The Room checks the next cube can be entered (not a wall, not full), that one of the mover's
+1. The Room checks the next cube can be entered (not solid, not full), that one of the mover's
    speeds allows the step, and that it costs no more than the mover's movement left. If not, the
    move ends here.
 2. `leaving_cube`: the mover, the cube it leaves and the cube it enters, on the mover's board and

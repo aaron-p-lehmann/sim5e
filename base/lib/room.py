@@ -23,8 +23,6 @@ if typing.TYPE_CHECKING:
 
 # A cube: how many cubes across, along and up from the room's corner
 type Cube = tuple[int, int, int]
-# A square of the floor: how many cubes across and along from the room's corner
-type Square = tuple[int, int]
 
 FEET_PER_CUBE = 5
 
@@ -33,7 +31,7 @@ FEET_PER_CUBE = 5
 PROVOKING_COST = 1000
 
 # The cubes a step can go to: one cube in any direction. A walker uses only those on the level,
-# and the floor decides how high it stands.
+# and what's under it, or in front of it, decides how high it stands.
 DIRECTIONS: tuple[Cube, ...] = tuple(
     (across, along, up)
     for across in (-1, 0, 1)
@@ -122,43 +120,61 @@ def facing_after(start: Cube, end: Cube, facing: Facing) -> Facing:
     return result
 
 
+def cubes_in(
+    corner: collections.abc.Sequence[int], size: collections.abc.Sequence[int]
+) -> set[Cube]:
+    """The cubes of a box given by its corner nearest the room's corner and its size in cubes."""
+    return {
+        (corner[0] + across, corner[1] + along, corner[2] + up)
+        for across in range(size[0])
+        for along in range(size[1])
+        for up in range(size[2])
+    }
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class RoomLayout:
-    """What a room's data file gives: its size and what's in it, fixed for the fight.
+    """What a room's data file gives: its size and what's in it, fixed for the fight. Every cube
+    inside the room is solid or open; nothing goes past the room's edge, and its bottom counts as
+    solid ground.
 
     Fields:
         name: the room's name, which names its board.
         size: how many cubes across, along and up the room is.
-        walls: the cubes nobody can enter.
-        difficult_terrain: the squares that cost an extra 5 feet to enter.
-        floor_heights: the squares whose floor isn't at 0, each with its height in cubes. A pit
-            is floor below 0.
-        hidden: the squares in floor_heights that a unit doesn't know about until it learns of
-            them, such as a hidden pit.
+        solid: the cubes nobody can be in: walls, the ground, floors, ledges and stairs. A unit
+            stands on the nearest one below it.
+        climbable: the solid cubes a unit can climb past.
+        difficult_terrain: the open cubes that cost an extra 5 feet to walk into.
+        hidden: the open cubes a unit takes for solid until it learns of them, such as a hidden
+            pit.
     """
 
     name: str
     size: Cube
-    walls: frozenset[Cube]
-    difficult_terrain: frozenset[Square]
-    floor_heights: frozendict[Square, int]
-    hidden: frozenset[Square]
+    solid: frozenset[Cube]
+    climbable: frozenset[Cube]
+    difficult_terrain: frozenset[Cube]
+    hidden: frozenset[Cube]
 
 
-class FloorHeightData(typing.Protocol):
-    """One entry in a room data file's floor_heights."""
-
-    @property
-    def square(self) -> collections.abc.Sequence[int]:
-        """The square, across and along."""
+class BoxData(typing.Protocol):
+    """One box in a room data file: its corner nearest the room's corner and its size."""
 
     @property
-    def height(self) -> int:
-        """Its floor's height, in cubes."""
+    def corner(self) -> collections.abc.Sequence[int]:
+        """The box's corner, across, along and up."""
 
     @property
-    def hidden(self) -> bool:
-        """Whether units don't know about it until they learn of it."""
+    def size(self) -> collections.abc.Sequence[int]:
+        """How many cubes across, along and up it is."""
+
+
+class SolidBoxData(BoxData, typing.Protocol):
+    """One box of solid cubes in a room data file."""
+
+    @property
+    def climbable(self) -> bool:
+        """Whether a unit can climb past its cubes."""
 
 
 class RoomData(typing.Protocol):
@@ -173,31 +189,36 @@ class RoomData(typing.Protocol):
         """Across, along and up, in cubes."""
 
     @property
-    def walls(self) -> collections.abc.Sequence[collections.abc.Sequence[int]]:
-        """The cubes nobody can enter."""
+    def solid(self) -> collections.abc.Sequence[SolidBoxData]:
+        """The boxes of solid cubes."""
 
     @property
-    def difficult_terrain(self) -> collections.abc.Sequence[collections.abc.Sequence[int]]:
-        """The squares that cost an extra 5 feet to enter."""
+    def difficult_terrain(self) -> collections.abc.Sequence[BoxData]:
+        """The boxes of open cubes that cost an extra 5 feet to walk into."""
 
     @property
-    def floor_heights(self) -> collections.abc.Sequence[FloorHeightData]:
-        """The squares whose floor isn't at 0."""
+    def hidden(self) -> collections.abc.Sequence[BoxData]:
+        """The boxes of open cubes units take for solid until they learn of them."""
 
 
 def layout_from(data: RoomData) -> RoomLayout:
-    """The layout a room's data file gives, with its coordinates as the tuples the Room uses."""
+    """The layout a room's data file gives, with each box's cubes listed as the Room uses them."""
+    solid: set[Cube] = set()
+    climbable: set[Cube] = set()
+    for box in data.solid:
+        cubes = cubes_in(box.corner, box.size)
+        solid |= cubes
+        if box.climbable:
+            climbable |= cubes
     return RoomLayout(
         data.name,
         (data.size[0], data.size[1], data.size[2]),
-        frozenset((wall[0], wall[1], wall[2]) for wall in data.walls),
-        frozenset((square[0], square[1]) for square in data.difficult_terrain),
-        frozendict(
-            {(entry.square[0], entry.square[1]): entry.height for entry in data.floor_heights}
-        ),
+        frozenset(solid),
+        frozenset(climbable),
         frozenset(
-            (entry.square[0], entry.square[1]) for entry in data.floor_heights if entry.hidden
+            cube for box in data.difficult_terrain for cube in cubes_in(box.corner, box.size)
         ),
+        frozenset(cube for box in data.hidden for cube in cubes_in(box.corner, box.size)),
     )
 
 
@@ -247,7 +268,7 @@ class Room(base.lib.events.Subscriber):
         units: the units in the room, by id.
         placements: the map by object.
         cubes: the map by cube, holding only cubes something occupies or threatens.
-        known: for each unit's id, the hidden squares it has learned of.
+        known: for each unit's id, the hidden cubes it has learned of.
     """
 
     core: dataclasses.InitVar[base.lib.events.EventCore]
@@ -256,7 +277,7 @@ class Room(base.lib.events.Subscriber):
     units: dict[str, base.lib.unit.Unit] = dataclasses.field(default_factory=dict, init=False)
     placements: dict[str, Placement] = dataclasses.field(default_factory=dict, init=False)
     cubes: dict[Cube, CubeContents] = dataclasses.field(default_factory=dict, init=False)
-    known: dict[str, set[Square]] = dataclasses.field(default_factory=dict, init=False)
+    known: dict[str, set[Cube]] = dataclasses.field(default_factory=dict, init=False)
 
     def __post_init__(self, core: base.lib.events.EventCore) -> None:
         self.board = core.new_board("room", self.layout.name)
@@ -310,7 +331,7 @@ class Room(base.lib.events.Subscriber):
 
     def update_threatens(self, unit: base.lib.unit.Unit) -> None:
         """Work out again, in both maps, the cubes unit threatens: those within its reach of its
-        box, outside the box and the walls."""
+        box, outside the box and the solid cubes."""
         unit_id = unit.board.board_id
         placement = self.placements[unit_id]
         for cube in placement.threatens:
@@ -322,7 +343,7 @@ class Room(base.lib.events.Subscriber):
             self.cubes.setdefault(cube, CubeContents()).threatened_by.add(unit_id)
 
     def cubes_within(self, box: frozenset[Cube], feet: int) -> frozenset[Cube]:
-        """The cubes in the room, outside box and the walls, within feet of it."""
+        """The open cubes in the room, outside box, within feet of it."""
         reach = feet // FEET_PER_CUBE
         spans = [
             range(
@@ -340,11 +361,9 @@ class Room(base.lib.events.Subscriber):
         )
 
     def is_open(self, cube: Cube) -> bool:
-        """True if cube is inside the room, at or above its square's floor (so a pit's cubes are
-        open, and the ground under a ledge isn't), and isn't a wall."""
-        inside = 0 <= cube[0] < self.layout.size[0] and 0 <= cube[1] < self.layout.size[1]
-        above_floor = inside and self.floor_height((cube[0], cube[1])) <= cube[2]
-        return above_floor and cube[2] < self.layout.size[2] and cube not in self.layout.walls
+        """True if cube is inside the room and isn't solid."""
+        inside = all(0 <= cube[axis] < self.layout.size[axis] for axis in range(3))
+        return inside and cube not in self.layout.solid
 
     def distance(self, first: base.lib.unit.Unit, second: base.lib.unit.Unit) -> int:
         """How far apart two units are, in feet, between the nearest cubes of their boxes."""
@@ -376,22 +395,28 @@ class Room(base.lib.events.Subscriber):
             if other_id != unit_id
         )
 
-    def floor_height(self, square: Square) -> int:
-        """The height of square's floor, in cubes."""
-        return self.layout.floor_heights.get(square, 0)
+    def floor_under(
+        self, unit: base.lib.unit.Unit, corner: Cube, facing: Facing, as_known: bool
+    ) -> int:
+        """The height unit's box at corner would stand at: on top of the highest solid cube
+        below any of its bottom cubes, or on the room's bottom, at 0, where there's none.
 
-    def known_floor_height(self, unit: base.lib.unit.Unit, square: Square) -> int:
-        """The height of square's floor as unit knows it: 0 for a hidden square it hasn't learned
-        of."""
-        is_unknown = (
-            square in self.layout.hidden and square not in self.known[unit.board.board_id]
-        )
-        return 0 if is_unknown else self.floor_height(square)
-
-    def floor_under(self, unit: base.lib.unit.Unit, corner: Cube, facing: Facing) -> int:
-        """The highest floor under unit's box at corner, which is what it would stand on."""
-        box = box_at(corner, unit.stats.room.body, facing)
-        return max(self.floor_height((cube[0], cube[1])) for cube in box)
+        Arguments:
+            unit: whose box it is.
+            corner: where the box's corner is.
+            facing: which way its long side points.
+            as_known: whether to go by what unit knows, taking the hidden cubes it hasn't
+                learned of for solid, rather than by the room as it is.
+        """
+        unknown = self.layout.hidden - self.known[unit.board.board_id] if as_known else set()
+        heights = [0]
+        for cube in box_at(corner, unit.stats.room.body, facing):
+            for below in range(cube[2] - 1, -1, -1):
+                column_cube = (cube[0], cube[1], below)
+                if column_cube in self.layout.solid or column_cube in unknown:
+                    heights.append(below + 1)
+                    break
+        return max(heights)
 
     def step_cost(
         self, unit: base.lib.unit.Unit, start: Place, end: Place, moved: int
@@ -405,8 +430,9 @@ class Room(base.lib.events.Subscriber):
         ground goes by whichever allowed speed costs least, walking first when they cost the same,
         so a unit that can fly still walks while its walking speed allows. Walking costs 5 feet,
         5 more into difficult terrain; a step up one cube is stairs or a slope, at no extra cost.
-        A step up two or more is a climb: by the climbing speed, at 5 feet, if the unit has one,
-        and otherwise by walking, at 5 more for each cube climbed (PHB p.182).
+        A step up two or more is a climb past the solid cubes in front, which must all be
+        climbable: by the climbing speed, at 5 feet, if the unit has one, and otherwise by
+        walking, at 5 more for each cube climbed (PHB p.182).
 
         Arguments:
             unit: who steps.
@@ -416,22 +442,24 @@ class Room(base.lib.events.Subscriber):
         """
         rise = end[0][2] - start[0][2]
         is_on_ground = all(
-            corner[2]
-            == max(
-                self.known_floor_height(unit, (cube[0], cube[1]))
-                for cube in box_at(corner, unit.stats.room.body, facing)
-            )
+            self.floor_under(unit, corner, facing, True) == corner[2]
             for corner, facing in (start, end)
         )
+        end_box = box_at(end[0], unit.stats.room.body, end[1])
         walking = FEET_PER_CUBE
-        if (end[0][0], end[0][1]) in self.layout.difficult_terrain:
+        if end_box & self.layout.difficult_terrain:
             walking += FEET_PER_CUBE
         if rise > 1:
             walking += rise * FEET_PER_CUBE
+        climbed = {
+            (cube[0], cube[1], height)
+            for cube in end_box
+            for height in range(start[0][2], end[0][2])
+        } & self.layout.solid
         choices: list[tuple[str, int]] = [("flying", FEET_PER_CUBE)]
-        if is_on_ground and rise > 1:
+        if is_on_ground and rise > 1 and climbed <= self.layout.climbable:
             choices = [("climbing", FEET_PER_CUBE), ("walking", walking), *choices]
-        elif is_on_ground:
+        elif is_on_ground and rise <= 1:
             choices = [("walking", walking), *choices]
         speeds = unit.stats.room.speeds
         allowed = [cost for speed, cost in choices if moved + cost <= speeds.get(speed, 0)]
@@ -468,22 +496,28 @@ class Room(base.lib.events.Subscriber):
         """
         return PathSearch(self, unit, avoids_provoking).search(is_goal)
 
-    def learn(self, unit: base.lib.unit.Unit, squares: collections.abc.Iterable[Square]) -> None:
-        """unit learns of the hidden squares among squares, as when it falls into one."""
-        self.known[unit.board.board_id].update(
-            square for square in squares if square in self.layout.hidden
-        )
+    def learn(self, unit: base.lib.unit.Unit, cubes: collections.abc.Iterable[Cube]) -> None:
+        """unit learns of the hidden cubes among cubes, as when it falls through them."""
+        self.known[unit.board.board_id].update(set(cubes) & self.layout.hidden)
 
     def fall_if_unsupported(self, unit: base.lib.unit.Unit) -> bool:
         """Drop unit to the floor if it isn't a flier and nothing is under it, as when it walks
-        over a hidden pit: it learns of the squares under it, the fall is published, it lands, and
+        over a hidden pit: it learns of the hidden cubes it falls through, the fall is published,
+        it lands, and
         it takes the book's falling damage, 1d6 bludgeoning for each 10 feet, at most 20d6, with
         the fall as its cause, so rules like Slow Fall can lower it. Returns whether it fell."""
         placement = self.placement_of(unit)
-        floor = self.floor_under(unit, placement.corner, placement.facing)
+        floor = self.floor_under(unit, placement.corner, placement.facing, False)
         falls = not unit.is_flier() and placement.corner[2] > floor
         if falls:
-            self.learn(unit, {(cube[0], cube[1]) for cube in placement.occupies})
+            self.learn(
+                unit,
+                {
+                    (cube[0], cube[1], height)
+                    for cube in placement.occupies
+                    for height in range(floor, placement.corner[2])
+                },
+            )
             fall = base.lib.event_kinds.Fall(unit, (placement.corner[2] - floor) * FEET_PER_CUBE)
             self.board.publish(fall)
             landing = (placement.corner[0], placement.corner[1], floor)
@@ -595,8 +629,11 @@ class PathSearch:
 
     def next_places(self, here: Place) -> list[Place]:
         """Where the unit's box could go in one step from here, as the unit knows the room: any
-        direction for a flier; for a walker, a step on the level onto the floor there, climbing up
-        or stepping down at most one cube, so it doesn't walk into a pit it knows of."""
+        direction for a flier; for a walker, a step on the level, standing on what's there. Where
+        the way on the level is open, it stands on what's under it, at most one cube down, so it
+        doesn't walk into a drop it knows of. Where solid cubes block it, it goes up onto them: up
+        one cube is stairs, and more is a climb, which step_cost allows only past climbable
+        cubes."""
         corner, facing = here
         steps: list[Place] = []
         if self.unit.is_flier():
@@ -607,13 +644,27 @@ class PathSearch:
             for direction in LEVEL_DIRECTIONS:
                 level = step_to(corner, direction)
                 new_facing = facing_after(corner, level, facing)
-                floor = max(
-                    self.room.known_floor_height(self.unit, (cube[0], cube[1]))
-                    for cube in box_at(level, self.unit.stats.room.body, new_facing)
-                )
-                if floor >= corner[2] - 1:
-                    steps.append(((level[0], level[1], floor), new_facing))
+                standing = self.standing_after(level, new_facing)
+                if standing is not None and standing >= corner[2] - 1:
+                    steps.append(((level[0], level[1], standing), new_facing))
         return [step for step in steps if self.room.can_enter(self.unit, self.box(step), False)]
+
+    def standing_after(self, level: Cube, facing: Facing) -> int | None:
+        """The height a walker's box would stand at after a step on the level to level: on what's
+        under it, if its box is open there; otherwise on top of what blocks it, the lowest height
+        above where the box is open. None if nothing above is open either."""
+        body = self.unit.stats.room.body
+        height = level[2]
+        while height < self.room.layout.size[2] and not all(
+            self.room.is_open(cube) for cube in box_at((level[0], level[1], height), body, facing)
+        ):
+            height += 1
+        result: int | None = None
+        if height == level[2]:
+            result = self.room.floor_under(self.unit, level, facing, True)
+        elif height < self.room.layout.size[2]:
+            result = height
+        return result
 
     def provokes(self, start: frozenset[Cube], end: frozenset[Cube]) -> bool:
         """True if a step from box start to box end leaves the reach of an enemy who still has

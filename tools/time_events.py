@@ -77,7 +77,7 @@ def squares_per_second(count: int) -> float:
     with WATCHERS enemies two rows away, each with an opportunity attack watching every step, and
     difficult terrain on every other square. Returns cubes moved per second."""
     core = base.test.building.new_core()
-    row = [(column, 0) for column in range(SQUARES_PER_MOVE + 1)]
+    row = [(column, 0, 0) for column in range(SQUARES_PER_MOVE + 1)]
     room = base.test.building.new_room(
         core, (max(SQUARES_PER_MOVE + 1, WATCHERS), 3, 1), difficult_terrain=frozenset(row[::2])
     )

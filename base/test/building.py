@@ -198,22 +198,32 @@ def new_room(  # pylint: disable=too-many-arguments
     core: base.lib.events.EventCore,
     size: base.lib.room.Cube = (10, 10, 4),
     *,
-    walls: frozenset[base.lib.room.Cube] = frozenset(),
-    difficult_terrain: frozenset[base.lib.room.Square] = frozenset(),
-    floor_heights: dict[base.lib.room.Square, int] | None = None,
-    hidden: frozenset[base.lib.room.Square] = frozenset(),
+    solid: frozenset[base.lib.room.Cube] = frozenset(),
+    climbable: frozenset[base.lib.room.Cube] = frozenset(),
+    difficult_terrain: frozenset[base.lib.room.Cube] = frozenset(),
+    hidden: frozenset[base.lib.room.Cube] = frozenset(),
 ) -> base.lib.room.Room:
-    """A room of this size, 10 by 10 cubes and 4 high unless a test says otherwise, empty and
-    flat unless a test gives it walls, difficult terrain or floors at other heights."""
+    """A room of this size, 10 by 10 cubes and 4 high unless a test says otherwise, empty, with
+    its bottom for ground, unless a test gives it solid cubes, difficult terrain or hidden cubes.
+    Climbable cubes count as solid too."""
     layout = base.lib.room.RoomLayout(
-        "room",
-        size,
-        walls,
-        difficult_terrain,
-        frozendict({} if floor_heights is None else floor_heights),
-        hidden,
+        "room", size, solid | climbable, climbable, difficult_terrain, hidden
     )
     return base.lib.room.Room(core, layout)
+
+
+def ground(
+    size: base.lib.room.Cube, height: int, holes: frozenset[tuple[int, int]] = frozenset()
+) -> frozenset[base.lib.room.Cube]:
+    """Solid ground height cubes deep across a room of this size, but for the columns at holes,
+    which are pits down to the room's bottom."""
+    return frozenset(
+        (across, along, up)
+        for across in range(size[0])
+        for along in range(size[1])
+        for up in range(height)
+        if (across, along) not in holes
+    )
 
 
 @dataclasses.dataclass(slots=True, eq=False)

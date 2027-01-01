@@ -3,7 +3,7 @@
   "schema": [
     "base/datafiles/schemas/room.json"
   ],
-  "walls": [],
+  "solid": [],
   "difficult_terrain": [],
-  "floor_heights": []
+  "hidden": []
 }

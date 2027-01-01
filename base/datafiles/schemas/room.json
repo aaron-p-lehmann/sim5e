@@ -1,67 +1,60 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A room: its size in 5-foot cubes and what's in it, fixed for a fight (base/docs/design/rooms_motion_and_controllers.md, section 1).",
+  "description": "A room: its size in 5-foot cubes and what's in it, fixed for a fight (base/docs/design/rooms_motion_and_controllers.md, section 1). Every cube inside it is solid or open; nothing goes past its edge, and its bottom counts as solid ground.",
   "type": "object",
   "required": [
     "name",
     "size",
-    "walls",
+    "solid",
     "difficult_terrain",
-    "floor_heights"
+    "hidden"
   ],
   "properties": {
     "name": {
       "type": "string"
     },
     "size": {
-      "type": "array",
-      "items": {
-        "type": "integer",
-        "minimum": 1
-      },
-      "minItems": 3,
-      "maxItems": 3,
+      "$ref": "#/$defs/size",
       "description": "How many cubes across, along and up."
     },
-    "walls": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/cube"
-      },
-      "description": "The cubes nobody can enter."
-    },
-    "difficult_terrain": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/square"
-      },
-      "description": "The squares that cost an extra 5 feet to enter."
-    },
-    "floor_heights": {
+    "solid": {
       "type": "array",
       "items": {
         "type": "object",
         "required": [
-          "square",
-          "height",
-          "hidden"
+          "corner",
+          "size",
+          "climbable"
         ],
         "additionalProperties": false,
         "properties": {
-          "square": {
-            "$ref": "#/$defs/square"
+          "corner": {
+            "$ref": "#/$defs/cube"
           },
-          "height": {
-            "type": "integer",
-            "description": "In cubes; below 0 is a pit."
+          "size": {
+            "$ref": "#/$defs/size"
           },
-          "hidden": {
+          "climbable": {
             "type": "boolean",
-            "description": "Whether units don't know of it until they learn of it, like a hidden pit."
+            "description": "Whether a unit can climb past these cubes."
           }
         }
       },
-      "description": "The squares whose floor isn't at 0."
+      "description": "Boxes of cubes nobody can be in: walls, the ground, floors, ledges, stairs. A unit stands on the nearest one below it."
+    },
+    "difficult_terrain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/box"
+      },
+      "description": "Boxes of open cubes that cost an extra 5 feet to walk into."
+    },
+    "hidden": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/box"
+      },
+      "description": "Boxes of open cubes units take for solid until they learn of them, like a hidden pit."
     }
   },
   "$defs": {
@@ -74,14 +67,32 @@
       "minItems": 3,
       "maxItems": 3
     },
-    "square": {
+    "size": {
       "type": "array",
       "items": {
         "type": "integer",
-        "minimum": 0
+        "minimum": 1
       },
-      "minItems": 2,
-      "maxItems": 2
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "box": {
+      "type": "object",
+      "required": [
+        "corner",
+        "size"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "corner": {
+          "$ref": "#/$defs/cube",
+          "description": "The box's corner nearest the room's corner."
+        },
+        "size": {
+          "$ref": "#/$defs/size",
+          "description": "How many cubes across, along and up."
+        }
+      }
     }
   }
 }

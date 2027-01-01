@@ -16,20 +16,25 @@ ALONG = base.lib.room.Facing.ALONG
 
 
 def new_mover(
-    **room_layout: frozenset[base.lib.room.Square],
+    difficult_terrain: frozenset[base.lib.room.Cube] = frozenset(),
+    hidden_pits: frozenset[tuple[int, int]] = frozenset(),
 ) -> tuple[base.lib.room.Room, base.lib.unit.Unit, base.test.building.TestRecorder]:
-    """A room with difficult terrain or hidden squares where a test says, and a Medium walker at
-    (0, 0) with 30 feet to move and a 4 for falling damage, with a log of every publication."""
+    """A room with difficult terrain where a test says, and a Medium walker at (0, 0) with 30 feet
+    to move and a 4 for falling damage, with a log of every publication. With hidden pits, the
+    room has ground 2 cubes deep, the pits go down to its bottom, and the walker stands at 2."""
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
+    size = (10, 10, 4)
+    depth = 2 if hidden_pits else 0
     room = base.test.building.new_room(
         core,
-        difficult_terrain=room_layout.get("difficult_terrain", frozenset()),
-        floor_heights={square: -2 for square in room_layout.get("hidden", frozenset())},
-        hidden=room_layout.get("hidden", frozenset()),
+        size,
+        solid=base.test.building.ground(size, depth, hidden_pits),
+        difficult_terrain=difficult_terrain,
+        hidden=frozenset((pit[0], pit[1], up) for pit in hidden_pits for up in range(depth)),
     )
     mover = base.test.building.new_unit(core, "mover", (4,))
-    room.place(mover, (0, 0, 0), ALONG)
+    room.place(mover, (0, 0, depth), ALONG)
     mover.movement_left = 30
     return room, mover, log
 
@@ -100,7 +105,7 @@ def test_take_step_refuses_a_step_no_speed_allows() -> None:
 
 
 def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
-    room, mover, log = new_mover(difficult_terrain=frozenset({(1, 0)}))
+    room, mover, log = new_mover(difficult_terrain=frozenset({(1, 0, 0)}))
     mover.movement_left = 5
     assert not mover.take_step(room, (1, 0, 0), True)
     assert room.placement_of(mover).corner == (0, 0, 0)
@@ -108,9 +113,9 @@ def test_take_step_refuses_a_step_it_cant_pay_for() -> None:
 
 
 def test_take_step_stops_when_it_falls() -> None:
-    room, mover, _ = new_mover(hidden=frozenset({(1, 0)}))
-    assert not mover.take_step(room, (1, 0, 0), True)
-    assert room.placement_of(mover).corner == (1, 0, -2)
+    room, mover, _ = new_mover(hidden_pits=frozenset({(1, 0)}))
+    assert not mover.take_step(room, (1, 0, 2), True)
+    assert room.placement_of(mover).corner == (1, 0, 0)
     assert mover.hit_points.current == 16
 
 

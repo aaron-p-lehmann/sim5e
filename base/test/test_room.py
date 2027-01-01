@@ -85,12 +85,18 @@ def test_step_to_adds_the_direction() -> None:
 
 
 @dataclasses.dataclass(frozen=True)
-class FloorHeightEntry:
-    """One entry of a room data file's floor_heights, as its class gives it."""
+class BoxEntry:
+    """One box of a room data file, as its class gives it."""
 
-    square: tuple[int, ...]
-    height: int
-    hidden: bool
+    corner: tuple[int, ...]
+    size: tuple[int, ...]
+
+
+@dataclasses.dataclass(frozen=True)
+class SolidBoxEntry(BoxEntry):
+    """One box of solid cubes of a room data file, as its class gives it."""
+
+    climbable: bool
 
 
 @dataclasses.dataclass(frozen=True)
@@ -99,26 +105,37 @@ class RoomFileValues:
 
     name: str
     size: tuple[int, ...]
-    walls: tuple[tuple[int, ...], ...]
-    difficult_terrain: tuple[tuple[int, ...], ...]
-    floor_heights: tuple[FloorHeightEntry, ...]
+    solid: tuple[SolidBoxEntry, ...]
+    difficult_terrain: tuple[BoxEntry, ...]
+    hidden: tuple[BoxEntry, ...]
 
 
-def test_layout_from_turns_a_room_files_values_into_the_layout() -> None:
+def test_cubes_in_lists_every_cube_of_a_box() -> None:
+    assert base.lib.room.cubes_in((1, 2, 0), (2, 1, 2)) == {
+        (1, 2, 0),
+        (2, 2, 0),
+        (1, 2, 1),
+        (2, 2, 1),
+    }
+
+
+def test_layout_from_turns_a_room_files_boxes_into_the_layouts_cubes() -> None:
+    """A climbable wall two cubes high and a smooth pillar are both solid; only the wall's cubes
+    are climbable."""
     values = RoomFileValues(
         "cellar",
         (6, 5, 3),
-        ((1, 1, 0),),
-        ((2, 2),),
-        (FloorHeightEntry((3, 3), -2, True), FloorHeightEntry((4, 4), 1, False)),
+        (SolidBoxEntry((0, 0, 0), (1, 1, 2), True), SolidBoxEntry((3, 3, 0), (1, 1, 1), False)),
+        (BoxEntry((2, 2, 0), (1, 1, 1)),),
+        (BoxEntry((4, 4, 0), (1, 1, 1)),),
     )
     assert base.lib.room.layout_from(values) == base.lib.room.RoomLayout(
         "cellar",
         (6, 5, 3),
-        frozenset({(1, 1, 0)}),
-        frozenset({(2, 2)}),
-        frozendict({(3, 3): -2, (4, 4): 1}),
-        frozenset({(3, 3)}),
+        frozenset({(0, 0, 0), (0, 0, 1), (3, 3, 0)}),
+        frozenset({(0, 0, 0), (0, 0, 1)}),
+        frozenset({(2, 2, 0)}),
+        frozenset({(4, 4, 0)}),
     )
 
 
@@ -157,9 +174,9 @@ def test_place_puts_a_unit_in_both_maps() -> None:
     assert unit_id in room.contents((3, 3, 0)).threatened_by
 
 
-def test_place_refuses_a_wall() -> None:
+def test_place_refuses_a_solid_cube() -> None:
     room = base.test.building.new_room(
-        base.test.building.new_core(), walls=frozenset({(2, 2, 0)})
+        base.test.building.new_core(), solid=frozenset({(2, 2, 0)})
     )
     with pytest.raises(ValueError, match="can't stand at"):
         place(room, "fighter", (2, 2, 0))
@@ -199,9 +216,9 @@ def test_update_threatens_works_the_threatened_cubes_out_where_the_unit_is() -> 
     assert room.placement_of(unit).threatens == room.cubes_within(frozenset({(6, 6, 0)}), 5)
 
 
-def test_cubes_within_leaves_out_the_box_walls_and_outside_the_room() -> None:
+def test_cubes_within_leaves_out_the_box_solid_cubes_and_outside_the_room() -> None:
     room = base.test.building.new_room(
-        base.test.building.new_core(), (3, 3, 1), walls=frozenset({(1, 0, 0)})
+        base.test.building.new_core(), (3, 3, 1), solid=frozenset({(1, 0, 0)})
     )
     assert room.cubes_within(frozenset({(0, 0, 0)}), 5) == {(0, 1, 0), (1, 1, 0)}
 
@@ -213,21 +230,18 @@ def test_cubes_within_leaves_out_the_box_walls_and_outside_the_room() -> None:
         ((9, 9, 3), True),
         ((10, 0, 0), False),
         ((0, 0, 4), False),
-        ((1, 1, 0), False),
-        ((2, 2, -2), True),
-        ((2, 2, -3), False),
-        ((3, 3, 0), False),
-        ((3, 3, 1), True),
+        ((0, 0, -1), False),
+        ((1, 1, 1), False),
+        ((1, 1, 0), True),
+        ((1, 1, 2), True),
     ],
 )
-def test_is_open_means_inside_above_the_floor_and_not_a_wall(
+def test_is_open_means_inside_the_room_and_not_solid(
     cube: base.lib.room.Cube, expected: bool
 ) -> None:
-    """(1, 1, 0) is a wall, (2, 2) a pit 2 cubes deep and (3, 3) a ledge 1 cube up."""
+    """(1, 1, 1) is a solid cube, with open cubes under and over it, like a balcony."""
     room = base.test.building.new_room(
-        base.test.building.new_core(),
-        walls=frozenset({(1, 1, 0)}),
-        floor_heights={(2, 2): -2, (3, 3): 1},
+        base.test.building.new_core(), solid=frozenset({(1, 1, 1)})
     )
     assert room.is_open(cube) is expected
 
@@ -242,9 +256,9 @@ def test_distance_and_box_distance_measure_between_units_boxes() -> None:
 
 def test_can_enter_checks_every_cube_and_who_is_there() -> None:
     """The fighter can pass through its ally the cleric but not stop there, can't enter the
-    goblin's cube or a wall, and can stop where it is."""
+    goblin's cube or a solid one, and can stop where it is."""
     room = base.test.building.new_room(
-        base.test.building.new_core(), walls=frozenset({(5, 5, 0)})
+        base.test.building.new_core(), solid=frozenset({(5, 5, 0)})
     )
     fighter = place(room, "fighter", (0, 0, 0))
     place(room, "cleric", (1, 0, 0))
@@ -256,27 +270,40 @@ def test_can_enter_checks_every_cube_and_who_is_there() -> None:
     assert room.can_enter(fighter, frozenset({(0, 0, 0)}), True)
 
 
-def test_floor_heights_as_the_room_has_them_and_as_a_unit_knows_them() -> None:
-    """A hidden pit reads as floor at 0 to a unit until it learns of it."""
+def test_floor_under_is_on_the_nearest_solid_cube_below_or_the_rooms_bottom() -> None:
+    """A balcony at (2, 2, 1): a unit over it stands at 2, one under it on the room's bottom."""
     room = base.test.building.new_room(
-        base.test.building.new_core(),
-        floor_heights={(2, 2): -2, (3, 3): 1},
-        hidden=frozenset({(2, 2)}),
+        base.test.building.new_core(), solid=frozenset({(2, 2, 1)})
     )
     fighter = place(room, "fighter", (0, 0, 0))
-    assert [room.floor_height(square) for square in ((0, 0), (2, 2), (3, 3))] == [0, -2, 1]
-    assert room.known_floor_height(fighter, (2, 2)) == 0
-    assert room.known_floor_height(fighter, (3, 3)) == 1
-    room.learn(fighter, [(2, 2), (0, 0)])
-    assert room.known_floor_height(fighter, (2, 2)) == -2
-    assert room.known[fighter.board.board_id] == {(2, 2)}
+    assert room.floor_under(fighter, (2, 2, 3), ALONG, False) == 2
+    assert room.floor_under(fighter, (2, 2, 0), ALONG, False) == 0
+    assert room.floor_under(fighter, (5, 5, 3), ALONG, False) == 0
 
 
-def test_floor_under_is_the_highest_floor_under_the_box() -> None:
+def test_floor_under_a_big_box_is_the_highest_under_any_of_its_cubes() -> None:
     core = base.test.building.new_core()
-    room = base.test.building.new_room(core, floor_heights={(3, 2): 1, (2, 3): -1})
+    room = base.test.building.new_room(core, solid=frozenset({(3, 2, 0), (2, 3, 0)}))
     ogre = base.test.building.new_unit(core, "ogre", (), body=base.lib.room.Body(2, 2, 2))
-    assert room.floor_under(ogre, (2, 2, 1), ALONG) == 1
+    assert room.floor_under(ogre, (2, 2, 2), ALONG, False) == 1
+
+
+def test_floor_under_as_known_takes_an_unlearned_hidden_cube_for_solid() -> None:
+    """A hidden pit 2 cubes deep in ground 2 cubes deep: the unit thinks it stands at 2 over it
+    until it learns of the pit's cubes, and learning ignores cubes that aren't hidden."""
+    size = (10, 10, 4)
+    room = base.test.building.new_room(
+        base.test.building.new_core(),
+        size,
+        solid=base.test.building.ground(size, 2, frozenset({(4, 4)})),
+        hidden=frozenset({(4, 4, 0), (4, 4, 1)}),
+    )
+    fighter = place(room, "fighter", (0, 0, 2))
+    assert room.floor_under(fighter, (4, 4, 2), ALONG, True) == 2
+    assert room.floor_under(fighter, (4, 4, 2), ALONG, False) == 0
+    room.learn(fighter, [(4, 4, 0), (4, 4, 1), (0, 0, 2)])
+    assert room.known[fighter.board.board_id] == {(4, 4, 0), (4, 4, 1)}
+    assert room.floor_under(fighter, (4, 4, 2), ALONG, True) == 0
 
 
 @pytest.mark.parametrize(
@@ -291,18 +318,24 @@ def test_floor_under_is_the_highest_floor_under_the_box() -> None:
         ({"walking": 30, "climbing": 30}, (0, 1, 2), 5),
         ({"walking": 30, "flying": 30}, (0, 1, 2), 5),
         ({"walking": 30, "flying": 30}, (2, 0, 0), 5),
+        ({"walking": 30}, (1, 0, 2), None),
+        ({"walking": 30, "climbing": 30}, (1, 0, 2), None),
+        ({"walking": 30, "flying": 30}, (1, 0, 2), 5),
     ],
 )
 def test_step_cost_on_the_ground_adds_difficult_terrain_and_climbing(
-    speeds: dict[str, int], end: base.lib.room.Cube, expected: int
+    speeds: dict[str, int], end: base.lib.room.Cube, expected: int | None
 ) -> None:
-    """From (1, 1): (2, 0) and (2, 2) are difficult terrain, (1, 2) and (2, 2) a cube up (stairs,
-    at no extra cost), and (0, 1) and (0, 0) two cubes up, a climb at 5 more a cube without a
-    climbing speed. A unit that can fly flies where that's cheaper."""
+    """From (1, 1, 0): (2, 0, 0), (2, 2, 1) and (0, 0, 2) are difficult terrain; (1, 2) and
+    (2, 2) are a step up onto one solid cube (stairs, at no extra cost); (0, 1) and (0, 0) are a
+    climb up two climbable cubes, at 5 more a cube without a climbing speed; and (1, 0) is a
+    smooth pillar two cubes high, which only a flier gets up. A unit that can fly flies where
+    that's cheaper."""
     room = base.test.building.new_room(
         base.test.building.new_core(),
-        difficult_terrain=frozenset({(2, 0), (2, 2), (0, 0)}),
-        floor_heights={(1, 2): 1, (2, 2): 1, (0, 1): 2, (0, 0): 2},
+        solid=frozenset({(1, 2, 0), (2, 2, 0), (1, 0, 0), (1, 0, 1)}),
+        climbable=frozenset({(0, 1, 0), (0, 1, 1), (0, 0, 0), (0, 0, 1)}),
+        difficult_terrain=frozenset({(2, 0, 0), (2, 2, 1), (0, 0, 2)}),
     )
     unit = place(room, "unit", (1, 1, 0), speeds=speeds)
     assert room.step_cost(unit, ((1, 1, 0), ALONG), (end, ALONG), 0) == expected
@@ -329,20 +362,47 @@ def test_step_cost_allows_each_speed_only_up_to_its_own_feet(
     assert room.step_cost(unit, (start, ALONG), (end, ALONG), moved) == expected
 
 
-def test_next_places_for_a_walker_stay_on_the_floor_and_off_known_drops() -> None:
-    """A walker at (1, 1) goes to the 8 squares around it, standing on each one's floor: up onto
-    the ledge at (2, 2), onto the hidden pit at (0, 0) as if it were flat, but not into the known
-    pit at (2, 0), and not into the wall at (0, 2)."""
-    room = base.test.building.new_room(
+def pit_room(
+    core: base.lib.events.EventCore,
+    pits: frozenset[tuple[int, int]],
+    hidden: frozenset[tuple[int, int]] = frozenset(),
+    solid: frozenset[base.lib.room.Cube] = frozenset(),
+) -> base.lib.room.Room:
+    """A room 10 by 10 by 4 with ground 2 cubes deep, so units stand at 2, and pits 2 cubes deep
+    at pits, those at hidden hidden, with more solid cubes where a test says."""
+    size = (10, 10, 4)
+    return base.test.building.new_room(
+        core,
+        size,
+        solid=base.test.building.ground(size, 2, pits) | solid,
+        hidden=frozenset((column[0], column[1], up) for column in hidden for up in range(2)),
+    )
+
+
+def test_next_places_for_a_walker_stand_on_whats_there_and_keep_off_known_drops() -> None:
+    """A walker at (1, 1) goes to the 8 squares around it, standing on what's there: up onto the
+    ledge at (2, 2), onto the hidden pit at (0, 0) as if it were solid, but not into the known pit
+    at (2, 0), and not at (0, 2), where solid cubes go up to the ceiling."""
+    room = pit_room(
         base.test.building.new_core(),
-        walls=frozenset({(0, 2, 0)}),
-        floor_heights={(2, 2): 1, (0, 0): -2, (2, 0): -2},
-        hidden=frozenset({(0, 0)}),
+        frozenset({(0, 0), (2, 0)}),
+        frozenset({(0, 0)}),
+        frozenset({(2, 2, 2), (0, 2, 2), (0, 2, 3)}),
+    )
+    walker = place(room, "walker", (1, 1, 2))
+    search = base.lib.room.PathSearch(room, walker, False)
+    corners = {corner for corner, _ in search.next_places(((1, 1, 2), ALONG))}
+    assert corners == {(0, 0, 2), (1, 0, 2), (0, 1, 2), (2, 1, 2), (1, 2, 2), (2, 2, 3)}
+
+
+def test_next_places_for_a_walker_go_up_onto_a_tall_block_as_a_climb() -> None:
+    """A block two cubes high at (2, 1): the walker's step there ends on top of it, at 2."""
+    room = base.test.building.new_room(
+        base.test.building.new_core(), climbable=frozenset({(2, 1, 0), (2, 1, 1)})
     )
     walker = place(room, "walker", (1, 1, 0))
     search = base.lib.room.PathSearch(room, walker, False)
-    corners = {corner for corner, _ in search.next_places(((1, 1, 0), ALONG))}
-    assert corners == {(0, 0, 0), (1, 0, 0), (0, 1, 0), (2, 1, 0), (1, 2, 0), (2, 2, 1)}
+    assert ((2, 1, 2), ACROSS) in search.next_places(((1, 1, 0), ALONG))
 
 
 def test_next_places_for_a_flier_go_any_way_the_room_is_open() -> None:
@@ -398,9 +458,10 @@ def test_is_leaving_reach_means_from_a_cube_the_watcher_threatens_to_none() -> N
 
 
 def test_path_goes_around_a_wall() -> None:
-    """A wall across (2, 0) and (2, 1) sends the walker up to row 2 and back."""
+    """A wall up to the ceiling across (2, 0) and (2, 1) sends the walker up to row 2 and back."""
     room = base.test.building.new_room(
-        base.test.building.new_core(), walls=frozenset({(2, 0, 0), (2, 1, 0)})
+        base.test.building.new_core(),
+        solid=frozenset((2, along, up) for along in range(2) for up in range(4)),
     )
     walker = place(room, "walker", (1, 0, 0))
     path = room.path(walker, lambda box: (3, 0, 0) in box, False)
@@ -413,7 +474,7 @@ def test_path_is_empty_when_already_there_or_no_way_there() -> None:
     room = base.test.building.new_room(
         base.test.building.new_core(),
         (3, 1, 1),
-        walls=frozenset({(1, 0, 0)}),
+        solid=frozenset({(1, 0, 0)}),
     )
     walker = place(room, "walker", (0, 0, 0))
     assert not room.path(walker, lambda box: (0, 0, 0) in box, False)
@@ -468,14 +529,12 @@ def test_fall_if_unsupported_drops_a_walker_into_a_hidden_pit() -> None:
     its landing are published, and it takes 1d6 bludgeoning (a 4)."""
     log = base.test.building.TestRecorder()
     core = base.test.building.new_core(log)
-    room = base.test.building.new_room(
-        core, floor_heights={(2, 2): -2}, hidden=frozenset({(2, 2)})
-    )
+    room = pit_room(core, frozenset({(2, 2)}), frozenset({(2, 2)}))
     walker = base.test.building.new_unit(core, "walker", (4,))
-    room.place(walker, (2, 2, 0), ALONG)
+    room.place(walker, (2, 2, 2), ALONG)
     assert room.fall_if_unsupported(walker)
-    assert room.placement_of(walker).corner == (2, 2, -2)
-    assert room.known[walker.board.board_id] == {(2, 2)}
+    assert room.placement_of(walker).corner == (2, 2, 0)
+    assert room.known[walker.board.board_id] == {(2, 2, 0), (2, 2, 1)}
     assert walker.hit_points.current == 16
     assert base.test.building.published(log)[:2] == [
         ("Fall", room.board.board_id),
@@ -500,18 +559,18 @@ class SlowsFalls(base.lib.events.Subscription[base.lib.unit.Unit]):
 def test_fall_if_unsupported_deals_damage_a_rule_on_falling_damage_can_lower() -> None:
     """The fall is the damage's cause, so a rule like Slow Fall finds it there: a 4 less 5."""
     core = base.test.building.new_core()
-    room = base.test.building.new_room(core, floor_heights={(2, 2): -2})
+    room = pit_room(core, frozenset({(2, 2)}))
     walker = base.test.building.new_unit(core, "walker", (4,))
-    room.place(walker, (2, 2, 0), ALONG)
+    room.place(walker, (2, 2, 2), ALONG)
     walker.add_subscription(SlowsFalls(walker))
     assert room.fall_if_unsupported(walker)
     assert walker.hit_points.current == 20
 
 
 def test_fall_if_unsupported_leaves_a_flier_or_a_unit_on_the_floor() -> None:
-    room = base.test.building.new_room(base.test.building.new_core(), floor_heights={(2, 2): -2})
-    flier = place(room, "flier", (2, 2, 0), speeds={"flying": 30})
-    walker = place(room, "walker", (0, 0, 0))
+    room = pit_room(base.test.building.new_core(), frozenset({(2, 2)}))
+    flier = place(room, "flier", (2, 2, 2), speeds={"flying": 30})
+    walker = place(room, "walker", (0, 0, 2))
     assert not room.fall_if_unsupported(flier)
     assert not room.fall_if_unsupported(walker)
 
