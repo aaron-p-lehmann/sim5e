@@ -7,6 +7,7 @@ the cheapest path for a unit to somewhere it wants to be."""
 import collections.abc
 import dataclasses
 import enum
+import functools
 import heapq
 import itertools
 import typing
@@ -41,6 +42,8 @@ DIRECTIONS: tuple[Cube, ...] = tuple(
     if (across, along, up) != (0, 0, 0)
 )
 LEVEL_DIRECTIONS = tuple(direction for direction in DIRECTIONS if direction[2] == 0)
+# How many boxes box_at remembers: far more than a fight's rooms and bodies need at once.
+BOXES_REMEMBERED = 65536
 
 
 class Facing(enum.Enum):
@@ -67,8 +70,12 @@ class Body:
     height: int
 
 
+@functools.lru_cache(maxsize=BOXES_REMEMBERED)
 def box_at(corner: Cube, body: Body, facing: Facing) -> frozenset[Cube]:
     """The cubes a body takes up with its corner nearest the room's corner at corner.
+
+    Remembered, since a step asks for the same boxes several times and a search asks for each
+    place's box again from every step into it; the answer is a frozenset, so sharing it is safe.
 
     Arguments:
         corner: the body's lowest cube nearest the room's corner.
@@ -373,7 +380,9 @@ class Room(base.lib.events.Subscriber):
 
     def is_open(self, cube: Cube) -> bool:
         """True if cube is inside the room and isn't solid."""
-        inside = all(0 <= cube[axis] < self.layout.size[axis] for axis in range(3))
+        across, along, up = cube
+        width, length, height = self.layout.size
+        inside = 0 <= across < width and 0 <= along < length and 0 <= up < height
         return inside and cube not in self.layout.solid
 
     def distance(self, first: base.lib.unit.Unit, second: base.lib.unit.Unit) -> int:
