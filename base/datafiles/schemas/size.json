@@ -1,11 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "A size: how much room it takes, and the hit die a monster of this size gets.",
+  "description": "A size: how much room it takes, how tall its box of cubes is, and the hit die a monster of this size gets.",
   "type": "object",
   "required": [
     "size",
     "space_feet",
-    "monster_hit_die"
+    "monster_hit_die",
+    "height_squares"
   ],
   "properties": {
     "size": {
@@ -31,6 +32,11 @@
         12,
         20
       ]
+    },
+    "height_squares": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many 5-foot cubes tall a creature of this size is (base/docs/design/rooms_motion_and_controllers.md, section 2). The book gives creatures no height, so base makes each size as tall as it is wide."
     }
   }
 }

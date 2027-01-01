@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A room: its size in 5-foot cubes and what's in it, fixed for a fight (base/docs/design/rooms_motion_and_controllers.md, section 1).",
+  "type": "object",
+  "required": [
+    "name",
+    "size",
+    "walls",
+    "difficult_terrain",
+    "floor_heights"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "size": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 3,
+      "maxItems": 3,
+      "description": "How many cubes across, along and up."
+    },
+    "walls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cube"
+      },
+      "description": "The cubes nobody can enter."
+    },
+    "difficult_terrain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/square"
+      },
+      "description": "The squares that cost an extra 5 feet to enter."
+    },
+    "floor_heights": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "square",
+          "height",
+          "hidden"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "square": {
+            "$ref": "#/$defs/square"
+          },
+          "height": {
+            "type": "integer",
+            "description": "In cubes; below 0 is a pit."
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Whether units don't know of it until they learn of it, like a hidden pit."
+          }
+        }
+      },
+      "description": "The squares whose floor isn't at 0."
+    }
+  },
+  "$defs": {
+    "cube": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "square": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}

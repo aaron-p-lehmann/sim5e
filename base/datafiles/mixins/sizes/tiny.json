@@ -5,5 +5,6 @@
   ],
   "size": "tiny",
   "space_feet": 2.5,
-  "monster_hit_die": 4
+  "monster_hit_die": 4,
+  "height_squares": 1
 }
