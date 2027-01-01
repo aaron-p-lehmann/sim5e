@@ -95,7 +95,9 @@ fight's data file notes only the fight's name and the document it comes from.
   datamodel-code-generator makes them, run by `tools/generated.py`. Our part is writing, for each
   data file, a schema whose `allOf` names its parents' generated schemas, holding the fields from
   the schema files the file itself names and its merged values as `default`s; the tool turns
-  `allOf` into base classes and keeps the defaults. They're never checked in. Both tox envs build
+  `allOf` into base classes and keeps the defaults. A class is named by its folder, so
+  `controllers/creature_controller.json`'s is
+  `generated.base.datafiles.controllers.CreatureController`. They're never checked in. Both tox envs build
   them into the git-ignored `generated` folder first: the tests env so the tests can use them, and
   the lint env so strict mypy can check the code that uses them. Each build empties that folder
   first, so nothing runs against old classes, and a `clean` tox env empties it on its own. The

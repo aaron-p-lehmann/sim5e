@@ -105,10 +105,12 @@ def test_freeze_fields_freezes_what_the_defaults_give() -> None:
     assert FreezesItsDefaults().spells == ("Bless",)
 
 
-def test_class_of_finds_the_class_in_the_files_module(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The module's path follows the file's, under the generated package, and the class is named
-    for the file."""
-    module_name = "generated.base.datafiles.classes.wild_sorcerer"
+def test_class_of_finds_the_class_in_the_folders_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The package's path follows the file's folder, under the generated package, and the class is
+    named for the file."""
+    module_name = "generated.base.datafiles.classes"
     module = types.ModuleType(module_name)
     setattr(module, "WildSorcerer", StandsInForSorcerer)
     monkeypatch.setitem(sys.modules, module_name, module)
@@ -116,10 +118,18 @@ def test_class_of_finds_the_class_in_the_files_module(monkeypatch: pytest.Monkey
     assert found is StandsInForSorcerer
 
 
-def test_class_of_names_a_file_with_no_class_built() -> None:
-    """A file whose class wasn't built, such as one written after the last build, says so."""
+@pytest.mark.parametrize(
+    "name", ["nowhere/no_such_file.json", "base/datafiles/classes/no_such_file.json"]
+)
+def test_class_of_names_a_file_with_no_class_built(
+    monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """A file whose class wasn't built, such as one written after the last build, says so, whether
+    its folder has no package or the package has no class for it."""
+    module_name = "generated.base.datafiles.classes"
+    monkeypatch.setitem(sys.modules, module_name, types.ModuleType(module_name))
     with pytest.raises(base.lib.datafiles.values.DataFileError, match="no class built for it"):
-        base.lib.datafiles.objects.class_of("nowhere/no_such_file.json")
+        base.lib.datafiles.objects.class_of(name)
 
 
 @pytest.mark.parametrize(

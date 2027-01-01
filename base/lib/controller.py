@@ -16,7 +16,7 @@ if typing.TYPE_CHECKING:
     import base.lib.fight
     import base.lib.room
     import base.lib.unit
-    import generated.base.datafiles.controllers.creature_controller
+    import generated.base.datafiles.controllers
 
 # The target preferences the controller can follow so far. A data file naming another gets an
 # error when the controller is made, rather than in the middle of a fight.
@@ -33,7 +33,7 @@ class Controller:
             whether it risks opportunity attacks.
     """
 
-    settings: generated.base.datafiles.controllers.creature_controller.CreatureController
+    settings: generated.base.datafiles.controllers.CreatureController
 
     def __post_init__(self) -> None:
         unbuilt = set(self.settings.target_preferences) - BUILT_PREFERENCES

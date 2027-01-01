@@ -18,7 +18,7 @@ import base.lib.events
 import base.lib.fight
 import base.lib.room
 import base.lib.unit
-import generated.base.datafiles.controllers.creature_controller
+import generated.base.datafiles.controllers
 
 BOOK_RULES = base.lib.attacks.AttackRules(hit_margin=0)
 
@@ -149,7 +149,7 @@ def new_controller(
         target_preferences: who it prefers to attack, in order.
         risks_opportunity_attacks: whether its paths may leave an enemy's reach.
     """
-    settings = generated.base.datafiles.controllers.creature_controller.CreatureController(
+    settings = generated.base.datafiles.controllers.CreatureController(
         target_preferences=target_preferences,
         risks_opportunity_attacks=risks_opportunity_attacks,
     )

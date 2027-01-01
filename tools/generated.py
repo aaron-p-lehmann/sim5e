@@ -7,7 +7,10 @@ date (base/lib/generated.py).
 Every data file becomes its own frozen dataclass, made by datamodel-code-generator. For each data
 file this writes a schema for the tool, whose `allOf` names its parents' schemas, so the tool
 makes the parents' classes its bases; whose fields are the ones from the schema files the file
-names; and whose defaults are the file's merged values. Each build empties the folder first, so
+names; and whose defaults are the file's merged values. The tool writes each class in a module of
+its own, and each folder's package brings in its data files' classes, so a class is named by its
+folder: base/datafiles/controllers/creature_controller.json's is
+generated.base.datafiles.controllers.CreatureController. Each build empties the folder first, so
 nothing runs against old classes, and writes down what it was built from.
 
     python3 -m tools.generated clean   take the built classes away
@@ -231,6 +234,30 @@ def write_schemas(
     return abstract
 
 
+def folder_packages(names: list[str]) -> dict[str, str]:
+    """What each folder's `__init__.py` holds, by the folder's path from the top folder: it brings
+    in the class of each data file in that folder, not in the folders inside it, and names them in
+    `__all__`, so mypy counts them as the package's own.
+
+    Arguments:
+        names: the data files, by their paths from the top folder.
+    """
+    classes: dict[str, list[tuple[str, str]]] = {}
+    for name in names:
+        path = pathlib.PurePosixPath(name)
+        module_and_class = (path.stem, base.lib.datafiles.values.class_name(name))
+        classes.setdefault(path.parent.as_posix(), []).append(module_and_class)
+    result: dict[str, str] = {}
+    for folder, found in classes.items():
+        lines = ['"""The classes of the data files in this folder."""', ""]
+        lines.extend(f"from .{module} import {kind}" for module, kind in found)
+        lines.extend(["", "__all__ = ["])
+        lines.extend(f'    "{kind}",' for _, kind in found)
+        lines.append("]")
+        result[folder] = "\n".join(lines) + "\n"
+    return result
+
+
 def build(
     root: pathlib.Path, folders: tuple[str, ...] = base.lib.generated.DATA_FOLDERS
 ) -> None:
@@ -274,6 +301,9 @@ def build(
             formatters=[datamodel_code_generator.Formatter.BUILTIN],
         )
     (output / "__init__.py").touch()
+    names = base.lib.generated.data_file_names(root, folders)
+    for folder, text in folder_packages(names).items():
+        (output / folder / "__init__.py").write_text(text, encoding="utf-8")
     (root / base.lib.generated.BUILT_FROM).write_text(
         base.lib.generated.fingerprint(
             root, folders, base.lib.generated.build_file_names(root)
