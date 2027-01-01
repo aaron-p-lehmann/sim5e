@@ -1,6 +1,8 @@
 """Tests of base/lib/movement.py: the count of feet a unit has moved, where its movement stands
 this turn, and the rules for switching between speeds, the book's and Echo House's."""
 
+import dataclasses
+
 import pytest
 
 import base.lib.movement
@@ -9,7 +11,17 @@ pytestmark = [pytest.mark.motion]
 
 SHARED = base.lib.movement.BOOK_RULES
 SEPARATE = base.lib.movement.MovementRules(speeds_share_feet=False)
-SPEEDS = {"walking": 40, "flying": 10}
+
+
+@dataclasses.dataclass(frozen=True)
+class WalksAndFlies:
+    """A unit's speeds: 40 feet of walking and 10 of flying."""
+
+    speeds: frozendict[str, int] = frozendict({"walking": 40, "flying": 10})
+    fastest: int = 40
+
+
+SPEEDS = WalksAndFlies()
 
 
 def moved_by(by_speed: dict[str, int]) -> base.lib.movement.Moved:

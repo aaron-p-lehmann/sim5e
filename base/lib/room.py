@@ -471,7 +471,7 @@ class Room(base.lib.events.Subscriber):
         flying = (FEET_PER_CUBE, "flying")
         on_ground = by_preference([(walking, "walking"), flying], preferences)
         is_flying_enough = on_ground[0] == flying and self.rules.allows(
-            unit.stats.room.speeds, moved, "flying", FEET_PER_CUBE
+            unit.stats.room, moved, "flying", FEET_PER_CUBE
         )
         choices = [flying]
         if rise > 1 and climbed <= self.layout.climbable:
@@ -486,7 +486,7 @@ class Room(base.lib.events.Subscriber):
             [
                 step
                 for step in choices
-                if self.rules.allows(unit.stats.room.speeds, moved, step[1], step[0])
+                if self.rules.allows(unit.stats.room, moved, step[1], step[0])
             ]
         )
 

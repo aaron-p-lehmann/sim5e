@@ -30,12 +30,18 @@ class RoomStats:
         reach_feet: how far its melee attack reaches, which sets the cubes it threatens.
         enters_occupied_cubes: whether it can move into a cube someone else occupies, and keep
             everyone without it out of its own.
+        fastest: its fastest speed, in feet, worked out once from speeds, since every step asks.
     """
 
     body: base.lib.room.Body
     speeds: dict[str, int]
     reach_feet: int
     enters_occupied_cubes: bool
+    fastest: int = dataclasses.field(init=False)
+
+    def __post_init__(self) -> None:
+        # Frozen, so this goes around __setattr__, once, while it's being made.
+        object.__setattr__(self, "fastest", max(self.speeds.values(), default=0))
 
 
 @dataclasses.dataclass(frozen=True)
@@ -319,7 +325,7 @@ class Unit(base.lib.events.Subscriber):
 
     def speed(self) -> int:
         """How far it can move in a turn: its fastest speed, in feet."""
-        return max(self.stats.room.speeds.values(), default=0)
+        return self.stats.room.fastest
 
     def is_flier(self) -> bool:
         """True if it has a flying speed, so nothing need be under it."""

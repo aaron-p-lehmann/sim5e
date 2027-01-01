@@ -2,7 +2,21 @@
 section 5): the rules for switching between speeds, which a campaign can change, and the count of
 feet a unit has moved, in all and by each speed. The Room asks these which speed a step uses."""
 
+import collections.abc
 import dataclasses
+import typing
+
+
+class Speeds(typing.Protocol):
+    """A unit's speeds, as its stats give them (base/lib/unit.py's RoomStats)."""
+
+    @property
+    def speeds(self) -> collections.abc.Mapping[str, int]:
+        """Each speed, in feet, by name."""
+
+    @property
+    def fastest(self) -> int:
+        """The fastest of them, which caps the whole move."""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -56,18 +70,19 @@ class MovementRules:
 
     speeds_share_feet: bool
 
-    def allows(self, speeds: dict[str, int], moved: Moved, speed: str, cost: int) -> bool:
+    def allows(self, speeds: Speeds, moved: Moved, speed: str, cost: int) -> bool:
         """True if speed can carry a step of cost feet, after moved.
 
         Arguments:
-            speeds: the unit's speeds, in feet, by name.
+            speeds: the unit's speeds.
             moved: what the unit has moved this turn before the step.
             speed: the speed the step would use.
             cost: what the step costs, in feet.
         """
         used = moved.total if self.speeds_share_feet else moved.by_speed.get(speed, 0)
-        fastest = max(speeds.values(), default=0)
-        return used + cost <= speeds.get(speed, 0) and moved.total + cost <= fastest
+        return (
+            used + cost <= speeds.speeds.get(speed, 0) and moved.total + cost <= speeds.fastest
+        )
 
     def choose(self, allowed: list[tuple[int, str]]) -> tuple[int, str] | None:
         """Which of the allowed steps, each its cost and speed in the unit's order of preference,
