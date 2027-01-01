@@ -341,6 +341,26 @@ def test_step_cost_on_the_ground_adds_difficult_terrain_and_climbing(
     assert room.step_cost(unit, ((1, 1, 0), ALONG), (end, ALONG), 0) == expected
 
 
+@pytest.mark.parametrize(("moved", "expected"), [(5, 5), (10, 15)])
+def test_step_cost_of_a_climb_flies_while_flying_allows(moved: int, expected: int) -> None:
+    """Up two climbable cubes with 10 feet of flying and 30 of walking: it flies while it has
+    flying left, and walks the climb, at 15 feet, once flying is used up."""
+    room = base.test.building.new_room(
+        base.test.building.new_core(), climbable=frozenset({(2, 1, 0), (2, 1, 1)})
+    )
+    unit = place(room, "unit", (1, 1, 0), speeds={"walking": 30, "flying": 10})
+    assert room.step_cost(unit, ((1, 1, 0), ALONG), ((2, 1, 2), ACROSS), moved) == expected
+
+
+def test_step_cost_off_a_ledge_walks_since_it_starts_on_the_ground() -> None:
+    """Only where a step starts counts: stepping off a ledge into the air is still a walk."""
+    room = base.test.building.new_room(
+        base.test.building.new_core(), solid=frozenset({(1, 1, 0)})
+    )
+    unit = place(room, "unit", (1, 1, 1), speeds={"walking": 30})
+    assert room.step_cost(unit, ((1, 1, 1), ALONG), ((2, 1, 1), ACROSS), 0) == 5
+
+
 @pytest.mark.parametrize(
     ("speeds", "start", "moved", "expected"),
     [

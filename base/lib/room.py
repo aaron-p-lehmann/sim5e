@@ -425,14 +425,15 @@ class Room(base.lib.events.Subscriber):
         allows it; None if none does. A speed allows a step if the feet moved so far and the
         step's cost come to no more than that speed (PHB p.190, switching between speeds).
 
-        A step that starts or ends with nothing under the unit, as far as it knows, is flying, at
-        5 feet; so a walker steps onto a hidden pit it doesn't know of, and falls. A step on the
-        ground goes by whichever allowed speed costs least, walking first when they cost the same,
-        so a unit that can fly still walks while its walking speed allows. Walking costs 5 feet,
-        5 more into difficult terrain; a step up one cube is stairs or a slope, at no extra cost.
-        A step up two or more is a climb past the solid cubes in front, which must all be
-        climbable: by the climbing speed, at 5 feet, if the unit has one, and otherwise by
-        walking, at 5 more for each cube climbed (PHB p.182).
+        A step that starts with nothing under the unit, as far as it knows, is flying, at 5 feet.
+        A step that starts on the ground goes by whichever allowed speed costs least, walking
+        first when they cost the same, so a unit that can fly still walks while its walking speed
+        allows. Walking costs 5 feet, 5 more into difficult terrain; a step up one cube is stairs
+        or a slope, at no extra cost. A step up two or more is a climb past the solid cubes in
+        front, which must all be climbable: by flying while the flying speed allows, then by the
+        climbing speed, at 5 feet, and otherwise by walking, at 5 more for each cube climbed
+        (PHB p.182). A climb needs no look at what's under the unit, since it's climbing what's
+        in front of it.
 
         Arguments:
             unit: who steps.
@@ -441,10 +442,6 @@ class Room(base.lib.events.Subscriber):
             moved: how many feet it has moved this turn before the step.
         """
         rise = end[0][2] - start[0][2]
-        is_on_ground = all(
-            self.floor_under(unit, corner, facing, True) == corner[2]
-            for corner, facing in (start, end)
-        )
         end_box = box_at(end[0], unit.stats.room.body, end[1])
         walking = FEET_PER_CUBE
         if end_box & self.layout.difficult_terrain:
@@ -457,9 +454,9 @@ class Room(base.lib.events.Subscriber):
             for height in range(start[0][2], end[0][2])
         } & self.layout.solid
         choices: list[tuple[str, int]] = [("flying", FEET_PER_CUBE)]
-        if is_on_ground and rise > 1 and climbed <= self.layout.climbable:
-            choices = [("climbing", FEET_PER_CUBE), ("walking", walking), *choices]
-        elif is_on_ground and rise <= 1:
+        if rise > 1 and climbed <= self.layout.climbable:
+            choices = [*choices, ("climbing", FEET_PER_CUBE), ("walking", walking)]
+        elif rise <= 1 and self.floor_under(unit, *start, True) == start[0][2]:
             choices = [("walking", walking), *choices]
         speeds = unit.stats.room.speeds
         allowed = [cost for speed, cost in choices if moved + cost <= speeds.get(speed, 0)]

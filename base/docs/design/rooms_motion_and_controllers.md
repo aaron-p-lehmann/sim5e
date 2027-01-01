@@ -123,7 +123,8 @@ the Room's own search.
 - Each unit has **movement left** this turn, a plain field set to its fastest speed when its turn
   starts. Each speed carries it only as far as its own number of feet moved so far (PHB p.190):
   with 10 feet of walking and 60 of flying, a unit moves 60 feet, up to 10 of them walking. A step
-  with nothing under the unit flies; a step on the ground walks while walking allows. Movement
+  that starts with nothing under the unit flies; one that starts on the ground walks while walking
+  allows; a climb flies while flying allows. Movement
   moves onto resource events when actions do.
 - **Falling**: a unit with nothing under it falls: when it enters a cube over a pit, or a flier is
   knocked prone or its speed drops to 0. `fall`, on the room's board, carries the height, and is
