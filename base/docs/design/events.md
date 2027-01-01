@@ -268,16 +268,17 @@ Movement is through 5-foot cubes, with height; the whole design is in
 path comes from the Room's own search, and the Room checks each cube can be entered, and what it
 costs, in its own code.
 
-- `leaving_cube`: each cube along the path, before the mover leaves it. For rules that act while
-  the mover is still there: opportunity attacks ("right before the creature leaves your reach"),
-  speed 0 stopping it (grappled, Sentinel).
-- `entering_cube`: each cube along the path, once the mover is in it. For rules about where the
-  mover now is: a hidden pit or trap, Spike Growth for each 5 feet, an area's edge (Spirit
-  Guardians, Moonbeam), Wall of Fire. Areas track "the first time on a turn" themselves, so there
-  are no separate area events.
-- `move`: after the last cube, the cubes walked and whether the mover chose to move (forced
-  movement doesn't provoke opportunity attacks). For rules about where a move ended; the Room works
-  out threatened cubes again here.
+- `leaving_cube`: each cube along the path, before the mover leaves it, and whether the mover
+  chose to move (forced movement doesn't provoke opportunity attacks). For rules that act while the
+  mover is still there: opportunity attacks ("right before the creature leaves your reach"), speed
+  0 stopping it (grappled, Sentinel).
+- `entering_cube`: each cube along the path, once the mover is in it, and whether the mover chose
+  to move. For rules about where the mover now is: a hidden pit or trap, Spike Growth for each 5
+  feet, an area's edge (Spirit Guardians, Moonbeam), Wall of Fire, and rules that care whether it
+  moved by choice (Booming Blade's "willingly moves"). Areas track "the first time on a turn"
+  themselves, so there are no separate area events.
+- `move`: after the last cube, the cubes walked and whether the mover chose to move. For rules
+  about where a move ended; the Room works out threatened cubes again here.
 - `fall`: a unit with nothing under it, and the height it falls. It's the cause of the falling
   damage, so feather fall and Slow Fall change that damage in `damage_modifiers`.
 
