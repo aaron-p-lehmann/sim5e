@@ -395,14 +395,16 @@ class Room(base.lib.events.Subscriber):
 
     def step_cost(self, unit: base.lib.unit.Unit, start: Cube, end: Cube) -> int:
         """What a step from start to end costs unit, in feet: 5, then for a walker 5 more into
-        difficult terrain, and 5 more for each cube it climbs up without a climbing speed. A flier
-        pays 5 in any direction."""
+        difficult terrain. A step up one cube is stairs or a slope, at no extra cost; a step up two
+        or more is a climb, which costs 5 more for each cube climbed without a climbing speed
+        (PHB p.182). A flier pays 5 in any direction."""
         cost = FEET_PER_CUBE
+        rise = end[2] - start[2]
         if not unit.is_flier():
             if (end[0], end[1]) in self.layout.difficult_terrain:
                 cost += FEET_PER_CUBE
-            if not unit.is_climber():
-                cost += max(0, end[2] - start[2]) * FEET_PER_CUBE
+            if rise > 1 and not unit.is_climber():
+                cost += rise * FEET_PER_CUBE
         return cost
 
     def is_leaving_reach(

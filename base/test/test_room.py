@@ -284,16 +284,19 @@ def test_floor_under_is_the_highest_floor_under_the_box() -> None:
     [
         ({"walking": 30}, (1, 0, 0), 5),
         ({"walking": 30}, (1, 1, 0), 10),
-        ({"walking": 30}, (0, 1, 1), 10),
-        ({"walking": 30}, (1, 1, 1), 15),
-        ({"walking": 30, "climbing": 30}, (1, 1, 1), 10),
-        ({"walking": 30, "flying": 30}, (1, 1, 1), 5),
+        ({"walking": 30}, (0, 1, 1), 5),
+        ({"walking": 30}, (1, 1, 1), 10),
+        ({"walking": 30}, (1, 0, 2), 15),
+        ({"walking": 30}, (1, 1, 2), 20),
+        ({"walking": 30, "climbing": 30}, (1, 0, 2), 5),
+        ({"walking": 30, "flying": 30}, (1, 1, 2), 5),
     ],
 )
 def test_step_cost_adds_difficult_terrain_and_climbing_for_walkers(
     speeds: dict[str, int], end: base.lib.room.Cube, expected: int
 ) -> None:
-    """(1, 1) is difficult terrain; a step up without a climbing speed costs 5 more a cube."""
+    """(1, 1) is difficult terrain; a step up one cube (stairs) costs nothing more, and a climb of
+    two or more costs 5 more a cube without a climbing speed."""
     room = base.test.building.new_room(
         base.test.building.new_core(), difficult_terrain=frozenset({(1, 1)})
     )

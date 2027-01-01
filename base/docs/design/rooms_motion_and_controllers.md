@@ -82,7 +82,8 @@ This replaces data_files.md's line that put position on the Unit.
 - The Room finds paths, with a search written here (the standard library's `heapq`, cheapest path
   by movement cost), and the controller only says where it wants to end up.
   - A cube's cost is the Room's own geometry, worked out in its code: 5 feet, 5 more in difficult
-    terrain, 5 more going up without a climbing speed. A flying speed moves in any direction.
+    terrain. A step up one cube is stairs or a slope, at no extra cost; a step up two or more is
+    a climb, 5 more a cube without a climbing speed. A flying speed moves in any direction.
   - The search for a unit avoids only the hidden hazards that unit knows about. The Room keeps, for
     each unit, the hidden hazards it knows: none at the start, learned by spotting one (a check,
     once checks are built) or by seeing it go off. Hazards that aren't hidden everyone knows.
