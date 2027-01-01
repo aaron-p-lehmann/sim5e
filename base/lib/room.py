@@ -426,14 +426,14 @@ class Room(base.lib.events.Subscriber):
         step's cost come to no more than that speed (PHB p.190, switching between speeds).
 
         A step that starts with nothing under the unit, as far as it knows, is flying, at 5 feet.
-        A step that starts on the ground goes by whichever allowed speed costs least, walking
-        first when they cost the same, so a unit that can fly still walks while its walking speed
-        allows. Walking costs 5 feet, 5 more into difficult terrain; a step up one cube is stairs
-        or a slope, at no extra cost. A step up two or more is a climb past the solid cubes in
-        front, which must all be climbable: by flying while the flying speed allows, then by the
-        climbing speed, at 5 feet, and otherwise by walking, at 5 more for each cube climbed
-        (PHB p.182). A climb needs no look at what's under the unit, since it's climbing what's
-        in front of it.
+        A step that starts on the ground goes by whichever allowed speed costs least. Flying
+        costs 5 feet, which walking never beats, so a step that can fly needs no look at what's
+        under the unit. Walking costs 5 feet, 5 more into difficult terrain; a step up one cube
+        is stairs or a slope, at no extra cost. A step up two or more is a climb past the solid
+        cubes in front, which must all be climbable: by flying while the flying speed allows, then
+        by the climbing speed, at 5 feet, and otherwise by walking, at 5 more for each cube
+        climbed (PHB p.182). A climb needs no look at what's under the unit, since it's climbing
+        what's in front of it.
 
         Arguments:
             unit: who steps.
@@ -453,12 +453,14 @@ class Room(base.lib.events.Subscriber):
             for cube in end_box
             for height in range(start[0][2], end[0][2])
         } & self.layout.solid
+        speeds = unit.stats.room.speeds
+        can_fly = moved + FEET_PER_CUBE <= speeds.get("flying", 0)
         choices: list[tuple[str, int]] = [("flying", FEET_PER_CUBE)]
         if rise > 1 and climbed <= self.layout.climbable:
             choices = [*choices, ("climbing", FEET_PER_CUBE), ("walking", walking)]
-        elif rise <= 1 and self.floor_under(unit, *start, True) == start[0][2]:
-            choices = [("walking", walking), *choices]
-        speeds = unit.stats.room.speeds
+        elif rise <= 1 and not can_fly:
+            if self.floor_under(unit, *start, True) == start[0][2]:
+                choices = [("walking", walking), *choices]
         allowed = [cost for speed, cost in choices if moved + cost <= speeds.get(speed, 0)]
         return min(allowed) if allowed else None
 
