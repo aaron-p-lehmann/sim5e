@@ -23,6 +23,16 @@ parts by mistake; those get sorted out later.
   from 10 feet gets advantage. Echo House's prone file inherits `base`'s, removes the two distance
   rules, and adds one rule whose test is `any_of` within 5 feet or a melee attack.
 
+## Movement
+
+- **Each speed counts only its own feet.** A unit with more than one speed can move, in a turn,
+  as far as its fastest speed, and each speed carries it only as far as that speed's number of
+  feet moved by it. With 40 feet of walking and 10 of flying, it can walk 20, fly 10 across a pit
+  and walk 10 more. Book (PHB chapter 9, Movement and Position, Using Different Speeds): switching
+  to a speed subtracts every foot moved so far from it, so after walking 20 feet that unit can't
+  fly at all. "I never want to use that rule." Set by `echo/lib/movement.py`'s `RULES`, the
+  Room's `MovementRules` with `speeds_share_feet` off.
+
 ## Hit points
 
 - **Full hit points at every level.** Every character and monster gets its hit die's maximum at

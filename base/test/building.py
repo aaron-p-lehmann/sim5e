@@ -1,10 +1,12 @@
 """Builders the tests share: a core, an event log tests can read, scripted dice and units that
-roll them, the book's attack rules and a sword, and small data files written for one test."""
+roll them, rooms to put them in, the book's attack rules and a sword, and small data files
+written for one test."""
 
 import collections.abc
 import dataclasses
 import json
 import pathlib
+import typing
 
 import base.lib.attacks
 import base.lib.controller
@@ -14,7 +16,10 @@ import base.lib.event_kinds
 import base.lib.event_log
 import base.lib.events
 import base.lib.fight
+import base.lib.movement
+import base.lib.room
 import base.lib.unit
+import generated.base.datafiles.controllers
 
 BOOK_RULES = base.lib.attacks.AttackRules(hit_margin=0)
 
@@ -128,29 +133,105 @@ def new_core(
     return base.lib.events.EventCore(base.lib.events.rules_then_choices, recorder)
 
 
-def new_unit(
+# A target preference a controller's data file can name
+type Preference = typing.Literal["nearest", "lowest_hit_points", "concentrating", "last_attacker"]
+# A speed, as the data files name it
+type Speed = typing.Literal["walking", "flying", "swimming", "climbing", "burrowing"]
+
+# A Medium creature's box by the book: one cube
+MEDIUM = base.lib.room.Body(1, 1, 1)
+
+
+def new_controller(
+    target_preferences: tuple[Preference, ...] = ("nearest",),
+    risks_opportunity_attacks: bool = False,
+    speed_preferences: tuple[Speed, ...] | None = None,
+) -> base.lib.controller.Controller:
+    """A controller with the creature controller's settings, changed where a test says.
+
+    Arguments:
+        target_preferences: who it prefers to attack, in order.
+        risks_opportunity_attacks: whether its paths may leave an enemy's reach.
+        speed_preferences: the speeds it would rather move by, in order, if not the creature
+            controller's.
+    """
+    settings = generated.base.datafiles.controllers.CreatureController(
+        target_preferences=target_preferences,
+        risks_opportunity_attacks=risks_opportunity_attacks,
+    )
+    if speed_preferences is not None:
+        settings = dataclasses.replace(settings, speed_preferences=speed_preferences)
+    return base.lib.controller.Controller(settings)
+
+
+def new_unit(  # pylint: disable=too-many-arguments
     core: base.lib.events.EventCore,
     name: str,
     rolls: tuple[int, ...],
     hit_point_maximum: int = 20,
     defenses: base.lib.damage.Defenses = NO_DEFENSES,
+    *,
+    side: str = "party",
+    body: base.lib.room.Body = MEDIUM,
+    speeds: dict[str, int] | None = None,
+    controller: base.lib.controller.Controller | None = None,
+    enters_occupied_cubes: bool = False,
 ) -> base.lib.unit.Unit:
-    """A unit with armor class 15, +2 on every saving throw, and dice that roll these rolls. It
-    has 20 hit points unless hit_point_maximum says otherwise, for a test whose damage would
-    otherwise drop it to 0, and no resistances, vulnerabilities or immunities unless defenses
-    gives them."""
+    """A unit with armor class 15, +2 on every saving throw, a longsword with a 5-foot reach, and
+    dice that roll these rolls. It has 20 hit points unless hit_point_maximum says otherwise, for
+    a test whose damage would otherwise drop it to 0, and no resistances, vulnerabilities or
+    immunities unless defenses gives them. It's a Medium walker with a 30-foot speed on the
+    party's side, controlled by the creature controller, unless a test says otherwise."""
     stats = base.lib.unit.UnitStats(
         name,
         hit_point_maximum,
         15,
         {"constitution": 2, "dexterity": 2},
         defenses,
+        base.lib.unit.RoomStats(
+            body, {"walking": 30} if speeds is None else speeds, 5, enters_occupied_cubes
+        ),
+        LONGSWORD,
     )
     return base.lib.unit.Unit(
         core,
         stats,
-        base.lib.controller.Controller(),
+        new_controller() if controller is None else controller,
         ScriptedDice(rolls),
+        side,
+    )
+
+
+def new_room(  # pylint: disable=too-many-arguments
+    core: base.lib.events.EventCore,
+    size: base.lib.room.Cube = (10, 10, 4),
+    *,
+    solid: frozenset[base.lib.room.Cube] = frozenset(),
+    climbable: frozenset[base.lib.room.Cube] = frozenset(),
+    difficult_terrain: frozenset[base.lib.room.Cube] = frozenset(),
+    hidden: frozenset[base.lib.room.Cube] = frozenset(),
+    rules: base.lib.movement.MovementRules = base.lib.movement.BOOK_RULES,
+) -> base.lib.room.Room:
+    """A room of this size, 10 by 10 cubes and 4 high unless a test says otherwise, empty, with
+    its bottom for ground, unless a test gives it solid cubes, difficult terrain or hidden cubes,
+    and the book's movement rules unless it gives others. Climbable cubes count as solid too."""
+    layout = base.lib.room.RoomLayout(
+        "room", size, solid | climbable, climbable, difficult_terrain, hidden
+    )
+    return base.lib.room.Room(core, layout, rules)
+
+
+def ground(
+    size: base.lib.room.Cube, height: int, holes: frozenset[tuple[int, int]] = frozenset()
+) -> frozenset[base.lib.room.Cube]:
+    """Solid ground height cubes deep across a room of this size, but for the columns at holes,
+    which are pits down to the room's bottom."""
+    return frozenset(
+        (across, along, up)
+        for across in range(size[0])
+        for along in range(size[1])
+        for up in range(height)
+        if (across, along) not in holes
     )
 
 
@@ -180,13 +261,16 @@ def new_fight(
     attacker_rolls: tuple[int, ...],
     target_rolls: tuple[int, ...] = (),
 ) -> tuple[base.lib.fight.Fight, TestRecorder]:
-    """A fight between an attacker and a target with these rolls, with a log of every
-    publication."""
+    """A fight between an attacker and a target with these rolls, side by side in a room, with
+    a log of every publication."""
     log = TestRecorder()
     core = new_core(log)
     attacker = new_unit(core, "attacker", attacker_rolls)
-    target = new_unit(core, "target", target_rolls)
-    fight = base.lib.fight.Fight(core, BOOK_RULES, [attacker, target])
+    target = new_unit(core, "target", target_rolls, side="monsters")
+    room = new_room(core)
+    room.place(attacker, (0, 0, 0), base.lib.room.Facing.ALONG)
+    room.place(target, (1, 0, 0), base.lib.room.Facing.ALONG)
+    fight = base.lib.fight.Fight(core, BOOK_RULES, [attacker, target], room)
     return fight, log
 
 

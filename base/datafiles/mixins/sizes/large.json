@@ -5,5 +5,6 @@
   ],
   "size": "large",
   "space_feet": 10,
-  "monster_hit_die": 10
+  "monster_hit_die": 10,
+  "height_squares": 2
 }

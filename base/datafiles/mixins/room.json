@@ -1,0 +1,9 @@
+{
+  "abstract": true,
+  "schema": [
+    "base/datafiles/schemas/room.json"
+  ],
+  "solid": [],
+  "difficult_terrain": [],
+  "hidden": []
+}

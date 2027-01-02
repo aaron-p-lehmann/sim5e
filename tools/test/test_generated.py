@@ -240,6 +240,39 @@ def test_write_schemas_writes_each_class_schema_and_marks_the_abstract_ones(
     assert (into / "base/datafiles/schemas/spell.json").exists()
 
 
+def test_folder_packages_bring_in_only_each_folders_own_classes() -> None:
+    """A folder's package names its own files' classes, and not those of the folders inside it."""
+    packages = tools.generated.folder_packages(
+        [
+            "base/datafiles/mixins/full_caster.json",
+            "base/datafiles/mixins/level.json",
+            "base/datafiles/mixins/sizes/medium.json",
+        ]
+    )
+    assert packages == {
+        "base/datafiles/mixins": (
+            '"""The classes of the data files in this folder."""\n'
+            "\n"
+            "from .full_caster import FullCaster\n"
+            "from .level import Level\n"
+            "\n"
+            "__all__ = [\n"
+            '    "FullCaster",\n'
+            '    "Level",\n'
+            "]\n"
+        ),
+        "base/datafiles/mixins/sizes": (
+            '"""The classes of the data files in this folder."""\n'
+            "\n"
+            "from .medium import Medium\n"
+            "\n"
+            "__all__ = [\n"
+            '    "Medium",\n'
+            "]\n"
+        ),
+    }
+
+
 def test_build_makes_each_files_class_with_its_parents_as_bases(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

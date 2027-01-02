@@ -13,7 +13,7 @@ import base.lib.datafiles.values
 
 # The package the classes are built into, as a folder in the repo's top folder, and the file that
 # says what they were built from. base/datafiles/classes/sorcerer.json's class is
-# generated.base.datafiles.classes.sorcerer.Sorcerer.
+# generated.base.datafiles.classes.Sorcerer.
 PACKAGE = "generated"
 BUILT_FROM = f"{PACKAGE}/built_from.txt"
 

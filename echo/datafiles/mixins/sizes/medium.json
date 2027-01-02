@@ -1,0 +1,7 @@
+{
+  "abstract": true,
+  "inherits": [
+    "base/datafiles/mixins/sizes/medium.json"
+  ],
+  "height_squares": 2
+}

@@ -48,16 +48,16 @@ def freeze_fields(made: _typeshed.DataclassInstance) -> None:
 
 
 def class_of(name: str) -> type:
-    """The class generated for the data file at name: base/datafiles/classes/sorcerer.json's is
-    generated.base.datafiles.classes.sorcerer.Sorcerer."""
-    parts = pathlib.PurePosixPath(name).with_suffix("").parts
+    """The class generated for the data file at name, from its folder's package:
+    base/datafiles/classes/sorcerer.json's is generated.base.datafiles.classes.Sorcerer."""
+    folder = pathlib.PurePosixPath(name).parent.parts
     try:
-        module = importlib.import_module(".".join([base.lib.generated.PACKAGE, *parts]))
-    except ModuleNotFoundError as error:
+        module = importlib.import_module(".".join([base.lib.generated.PACKAGE, *folder]))
+        kind: type = getattr(module, base.lib.datafiles.values.class_name(name))
+    except (ModuleNotFoundError, AttributeError) as error:
         raise base.lib.datafiles.values.DataFileError(
             f"{name}: no class built for it; build the classes first"
         ) from error
-    kind: type = getattr(module, base.lib.datafiles.values.class_name(name))
     return kind
 
 

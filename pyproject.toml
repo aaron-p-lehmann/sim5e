@@ -106,9 +106,11 @@ markers = [
     "attacks: base/lib/attacks.py and a unit's attacks and saving throws through their events",
     "event_kinds: base/lib/event_kinds.py's own methods, apart from what publishes the events",
     "units: base/lib/unit.py's own parts, such as hit points",
-    "fight: base/lib/fight.py and base/lib/controller.py: turns and the order choices are put in",
+    "fight: base/lib/fight.py and base/lib/controller.py: turns, choices' order, taking a turn",
     "clock: base/lib/clock.py: time passing in order, dawn and checks for the unexpected",
     "effects: base/lib/effects.py: a unit's reaction and concentration on real attacks",
+    "rooms: base/lib/room.py: cubes, boxes, the two maps, distance, paths and falling",
+    "motion: a unit's move through a room, step by step, and what it publishes",
     # Data files
     "datafiles: base/lib/datafiles/: merging, loading and checking data files, and their objects",
     "generated: base/lib/generated.py and tools/generated.py: building the classes, checking them",

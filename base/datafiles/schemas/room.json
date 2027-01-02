@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A room: its size in 5-foot cubes and what's in it, fixed for a fight (base/docs/design/rooms_motion_and_controllers.md, section 1). Every cube inside it is solid or open; nothing goes past its edge, and its bottom counts as solid ground.",
+  "type": "object",
+  "required": [
+    "name",
+    "size",
+    "solid",
+    "difficult_terrain",
+    "hidden"
+  ],
+  "properties": {
+    "name": {
+      "type": "string"
+    },
+    "size": {
+      "$ref": "#/$defs/size",
+      "description": "How many cubes across, along and up."
+    },
+    "solid": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "corner",
+          "size",
+          "climbable"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "corner": {
+            "$ref": "#/$defs/cube"
+          },
+          "size": {
+            "$ref": "#/$defs/size"
+          },
+          "climbable": {
+            "type": "boolean",
+            "description": "Whether a unit can climb past these cubes."
+          }
+        }
+      },
+      "description": "Boxes of cubes nobody can be in: walls, the ground, floors, ledges, stairs. A unit stands on the nearest one below it."
+    },
+    "difficult_terrain": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/box"
+      },
+      "description": "Boxes of open cubes that cost an extra 5 feet to walk into."
+    },
+    "hidden": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/box"
+      },
+      "description": "Boxes of open cubes units take for solid until they learn of them, like a hidden pit."
+    }
+  },
+  "$defs": {
+    "cube": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "size": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "box": {
+      "type": "object",
+      "required": [
+        "corner",
+        "size"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "corner": {
+          "$ref": "#/$defs/cube",
+          "description": "The box's corner nearest the room's corner."
+        },
+        "size": {
+          "$ref": "#/$defs/size",
+          "description": "How many cubes across, along and up."
+        }
+      }
+    }
+  }
+}

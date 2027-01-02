@@ -85,8 +85,9 @@ fight's data file notes only the fight's name and the document it comes from.
   objects. They're the same frozen values, so what tells them apart in a fight is their Unit.
 - The Unit is code, not a data file: a slotted class, not frozen, that holds a frozen leaf (a
   goblin, or Iver) as its stats, and everything that changes during a game, such as current and
-  temporary hit points, spent reactions, conditions and position. All the changing fields live
-  there. Python refuses a changeable dataclass that inherits a frozen one ("cannot inherit
+  temporary hit points, spent reactions and conditions. All the changing fields live
+  there, except where it is, which the Room keeps
+  ([rooms_motion_and_controllers.md](rooms_motion_and_controllers.md), section 3). Python refuses a changeable dataclass that inherits a frozen one ("cannot inherit
   non-frozen dataclass from a frozen one"), and the reverse, so the Unit holds the leaf rather than
   inheriting it. The event core's Unit already works this way.
 - The classes are generated before the linters and mypy run: "If we have the generator generate all
@@ -94,7 +95,9 @@ fight's data file notes only the fight's name and the document it comes from.
   datamodel-code-generator makes them, run by `tools/generated.py`. Our part is writing, for each
   data file, a schema whose `allOf` names its parents' generated schemas, holding the fields from
   the schema files the file itself names and its merged values as `default`s; the tool turns
-  `allOf` into base classes and keeps the defaults. They're never checked in. Both tox envs build
+  `allOf` into base classes and keeps the defaults. A class is named by its folder, so
+  `controllers/creature_controller.json`'s is
+  `generated.base.datafiles.controllers.CreatureController`. They're never checked in. Both tox envs build
   them into the git-ignored `generated` folder first: the tests env so the tests can use them, and
   the lint env so strict mypy can check the code that uses them. Each build empties that folder
   first, so nothing runs against old classes, and a `clean` tox env empties it on its own. The
