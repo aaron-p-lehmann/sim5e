@@ -104,9 +104,10 @@ This replaces data_files.md's line that put position on the Unit.
 
 A unit moves along a path of cubes. For each cube, on the room's board:
 
-1. The Room checks the next cube can be entered (not solid, not full), that one of the mover's
-   speeds allows the step, and that it costs no more than the mover's movement left. If not, the
-   move ends here.
+1. The Room checks the next cube can be entered (not solid, not full) and picks the speed for the
+   step from the ones that allow it, by the mover's speed preferences and the movement rules
+   (below): a unit whose walking is used up flies the step if it has flight left. The move ends
+   here only if no speed allows the step, or it costs more than the mover's movement left.
 2. `leaving_cube`: the mover, the cube it leaves and the cube it enters, on the mover's board and
    on the boards of the units threatening the cubes it leaves. Rules that act before
    the mover leaves listen here: an opportunity attack, "right before the creature leaves your
