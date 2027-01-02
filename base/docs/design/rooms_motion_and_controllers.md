@@ -102,7 +102,8 @@ This replaces data_files.md's line that put position on the Unit.
 
 ## 5. Motion
 
-A unit moves along a path of cubes. For each cube, on the room's board:
+A unit moves along a path of cubes, and publishes its own motion, since the moving is its own
+doing; the Room publishes only what it does itself, like dropping a unit that falls. For each cube:
 
 1. The Room checks the next cube can be entered (not solid, not full) and picks the speed for the
    step from the ones that allow it, by the mover's speed preferences and the movement rules
@@ -113,13 +114,13 @@ A unit moves along a path of cubes. For each cube, on the room's board:
    the mover leaves listen here: an opportunity attack, "right before the creature leaves your
    reach", and whatever stops the mover (speed 0).
 3. The mover checks it's still standing and still able to move. If not, the move ends here.
-4. The cost comes off its movement left, the Room moves it, and it publishes `entering_cube`.
-   Rules about where the mover now is listen here: a hidden pit or trap, Spike Growth, an area's
-   edge.
+4. The cost comes off its movement left, the Room moves it, and the mover publishes
+   `entering_cube` on the room's board, since the rules that care are about places. Rules about
+   where the mover now is listen here: a hidden pit or trap, Spike Growth, an area's edge.
 
-Then `move`: the cubes it walked, so a rule that cares where a move ended can read it, and the
-Room works out threatened cubes again. There's no `move_attempt`, since the path already comes from
-the Room's own search.
+Then the mover publishes `move` on the room's board: the cubes it walked, so a rule that cares
+where a move ended can read it, and the Room works out threatened cubes again. There's no
+`move_attempt`, since the path already comes from the Room's own search.
 
 - Each unit has its **movement** this turn (`base/lib/movement.py`): the feet it has left, set
   to its fastest speed when its turn starts, and what it has moved, in all and by each speed. The
