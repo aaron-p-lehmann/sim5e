@@ -102,25 +102,31 @@ This replaces data_files.md's line that put position on the Unit.
 
 ## 5. Motion
 
-A unit moves along a path of cubes, and publishes its own motion, since the moving is its own
-doing; the Room publishes only what it does itself, like dropping a unit that falls. For each cube:
+A unit publishes its own motion, since the moving is its own doing; the Room publishes only what
+it does itself, like dropping a unit that falls. A whole move goes like this:
 
-1. The Room checks the next cube can be entered (not solid, not full) and picks the speed for the
-   step from the ones that allow it, by the mover's speed preferences and the movement rules
-   (below): a unit whose walking is used up flies the step if it has flight left. The move ends
-   here only if no speed allows the step, or it costs more than the mover's movement left.
-2. `leaving_cube`: the mover, the cube it leaves and the cube it enters, on the mover's board and
-   on the boards of the units threatening the cubes it leaves. Rules that act before
-   the mover leaves listen here: an opportunity attack, "right before the creature leaves your
-   reach", and whatever stops the mover (speed 0).
-3. The mover checks it's still standing and still able to move. If not, the move ends here.
-4. The cost comes off its movement left, the Room moves it, and the mover publishes
-   `entering_cube` on the room's board, since the rules that care are about places. Rules about
-   where the mover now is listen here: a hidden pit or trap, Spike Growth, an area's edge.
-
-Then the mover publishes `move` on the room's board: the cubes it walked, so a rule that cares
-where a move ended can read it, and the Room works out threatened cubes again. There's no
-`move_attempt`, since the path already comes from the Room's own search.
+1. The controller names where the unit wants to end up (in reach of its target, say), and the
+   Room's search (section 4) finds the path there, as the unit knows the room. There's no
+   `move_attempt`, since the path comes from the Room's own search.
+2. The unit steps along the path, one cube at a time. For each step:
+   1. The Room checks the next cube can be entered (not solid, not full) and picks the speed for
+      the step from the ones that allow it, by the mover's speed preferences and the movement
+      rules (below): a unit whose walking is used up flies the step if it has flight left. The
+      move ends here if no speed allows the step, or it costs more than the mover's movement
+      left.
+   2. The mover publishes `leaving_cube`: the mover, the cube it leaves and the cube it enters,
+      on its own board and on the boards of the units threatening the cubes it leaves. Rules
+      that act before the mover leaves listen here: an opportunity attack, "right before the
+      creature leaves your reach", and whatever stops the mover (speed 0).
+   3. The mover checks it's still standing and still able to move. If not, the move ends here.
+   4. The cost comes off its movement left, the Room moves it, and the mover publishes
+      `entering_cube` on the room's board, since the rules that care are about places. Rules
+      about where the mover now is listen here: a hidden pit or trap, Spike Growth, an area's
+      edge.
+   5. If nothing is under the mover now (it walked onto a hidden pit), the Room drops it, as
+      Falling says below, and the move ends here.
+3. The mover publishes `move` on the room's board: the cubes it walked, so a rule that cares
+   where a move ended can read it, and the Room works out threatened cubes again.
 
 - Each unit has its **movement** this turn (`base/lib/movement.py`): the feet it has left, set
   to its fastest speed when its turn starts, and what it has moved, in all and by each speed. The
